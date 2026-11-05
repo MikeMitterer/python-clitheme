@@ -4,7 +4,7 @@
 
 Diese Seite beschreibt die Arbeit **an** CLITheme: Einrichten aus dem
 Checkout, Tests, Übersetzungen, Aufbau und Release. Alle Befehle zeigt
-`make help`, die Reihenfolge für den ersten Start `make hints`.
+`make help`, Installationsbefehle und Links zum Kopieren `make hints`.
 
 ## Übersicht
 
@@ -43,6 +43,20 @@ unter `.githooks/`, der vor jedem Commit die Doku prüft. Ein zweiter Aufruf
 ist schnell; neu installiert wird nur, wenn `pyproject.toml` sich geändert
 hat, neu übersetzt nur eine geänderte `.po`. Danach steht `.venv/bin/cli-theme` bereit. Die eigenen Theme-Dateien unter
 `~/.config/cli-theme/` bleiben dabei unberührt.
+
+Soll der Befehl `cli-theme` auch außerhalb der `.venv` aus der Arbeitskopie
+kommen, etwa für andere Projekte auf dem Rechner:
+
+```bash
+make install
+```
+
+`install` installiert den Checkout über pipx editierbar
+(`pipx install --force -e`); Änderungen wirken ohne Neuinstallation, und eine
+vorhandene Release-Installation wird ersetzt. Zurück zum Release geht es mit
+dem Installationsbefehl aus dem README. Weil die editierbare Installation die
+deutschen Texte aus dem Quellbaum liest, übersetzt `install` vorher die
+Kataloge wie `setup`.
 
 [↑ Übersicht](#übersicht)
 

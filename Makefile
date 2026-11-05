@@ -128,15 +128,11 @@ tool_checkout = top=""; [[ -n "$${$(1):-}" ]] && top=$$(git -C "$${$(1)}" rev-pa
 	else checkout="keine Arbeitskopie über $(1)"; fi
 
 .PHONY: hints
-hints: ## Reihenfolge für den ersten Start und Installationswege anzeigen
-	@echo
-	@echo "$(THEME_INDENT_GROUP)$(THEME_COLOR_GROUP)Erster Start$(RESET)"
-	@$(call hint_row,1. Einrichten,make setup)
-	@$(call hint_row,2. Prüfen,make check)
+hints: ## Installationsbefehle, Werkzeuge und Links zum Kopieren anzeigen
 	@echo
 	@echo "$(THEME_INDENT_GROUP)$(THEME_COLOR_GROUP)Installieren$(RESET)"
 	@$(call hint_row,Aus Git,$(if $(REPO_URL),pipx install 'git+$(REPO_URL).git@$(RELEASE_TAG)',$(NO_REMOTE)))
-	@$(call hint_row,Arbeitskopie,pipx install -e $${WORKSPACE_SQ})
+	@$(call hint_row,Arbeitskopie,make -C $${WORKSPACE_SQ} install)
 	@echo
 	@echo "$(THEME_INDENT_GROUP)$(THEME_COLOR_GROUP)Werkzeuge$(RESET)"
 	@$(call hint_row,$(PROJECTTOOLS_LABEL) ab $(PROJECTTOOLS_MIN),$(PROJECTTOOLS_INSTALL))
@@ -178,7 +174,7 @@ require-tools:
 # Der einzige Einrichtungsweg, auch für agent-lessons (worktree_setup). Wiederholbar: die .venv
 # gleicht er nur ab, wenn pyproject.toml neuer ist als die Stempeldatei.
 .PHONY: setup
-setup: $(SETUP_STAMPS) ## Git-Hooks, .venv mit dem Paket und den Prüfwerkzeugen, übersetzte Kataloge
+setup: $(SETUP_STAMPS) ## Bereit zum Entwickeln: .venv, Prüfwerkzeuge, Kataloge, Git-Hooks
 	@git config core.hooksPath .githooks   # pre-commit: make docs-check
 
 # Stempeldatei: nur setup legt sie an. Nicht .venv/bin/python als Ziel nehmen; es ist ein Link
@@ -197,6 +193,14 @@ $(VENV)/.installed: pyproject.toml
 %.mo: %.po $(VENV)/.installed
 	@$(VENV)/bin/pybabel -q compile -i "$<" -o "$@"
 	@echo -e "  $(GREEN)✓$(RESET) $@"
+
+# Editierbar: Änderungen im Checkout wirken ohne Neuinstallation; --force ersetzt eine
+# Release-Installation. Die deutschen Texte liest sie aus dem Quellbaum, deshalb vorher die .mo.
+.PHONY: install
+install: $(CATALOGS) ## cli-theme systemweit aus dieser Arbeitskopie statt aus dem Release
+	@command -v pipx >/dev/null || { \
+		echo -e "  $(RED)✗$(RESET) pipx fehlt: $(YELLOW)https://pipx.pypa.io/$(RESET)" >&2; exit 1; }
+	@pipx install --force -e "$${WORKSPACE}"
 
 # Ohne Hilfeeintrag: Prüf-Targets richten nichts ein, sie melden eine fehlende oder veraltete
 # Einrichtung.
@@ -242,7 +246,7 @@ format: require-setup ## Python-Dateien mit Ruff formatieren
 	@$(RUFF) format src tests
 
 .PHONY: messages
-messages: require-setup ## Alle Texte des Codes (_ und N_) zum Vergleich nach build/cli_theme.pot sammeln
+messages: require-setup ## Markierte Texte (_ und N_) zum Vergleich in build/cli_theme.pot
 	@mkdir -p build
 	@$(VENV)/bin/pybabel -q extract -k N_ --no-location -o build/cli_theme.pot src/cli_theme
 	@echo -e "  $(GREEN)✓$(RESET) build/cli_theme.pot"
@@ -284,7 +288,7 @@ endef
 # require-tools vor precheck: ohne ProjectTools bricht ein Release vor dem Bump ab, nicht erst
 # nach dem gepushten Tag.
 .PHONY: tag-major
-tag-major: require-tools precheck ## Major-Release {major}, inkompatible Änderung  [MSG="..."] — Maintainer
+tag-major: require-tools precheck ## Major-Release {major}, inkompatibel  [MSG="..."] — Maintainer
 	$(call release,major)
 
 .PHONY: tag-minor
