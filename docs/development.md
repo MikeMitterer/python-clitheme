@@ -56,7 +56,9 @@ make install
 vorhandene Release-Installation wird ersetzt. Zurück zum Release geht es mit
 dem Installationsbefehl aus dem README. Weil die editierbare Installation die
 deutschen Texte aus dem Quellbaum liest, übersetzt `install` vorher die
-Kataloge wie `setup`.
+Kataloge wie `setup`. Dafür braucht es Babel aus der `.venv`; auf einem
+frischen Checkout ohne `make setup` richtet `install` deshalb zuerst die
+`.venv` samt Prüfwerkzeugen ein, mit Netzzugriff und entsprechender Dauer.
 
 [↑ Übersicht](#übersicht)
 
