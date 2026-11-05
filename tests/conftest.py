@@ -6,6 +6,7 @@ import pty
 import struct
 import subprocess
 import sys
+import sysconfig
 import termios
 from dataclasses import dataclass
 from pathlib import Path
@@ -73,10 +74,12 @@ class Sandbox:
         path.write_text(source, encoding="utf-8")
         return path
 
-    def run_script(self, script: Path, *args: str) -> subprocess.CompletedProcess:
-        """Skript mit dem Python der Tests in einer Pipe; Exit-Code nicht geprüft."""
+    def run_script(
+        self, script: Path, *args: str, python: str = sys.executable
+    ) -> subprocess.CompletedProcess:
+        """Skript in einer Pipe, ohne Angabe mit dem Python der Tests; Exit-Code nicht geprüft."""
         return subprocess.run(
-            [sys.executable, str(script), *args],
+            [python, str(script), *args],
             env=self.env,
             capture_output=True,
             text=True,
@@ -85,10 +88,17 @@ class Sandbox:
         )
 
     def run_script_in_terminal(
-        self, script: Path, *args: str, columns: int = 200
+        self, script: Path, *args: str, columns: int = 200, python: str = sys.executable
     ) -> tuple[int, str]:
-        """Skript mit dem Python der Tests in einem Pseudo-Terminal; Exit-Code und Ausgabe."""
-        return self.terminal([sys.executable, str(script), *args], columns)
+        """Skript in einem Pseudo-Terminal, ohne Angabe mit dem Python der Tests; Exit-Code und
+        Ausgabe."""
+        return self.terminal([python, str(script), *args], columns)
+
+    def use_package_from_source(self) -> None:
+        """Ein anderer Interpreter findet cli_theme im Quellbaum und rich in der .venv der Tests
+        (rein Python); so läuft dieselbe App unter jeder vorhandenen Python-Version."""
+        paths = [Path(__file__).parents[1] / "src", Path(sysconfig.get_paths()["purelib"])]
+        self.env["PYTHONPATH"] = os.pathsep.join(str(path) for path in paths)
 
     def terminal(self, command: list[str], columns: int) -> tuple[int, str]:
         """command in einem Pseudo-Terminal mit columns Spalten; Exit-Code und Ausgabe."""

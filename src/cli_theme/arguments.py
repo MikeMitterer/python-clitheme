@@ -183,10 +183,13 @@ class ArgumentParser(argparse.ArgumentParser):
                 f"add_rows needs formatter_class cli_theme.HelpFormatter or a subclass, not {name}"
             )
 
-    def _get_formatter(self) -> argparse.HelpFormatter:
+    def _get_formatter(self, file: TextIO | None = None) -> argparse.HelpFormatter:
+        """Formatter für file; Python 3.15 übergibt das Ziel, ältere Versionen nicht, dann gilt
+        der Strom aus print_help bzw. print_usage."""
         if not self._theme_formatter():
-            return super()._get_formatter()
-        return self.formatter_class(prog=self.prog, stream=self._help_stream)
+            return super()._get_formatter() if file is None else super()._get_formatter(file=file)
+        stream = self._help_stream if file is None else file
+        return self.formatter_class(prog=self.prog, stream=stream)
 
     def _print_to(self, method: Callable[[TextIO | None], None], file: TextIO | None) -> None:
         """Ruft method mit file auf; der Formatter richtet Farben und Umbruch nach file."""
@@ -202,12 +205,16 @@ class ArgumentParser(argparse.ArgumentParser):
     def print_usage(self, file: TextIO | None = None) -> None:
         self._print_to(super().print_usage, file)
 
-    def format_help(self) -> str:
+    def format_help(self, formatter: argparse.HelpFormatter | None = None) -> str:
         """Wie argparse, dazu die Abschnitte aus add_rows vor dem Epilog und eine Leerzeile
-        am Ende. Wurde formatter_class nach add_rows ersetzt, TypeError wie bei add_rows."""
+        am Ende. Wurde formatter_class nach add_rows ersetzt, TypeError wie bei add_rows.
+
+        formatter: von Python 3.15 aus print_help für den Zielstrom angelegt; sonst ein neuer.
+        """
         if self._row_sections:
             self._require_theme_formatter()
-        formatter = self._get_formatter()
+        if formatter is None:
+            formatter = self._get_formatter()
         formatter.add_usage(self.usage, self._actions, self._mutually_exclusive_groups)
         formatter.add_text(self.description)
         for group in self._action_groups:
