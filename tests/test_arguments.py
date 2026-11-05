@@ -1,12 +1,13 @@
 """ArgumentParser: Hilfe nach dem Theme; Hilfe und Fehlermeldung enden mit einer Leerzeile,
 auch in Unterparsern."""
 
+import argparse
 import io
 import re
 
 import pytest
 
-from cli_theme import ArgumentParser, Output, load_theme, template_text
+from cli_theme import ArgumentParser, HelpFormatter, Output, load_theme, template_text
 
 ESCAPE = "\x1b["
 # App mit Optionen, langer Bezeichnung, eigenem Abschnitt und Epilog; für Pipe und Terminal.
@@ -192,3 +193,47 @@ def test_cli_theme_changes_colors_and_spacing_of_help(sandbox):
     assert "\n    \x1b[1;38;5;208moptions:\x1b[0m\n" in mine, repr(mine)
     label = "\x1b[38;5;75m-o | --output FILE\x1b[0m"
     assert f"\n  {label}\n" + " " * 20 + "\x1b[92mwrite the result" in mine, repr(mine)
+
+
+def width_80(prog: str) -> argparse.HelpFormatter:
+    """Fabrik statt Klasse, wie argparse sie für formatter_class erlaubt."""
+    return argparse.HelpFormatter(prog, width=80)
+
+
+@pytest.mark.parametrize("formatter", [argparse.RawTextHelpFormatter, width_80])
+def test_add_rows_refuses_foreign_formatter(formatter):
+    """add_rows mit einem Formatter, der kein HelpFormatter ist: sofort TypeError mit
+    add_rows, der Klasse und dem Ausweg, statt die Abschnitte in der Hilfe wegzulassen."""
+    parser = ArgumentParser(prog="app", formatter_class=formatter)
+    message = r"add_rows needs formatter_class cli_theme\.HelpFormatter or a subclass, not "
+    with pytest.raises(TypeError, match=message + formatter.__qualname__):
+        parser.add_rows("Commands", COMMANDS)
+
+
+def test_help_refuses_formatter_replaced_after_add_rows(capsys):
+    """formatter_class nach add_rows ersetzt: format_help, print_help und --help scheitern mit
+    TypeError, statt die Abschnitte wegzulassen."""
+    parser = ArgumentParser(prog="app")
+    parser.add_rows("Commands", COMMANDS)
+    parser.formatter_class = argparse.RawTextHelpFormatter
+    for show in (parser.format_help, parser.print_help, lambda: parser.parse_args(["--help"])):
+        with pytest.raises(TypeError, match="RawTextHelpFormatter"):
+            show()
+    assert "Commands" not in capsys.readouterr().out
+
+
+class OwnFormatter(HelpFormatter):
+    """Unterklasse, wie eine App sie für eigene Anpassungen anlegt."""
+
+
+@pytest.mark.parametrize("formatter", [argparse.RawTextHelpFormatter, width_80, OwnFormatter])
+def test_other_formatter_without_add_rows_works(formatter):
+    """Ohne add_rows hilft ein anderer Formatter wie in argparse, auch als Fabrik; die Hilfe
+    endet mit einer Leerzeile. Eine Unterklasse von HelpFormatter nimmt add_rows an."""
+    parser = ArgumentParser(prog="app", formatter_class=formatter)
+    parser.add_argument("-o", "--output", metavar="FILE", help="write the result to FILE")
+    if formatter is OwnFormatter:
+        parser.add_rows("Commands", COMMANDS)
+    text = parser.format_help()
+    assert text.startswith("usage: app") and ends_with_one_blank_line(text), text
+    assert ("Commands:" in text) is (formatter is OwnFormatter), text

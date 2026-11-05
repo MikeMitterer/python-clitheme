@@ -161,11 +161,30 @@ class ArgumentParser(argparse.ArgumentParser):
 
     def add_rows(self, title: str | None, rows: Iterable[tuple[str, str]]) -> None:
         """Eigener Abschnitt der Hilfe nach den Argumentgruppen, vor dem Epilog, etwa eine
-        Befehlsliste; Überschrift und Zeilen wie bei den Optionen."""
+        Befehlsliste; Überschrift und Zeilen wie bei den Optionen.
+
+        Setzt formatter_class HelpFormatter oder eine Unterklasse voraus, sonst TypeError.
+        """
+        self._require_theme_formatter()
         self._row_sections.append((title, list(rows)))
 
+    def _theme_formatter(self) -> bool:
+        """Ist formatter_class HelpFormatter oder eine Unterklasse? Eine Fabrikfunktion wie
+        lambda prog: argparse.HelpFormatter(prog) ist keine Klasse und zählt nicht."""
+        formatter_class = self.formatter_class
+        return isinstance(formatter_class, type) and issubclass(formatter_class, HelpFormatter)
+
+    def _require_theme_formatter(self) -> None:
+        """TypeError, wenn add_rows-Abschnitte keinen HelpFormatter haben; ein anderer
+        Formatter kennt sie nicht, und die Hilfe ließe sie sonst unbemerkt weg."""
+        if not self._theme_formatter():
+            name = getattr(self.formatter_class, "__qualname__", repr(self.formatter_class))
+            raise TypeError(
+                f"add_rows needs formatter_class cli_theme.HelpFormatter or a subclass, not {name}"
+            )
+
     def _get_formatter(self) -> argparse.HelpFormatter:
-        if not issubclass(self.formatter_class, HelpFormatter):
+        if not self._theme_formatter():
             return super()._get_formatter()
         return self.formatter_class(prog=self.prog, stream=self._help_stream)
 
@@ -185,7 +204,9 @@ class ArgumentParser(argparse.ArgumentParser):
 
     def format_help(self) -> str:
         """Wie argparse, dazu die Abschnitte aus add_rows vor dem Epilog und eine Leerzeile
-        am Ende."""
+        am Ende. Wurde formatter_class nach add_rows ersetzt, TypeError wie bei add_rows."""
+        if self._row_sections:
+            self._require_theme_formatter()
         formatter = self._get_formatter()
         formatter.add_usage(self.usage, self._actions, self._mutually_exclusive_groups)
         formatter.add_text(self.description)
@@ -194,9 +215,8 @@ class ArgumentParser(argparse.ArgumentParser):
             formatter.add_text(group.description)
             formatter.add_arguments(group._group_actions)
             formatter.end_section()
-        if isinstance(formatter, HelpFormatter):
-            for title, rows in self._row_sections:
-                formatter.add_rows(title, rows)
+        for title, rows in self._row_sections:
+            formatter.add_rows(title, rows)  # type: ignore[attr-defined]  # geprüft oben
         formatter.add_text(self.epilog)
         return formatter.format_help() + "\n"
 

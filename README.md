@@ -190,8 +190,10 @@ descriptions start in the same column as a value of `row()`. A label longer
 than `W_KEY` gets its own line. In pipes, with `NO_COLOR` or `TERM=dumb` the
 columns stay and the colors go; argparse's own colors (Python 3.14) are off.
 `add_rows()` adds a section of your own, for example a command list, after
-the argument groups and before the epilog. The app never reads the theme
-itself; with plain `argparse.ArgumentParser`, pass
+the argument groups and before the epilog. It needs `HelpFormatter` or a
+subclass as `formatter_class`; with any other formatter `add_rows()` raises
+`TypeError` instead of leaving the section out. The app never reads the
+theme itself; with plain `argparse.ArgumentParser`, pass
 `formatter_class=HelpFormatter`.
 
 ```python

@@ -194,7 +194,10 @@ Aufbau wie `Output`. Gruppenüberschriften wie `options:` erscheinen wie
 Pipes, mit `NO_COLOR` oder `TERM=dumb` bleiben die Spalten, die Farben
 entfallen; die argparse-eigenen Farben (Python 3.14) sind aus. `add_rows()`
 fügt einen eigenen Abschnitt an, etwa eine Befehlsliste, nach den
-Argumentgruppen und vor dem Epilog. Die App liest das Theme nie selbst; mit
+Argumentgruppen und vor dem Epilog. Er setzt `HelpFormatter` oder eine
+Unterklasse als `formatter_class` voraus; mit jedem anderen Formatter bricht
+`add_rows()` mit `TypeError` ab, statt den Abschnitt wegzulassen. Die App
+liest das Theme nie selbst; mit
 dem einfachen `argparse.ArgumentParser` gibt man
 `formatter_class=HelpFormatter` an.
 
