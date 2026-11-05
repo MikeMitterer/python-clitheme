@@ -92,8 +92,8 @@ cli-theme show
 `install` creates every missing theme file and leaves existing ones
 unchanged, so your own changes stay. **Update:** run `pipx install --force`
 with the new full tag. If you work on CLITheme itself, install the working
-copy with `pipx install -e <checkout>`; changes then take effect without
-reinstalling.
+copy as described in the [developer documentation](docs/development.md#einrichten);
+changes then take effect without reinstalling.
 
 A Python project adds the package to its dependencies, again with the full
 tag:
