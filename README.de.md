@@ -60,6 +60,9 @@ damit der nächste Prompt nicht daran klebt.
 - **Ausgabehelfer:** `head()`, `row()` und `hint()` brechen lange Zeilen bei
   `WIDTH` oder der Terminalbreite um; `write(..., wrap=False)` hält eine Zeile
   ganz.
+- **Hilfe in Theme-Farben:** `ArgumentParser` gestaltet seine Hilfe wie
+  `Output`: Überschriften, Optionen und Beschreibungen in Farben und Spalten
+  des Themes, dazu eigene Abschnitte wie eine Befehlsliste.
 - **Abschließende Leerzeile:** `Output` und `ArgumentParser` beenden Ausgabe,
   Hilfe und Fehlermeldungen mit einer Leerzeile.
 - **Befehl `cli-theme`:** `install`, `path` und `show`, je nach Locale auf
@@ -181,6 +184,27 @@ parser = ArgumentParser(prog="app")
 arguments = parser.parse_args()
 with Output() as out:
     out.head("Result")
+```
+
+**Hilfe in Theme-Farben:** Die Hilfe von `ArgumentParser` folgt demselben
+Aufbau wie `Output`. Gruppenüberschriften wie `options:` erscheinen wie
+`head()`, Optionen als `-h | --help` samt Metavar wie die Bezeichnung von
+`row()`, und Beschreibungen beginnen in derselben Spalte wie ein Wert von
+`row()`. Eine Bezeichnung länger als `W_KEY` steht in eigener Zeile. In
+Pipes, mit `NO_COLOR` oder `TERM=dumb` bleiben die Spalten, die Farben
+entfallen; die argparse-eigenen Farben (Python 3.14) sind aus. `add_rows()`
+fügt einen eigenen Abschnitt an, etwa eine Befehlsliste, nach den
+Argumentgruppen und vor dem Epilog. Die App liest das Theme nie selbst; mit
+dem einfachen `argparse.ArgumentParser` gibt man
+`formatter_class=HelpFormatter` an.
+
+```python
+from cli_theme import ArgumentParser
+
+parser = ArgumentParser(prog="app", description="Build and publish.")
+parser.add_argument("-o", "--output", metavar="FILE", help="write to FILE")
+parser.add_rows("Commands", [("build", "build the package"), ("publish", "upload it")])
+arguments = parser.parse_args()
 ```
 
 ```python

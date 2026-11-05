@@ -58,6 +58,9 @@ prompt does not stick to it.
   style, ready for your own output.
 - **Output helpers:** `head()`, `row()` and `hint()` wrap long lines at
   `WIDTH` or the terminal width; `write(..., wrap=False)` keeps a line whole.
+- **Help in theme colors:** `ArgumentParser` lays out its help like
+  `Output`: headings, options and descriptions in the theme's colors and
+  columns, plus sections of your own such as a command list.
 - **Closing blank line:** `Output` and `ArgumentParser` end output, help and
   error messages with one blank line.
 - **`cli-theme` command:** `install`, `path` and `show`, in English or German
@@ -178,6 +181,26 @@ parser = ArgumentParser(prog="app")
 arguments = parser.parse_args()
 with Output() as out:
     out.head("Result")
+```
+
+**Help in theme colors:** the help of `ArgumentParser` uses the same layout
+as `Output`. Group headings such as `options:` appear like `head()`, options
+as `-h | --help` with their metavar like the label of `row()`, and
+descriptions start in the same column as a value of `row()`. A label longer
+than `W_KEY` gets its own line. In pipes, with `NO_COLOR` or `TERM=dumb` the
+columns stay and the colors go; argparse's own colors (Python 3.14) are off.
+`add_rows()` adds a section of your own, for example a command list, after
+the argument groups and before the epilog. The app never reads the theme
+itself; with plain `argparse.ArgumentParser`, pass
+`formatter_class=HelpFormatter`.
+
+```python
+from cli_theme import ArgumentParser
+
+parser = ArgumentParser(prog="app", description="Build and publish.")
+parser.add_argument("-o", "--output", metavar="FILE", help="write to FILE")
+parser.add_rows("Commands", [("build", "build the package"), ("publish", "upload it")])
+arguments = parser.parse_args()
 ```
 
 ```python

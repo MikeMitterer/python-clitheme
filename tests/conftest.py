@@ -65,11 +65,36 @@ class Sandbox:
 
     def run_in_terminal(self, *args: str, columns: int = 200) -> tuple[int, str]:
         """cli-theme in einem Pseudo-Terminal mit columns Spalten; Exit-Code und Ausgabe."""
+        return self.terminal([str(COMMAND), *args], columns)
+
+    def script(self, source: str) -> Path:
+        """Legt ein Python-Skript in der Sandbox an, etwa eine App mit ArgumentParser."""
+        path = self.root / "app.py"
+        path.write_text(source, encoding="utf-8")
+        return path
+
+    def run_script(self, script: Path, *args: str) -> subprocess.CompletedProcess:
+        """Skript mit dem Python der Tests in einer Pipe; Exit-Code nicht geprüft."""
+        return subprocess.run(
+            [sys.executable, str(script), *args],
+            env=self.env,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=30,
+        )
+
+    def run_script_in_terminal(
+        self, script: Path, *args: str, columns: int = 200
+    ) -> tuple[int, str]:
+        """Skript mit dem Python der Tests in einem Pseudo-Terminal; Exit-Code und Ausgabe."""
+        return self.terminal([sys.executable, str(script), *args], columns)
+
+    def terminal(self, command: list[str], columns: int) -> tuple[int, str]:
+        """command in einem Pseudo-Terminal mit columns Spalten; Exit-Code und Ausgabe."""
         master, slave = pty.openpty()
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 40, columns, 0, 0))
-        process = subprocess.Popen(
-            [str(COMMAND), *args], env=self.env, stdin=slave, stdout=slave, stderr=slave
-        )
+        process = subprocess.Popen(command, env=self.env, stdin=slave, stdout=slave, stderr=slave)
         os.close(slave)
         chunks = []
         while True:
