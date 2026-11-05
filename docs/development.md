@@ -65,6 +65,12 @@ Befehl in den Tests auf einen eigenen Katalogordner; die deutschen Texte
 prüfen sie mit einer `.mo`, die sie selbst aus der `.po` übersetzen, nie mit
 der aus `make setup`.
 
+Die Hilfe von `ArgumentParser` greift in argparse ein, und argparse ändert
+sich von Version zu Version. Ein Test startet deshalb eine Beispiel-App mit
+jedem vorhandenen `python3.11` bis `python3.15` und vergleicht die Ausgabe mit
+der unter der `.venv`; fehlende Interpreter überspringt er und nennt sie mit
+`pytest -rs`.
+
 [↑ Übersicht](#übersicht)
 
 ## Übersetzungen

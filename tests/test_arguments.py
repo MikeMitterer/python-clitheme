@@ -4,6 +4,7 @@ auch in Unterparsern."""
 import argparse
 import io
 import re
+import shutil
 
 import pytest
 
@@ -237,3 +238,46 @@ def test_other_formatter_without_add_rows_works(formatter):
     text = parser.format_help()
     assert text.startswith("usage: app") and ends_with_one_blank_line(text), text
     assert ("Commands:" in text) is (formatter is OwnFormatter), text
+
+
+# Python-Versionen, die requires-python zulässt; Python 3.15 ruft _get_formatter(file=…) und
+# format_help(formatter=…) auf.
+PYTHONS = ("3.11", "3.12", "3.13", "3.14", "3.15")
+# App, die nach add_rows einen fremden Formatter setzt; --help muss mit TypeError scheitern.
+REPLACED = """
+import argparse
+from cli_theme import ArgumentParser
+
+parser = ArgumentParser(prog="app")
+parser.add_rows("Commands", [("build", "build it")])
+parser.formatter_class = argparse.RawTextHelpFormatter
+parser.parse_args()
+"""
+
+
+@pytest.mark.parametrize("version", PYTHONS)
+def test_help_same_under_each_python(sandbox, version):
+    """Hilfe in Pipe und Terminal, Fehlermeldung mit usage und der TypeError aus add_rows sind
+    unter jeder vorhandenen Python-Version gleich wie unter der .venv der Tests."""
+    python = shutil.which(f"python{version}")
+    if python is None:
+        pytest.skip(f"python{version} nicht vorhanden")
+    sandbox.run("install")
+    sandbox.use_package_from_source()
+    app = sandbox.script(APP)
+    for args in (["--help"], ["--unknown"]):
+        expected, actual = (
+            sandbox.run_script(app, *args),
+            sandbox.run_script(app, *args, python=python),
+        )
+        assert (actual.returncode, actual.stdout, actual.stderr) == (
+            expected.returncode,
+            expected.stdout,
+            expected.stderr,
+        ), actual.stderr
+    assert sandbox.run_script_in_terminal(app, "--help", python=python) == (
+        sandbox.run_script_in_terminal(app, "--help")
+    )
+    replaced = sandbox.run_script(sandbox.script(REPLACED), "--help", python=python)
+    assert replaced.returncode == 1 and "add_rows needs formatter_class" in replaced.stderr
+    assert "Commands" not in replaced.stdout
