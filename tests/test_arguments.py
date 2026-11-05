@@ -1,10 +1,40 @@
-"""ArgumentParser: Hilfe und Fehlermeldung enden mit einer Leerzeile, auch in Unterparsern."""
+"""ArgumentParser: Hilfe nach dem Theme; Hilfe und Fehlermeldung enden mit einer Leerzeile,
+auch in Unterparsern."""
 
 import io
+import re
 
 import pytest
 
+from cli_theme import ArgumentParser, Output, load_theme, template_text
+
+ESCAPE = "\x1b["
+# App mit Optionen, langer Bezeichnung, eigenem Abschnitt und Epilog; für Pipe und Terminal.
+APP = """
 from cli_theme import ArgumentParser
+
+parser = ArgumentParser(prog="app", description="Sample app.", epilog="See the README.")
+parser.add_argument("-o", "--output", metavar="FILE", help="write the result to FILE")
+parser.add_argument("--a-very-long-option-name", action="store_true", help="own line")
+parser.add_rows("Commands", [("build", "build it"), ("app list -o x.txt", "list it")])
+parser.parse_args()
+"""
+ROWS = [
+    ("-h | --help", "show this help message and exit"),
+    ("-o | --output FILE", "write the result to FILE"),
+    ("--a-very-long-option-name", "own line"),
+]
+COMMANDS = [("build", "build it"), ("app list -o x.txt", "list it")]
+# Eigenes Theme mit anderen Farben und Abständen als classic.
+MINE = {
+    "C_HEAD": "bold+208",
+    "C_KEY": "75",
+    "I_HEAD": "4",
+    "I_ROW": "2",
+    "W_KEY": "14",
+    "GAP": "4",
+    "SPACE": "2",
+}
 
 
 def build() -> ArgumentParser:
@@ -17,6 +47,30 @@ def build() -> ArgumentParser:
 
 def ends_with_one_blank_line(text: str) -> bool:
     return text.endswith("\n\n") and not text.endswith("\n\n\n")
+
+
+def own_theme(sandbox, name: str = "mine", **values: str) -> None:
+    """Legt das Theme name aus classic mit ersetzten Einträgen an."""
+    text = template_text()
+    for key, value in values.items():
+        text = re.sub(rf"(?m)^{key}=.*$", f"{key}={value}", text)
+    sandbox.themes.mkdir(parents=True, exist_ok=True)
+    sandbox.theme(name).write_text(text)
+
+
+def expected_section(title: str, rows: list[tuple[str, str]]) -> str:
+    """Abschnitt, wie ihn Output.head und Output.row mit dem gewählten Theme schreiben."""
+    stream = io.StringIO()
+    out = Output(stream, theme=load_theme())
+    out.head(f"{title}:")
+    for label, text in rows:
+        out.row(label, text)
+    return stream.getvalue()
+
+
+def terminal_text(output: str) -> str:
+    """Ausgabe aus dem Pseudo-Terminal mit \\n statt \\r\\n."""
+    return output.replace("\r\n", "\n")
 
 
 def test_print_help_ends_with_blank_line():
@@ -65,3 +119,76 @@ def test_version_ends_with_blank_line(args, capsys):
     assert stop.value.code == 0
     expected = "app 1.2.3\n\n" if args == ["--version"] else "app run 1.2.3\n\n"
     assert capsys.readouterr().out == expected
+
+
+def test_help_uses_columns_of_output_row(sandbox, monkeypatch):
+    """Überschrift wie Output.head, Optionen und Beschreibungen in den Spalten von Output.row;
+    eine Bezeichnung länger als W_KEY steht allein, die Beschreibung darunter."""
+    own_theme(sandbox, **MINE)
+    monkeypatch.setenv("CLI_THEME", "mine")
+    parser = ArgumentParser(prog="app")
+    parser.add_argument("-o", "--output", metavar="FILE", help="write the result to FILE")
+    parser.add_argument("--a-very-long-option-name", action="store_true", help="own line")
+    text = parser.format_help()
+    assert expected_section("options", ROWS) in text, text
+    assert "\n  --a-very-long-option-name\n" + " " * 20 + "own line\n" in text, text
+    # SPACE=2: zwei Leerzeilen vor dem Abschnitt.
+    assert "\n\n\n    options:\n" in text, text
+
+
+def test_add_rows_writes_section_like_options(sandbox, monkeypatch):
+    """add_rows: eigener Abschnitt mit Überschrift und Zeilen wie Output.row, nach den
+    Optionen und vor dem Epilog; der Aufrufer liest das Theme nicht."""
+    own_theme(sandbox, **MINE)
+    sandbox.env["CLI_THEME"] = "mine"
+    monkeypatch.setenv("CLI_THEME", "mine")
+    result = sandbox.run_script(sandbox.script(APP), "--help")
+    assert result.returncode == 0, result.stderr
+    assert expected_section("Commands", COMMANDS) in result.stdout, result.stdout
+    assert result.stdout.index("options:") < result.stdout.index("Commands:")
+    assert result.stdout.index("Commands:") < result.stdout.index("See the README.")
+
+
+def test_help_in_terminal_has_only_theme_colors(sandbox):
+    """Im Pseudo-Terminal: usage ohne argparse-Farbcodes (Python 3.14), Überschriften in
+    C_HEAD, Optionen in C_KEY, Beschreibungen in C_TEXT."""
+    sandbox.run("install")
+    code, output = sandbox.run_script_in_terminal(sandbox.script(APP), "--help")
+    text = terminal_text(output)
+    assert code == 0, text
+    usage = text.split("\n\n", 1)[0]
+    assert usage.startswith("usage: app") and ESCAPE not in usage, repr(usage)
+    # classic: C_HEAD=bold+11 (rich: 1;93), C_KEY=33, C_TEXT=10 (rich: 92).
+    assert "\n  \x1b[1;93moptions:\x1b[0m\n" in text, repr(text)
+    assert "\n  \x1b[1;93mCommands:\x1b[0m\n" in text, repr(text)
+    row = "\x1b[38;5;33m-o | --output FILE\x1b[0m     \x1b[92mwrite the result"
+    assert row in text, repr(text)
+    headings = [line for line in text.splitlines() if line.endswith(":\x1b[0m")]
+    assert len(headings) == 2 and all(line.startswith("  \x1b[1;93m") for line in headings)
+
+
+@pytest.mark.parametrize("variable", ["NO_COLOR", "TERM"])
+def test_help_without_colors_keeps_columns(sandbox, variable):
+    """In Pipes, mit NO_COLOR und TERM=dumb dieselben Spalten ohne Farbcodes."""
+    sandbox.run("install")
+    script = sandbox.script(APP)
+    piped = sandbox.run_script(script, "--help").stdout
+    assert ESCAPE not in piped and expected_section("options", ROWS) in piped, piped
+    sandbox.env[variable] = "" if variable == "NO_COLOR" else "dumb"
+    code, output = sandbox.run_script_in_terminal(script, "--help")
+    assert code == 0 and terminal_text(output) == piped, repr(output)
+
+
+def test_cli_theme_changes_colors_and_spacing_of_help(sandbox):
+    """Ein anderes Theme über CLI_THEME ändert Farben und Abstände der Hilfe."""
+    sandbox.run("install")
+    own_theme(sandbox, **MINE)
+    script = sandbox.script(APP)
+    _, classic = sandbox.run_script_in_terminal(script, "--help")
+    sandbox.env["CLI_THEME"] = "mine"
+    _, mine = sandbox.run_script_in_terminal(script, "--help")
+    mine = terminal_text(mine)
+    assert terminal_text(classic) != mine
+    assert "\n    \x1b[1;38;5;208moptions:\x1b[0m\n" in mine, repr(mine)
+    label = "\x1b[38;5;75m-o | --output FILE\x1b[0m"
+    assert f"\n  {label}\n" + " " * 20 + "\x1b[92mwrite the result" in mine, repr(mine)
