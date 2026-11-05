@@ -23,10 +23,14 @@ rich.
 
 Die Prüfungen brauchen ProjectTools (`docs-check`, `repo-status`,
 `changelog`), Releases zusätzlich BashLib, beide über pipx. Die verlangten
-Release-Tags stehen in `.dev-tools.conf.sh` im Format von devtools;
-`make hints` nennt die Installationsbefehle, `make info` die gefundenen
-Versionen. `devtools status` zeigt den Stand, `devtools upgrade --write`
-trägt die neuesten Tags ein.
+Release-Tags stehen in `.dev-tools.conf.sh` im Format von devtools.
+Geprüft wird über devtools selbst: Das Makefile startet es mit `pipx run` am
+Tag aus `DEVTOOLS_TAG`, eine eigene Installation ist nicht nötig. Ist ein
+Werkzeug zu alt oder fehlt es, brechen die Prüfungen und die Release-Targets
+mit dem Installationsbefehl ab; ein von außen gesetztes `BASH_LIBS` gilt als
+Arbeitskopie und wird nur auf Lesbarkeit geprüft. `make hints` nennt die
+Installationsbefehle, `make info` den Stand der Werkzeuge;
+`devtools upgrade --write` trägt die neuesten Tags ein.
 
 [↑ Übersicht](#übersicht)
 

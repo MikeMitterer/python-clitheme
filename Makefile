@@ -13,16 +13,20 @@ PROJECT_NAME := $(shell basename -- $(WORKSPACE_SQ))
 export WORKSPACE WORKSPACE_SQ PROJECT_NAME MSG
 
 # Release-Tags der pipx-Werkzeuge stehen in .dev-tools.conf.sh; selbst entwickelt: make hints.
+# devtools (Paket mmit-devtools) liest sie, prüft die Mindestversion und nennt den
+# Installationsbefehl. pipx run holt devtools am Tag aus DEVTOOLS_TAG und hält die Umgebung
+# zwischen den Aufrufen; der Tag geht über die Umgebung in die Befehle, nicht als Text.
+# --quiet: ohne die Warnung, wenn devtools zusätzlich installiert ist; Fehler bleiben.
 include .dev-tools.conf.sh
-PROJECTTOOLS_MIN     := $(patsubst v%,%,$(firstword $(subst +, ,$(PROJECTTOOLS_TAG))))
-PROJECTTOOLS_INSTALL := pipx install --force '$(PROJECTTOOLS_SOURCE)@$(PROJECTTOOLS_TAG)'
-PROJECTTOOLS_FOUND    = $(shell projecttools --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
-BASHLIB_INSTALL      := pipx install --force '$(BASHLIB_SOURCE)@$(BASHLIB_TAG)'
+export DEVTOOLS_SPEC := git+https://github.com/MikeMitterer/python-devtools.git@$(DEVTOOLS_TAG)
+DEV_TOOLS = pipx run --quiet --spec "$$DEVTOOLS_SPEC" devtools
+PROJECTTOOLS_MIN := $(patsubst v%,%,$(firstword $(subst +, ,$(PROJECTTOOLS_TAG))))
 
 # BashLib für version und tag-* (Maintainer): ein von außen gesetztes BASH_LIBS geht vor,
-# sonst bashlib-path aus der pipx-Installation.
+# sonst bashlib-path aus der pipx-Installation; nur deren Version prüft devtools.
 ifndef BASH_LIBS
 BASH_LIBS := $(shell bashlib-path 2>/dev/null)
+BASHLIB_FROM_PIPX := yes
 endif
 export BASH_LIBS
 
@@ -97,10 +101,13 @@ info: ## Umgebung, Pfade und Werkzeugversionen anzeigen
 		WORKSPACE "$${WORKSPACE}" \
 		PYTHON_BOOTSTRAP '$(PYTHON_BOOTSTRAP)' \
 		VENV '$(VENV)' \
-		ProjectTools '$(or $(PROJECTTOOLS_FOUND),fehlt) (verlangt ab $(PROJECTTOOLS_MIN))' \
 		BASH_LIBS "$${BASH_LIBS:-nicht gesetzt}" \
 		DEV_MAKE "$${DEV_MAKE:-nicht gesetzt}"
 	@echo
+	@# devtools rückt um zwei Zeichen ein und schließt mit einer Leerzeile; zwei mehr stellen
+	@# die Zeilen unter die Variablen.
+	@set -o pipefail; $(DEV_TOOLS) status | sed 's/^./  &/' || \
+		printf '    Werkzeugstand nicht abrufbar (pipx run devtools)\n\n'
 
 # Repo-Adresse aus git remote origin (SSH oder HTTPS) als https-URL, und der letzte Release-Tag.
 # Beide kommen von außen (Ref-Namen dürfen $, ( und ) enthalten) und landen im Rezept; deshalb
@@ -135,8 +142,8 @@ hints: ## Installationsbefehle, Werkzeuge und Links zum Kopieren anzeigen
 	@$(call hint_row,Arbeitskopie,make -C $${WORKSPACE_SQ} install)
 	@echo
 	@echo "$(THEME_INDENT_GROUP)$(THEME_COLOR_GROUP)Werkzeuge$(RESET)"
-	@$(call hint_row,$(PROJECTTOOLS_LABEL) ab $(PROJECTTOOLS_MIN),$(PROJECTTOOLS_INSTALL))
-	@$(call hint_row,$(BASHLIB_LABEL) (Maintainer),$(BASHLIB_INSTALL))
+	@cmd=$$($(DEV_TOOLS) command projecttools 2>/dev/null) || cmd="nicht abrufbar: make info"; $(call hint_row,$(PROJECTTOOLS_LABEL) ab $(PROJECTTOOLS_MIN),$$cmd)
+	@cmd=$$($(DEV_TOOLS) command bashlib 2>/dev/null) || cmd="nicht abrufbar: make info"; $(call hint_row,$(BASHLIB_LABEL) (Maintainer),$$cmd)
 	@echo
 	@echo "$(THEME_INDENT_GROUP)$(THEME_COLOR_GROUP)Werkzeuge selbst entwickeln$(RESET)"
 	@$(call tool_checkout,PROJECT_TOOLS,$(PROJECTTOOLS_PACKAGE)); $(call hint_row,$(PROJECTTOOLS_LABEL),$$checkout)
@@ -148,24 +155,24 @@ hints: ## Installationsbefehle, Werkzeuge und Links zum Kopieren anzeigen
 
 # ─── Precheck ────────────────────────────────────────────────────────────────
 
-# Ohne Hilfeeintrag: läuft vor version und tag-*. Verlangt BashLib und nennt sonst den
-# Installationsweg.
+# Ohne Hilfeeintrag: läuft vor version und tag-*. Verlangt BashLib in Mindestversion; devtools
+# nennt sonst den Installationsbefehl. Ein von außen gesetztes BASH_LIBS (etwa eine
+# Arbeitskopie) prüft es nur auf Lesbarkeit.
 .PHONY: precheck
 precheck:
+ifdef BASHLIB_FROM_PIPX
+	@$(DEV_TOOLS) check bashlib
+else
 	@test -r "$${BASH_LIBS}/version.lib.sh" || { \
-		echo -e "  $(RED)✗$(RESET) Nur für Maintainer: benötigt BashLib ($(YELLOW)BASH_LIBS$(RESET))." >&2; \
-		echo -e "    $(BASHLIB_INSTALL)" >&2; \
+		echo -e "  $(RED)✗$(RESET) BASH_LIBS enthält keine lesbare version.lib.sh: $(YELLOW)$${BASH_LIBS}$(RESET)" >&2; \
 		exit 1; }
+endif
 
-# Ohne Hilfeeintrag: verlangt ProjectTools in Mindestversion und nennt sonst den Installationsbefehl.
+# Ohne Hilfeeintrag: verlangt ProjectTools in Mindestversion; devtools nennt sonst den
+# Installationsbefehl.
 .PHONY: require-tools
 require-tools:
-	@found='$(PROJECTTOOLS_FOUND)'; \
-	if [[ -z "$$found" ]]; then problem='fehlt'; \
-	elif [[ "$$(printf '%s\n' '$(PROJECTTOOLS_MIN)' "$$found" | sort -V | head -1)" != '$(PROJECTTOOLS_MIN)' ]]; then problem="$$found ist zu alt"; \
-	else exit 0; fi; \
-	printf '  $(RED)✗$(RESET) ProjectTools %s (verlangt ab %s): $(YELLOW)%s$(RESET)\n' "$$problem" '$(PROJECTTOOLS_MIN)' "$(PROJECTTOOLS_INSTALL)" >&2; \
-	exit 1
+	@$(DEV_TOOLS) check projecttools
 
 # ─── Setup ───────────────────────────────────────────────────────────────────
 

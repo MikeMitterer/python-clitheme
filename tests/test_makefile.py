@@ -116,3 +116,52 @@ def test_install_without_pipx_names_installation(tmp_path):
     )
     assert result.returncode != 0
     assert "pipx fehlt" in result.stderr and "https://pipx.pypa.io/" in result.stderr, result.stderr
+
+
+def checkout_with_tags(folder: Path, tag: str) -> Path:
+    """Kopie von Makefile und .dev-tools.conf.sh, in der ProjectTools und BashLib tag verlangen."""
+    checkout = folder / "checkout"
+    checkout.mkdir()
+    shutil.copy(ROOT / "Makefile", checkout / "Makefile")
+    config = (ROOT / ".dev-tools.conf.sh").read_text()
+    config = re.sub(r"(?m)^(PROJECTTOOLS|BASHLIB)_TAG=.*$", rf"\1_TAG={tag}", config)
+    (checkout / ".dev-tools.conf.sh").write_text(config)
+    return checkout
+
+
+@pytest.mark.skipif(shutil.which("pipx") is None, reason="pipx fehlt")
+@pytest.mark.parametrize(
+    ("target", "tool"), [("require-tools", "bash-ProjectTools"), ("precheck", "bash-lib")]
+)
+def test_too_old_tool_names_install_command(tmp_path, target, tool):
+    """require-tools und precheck (BashLib aus pipx) prüfen über devtools check: ist das
+    Werkzeug älter als der Tag verlangt, Abbruch mit dem Installationsbefehl samt Tag."""
+    tag = "v99.0.0+991231.0000.aaaaa"
+    checkout = checkout_with_tags(tmp_path, tag)
+    env = {key: value for key, value in os.environ.items() if key not in ("DEV_MAKE", "BASH_LIBS")}
+    env["NO_COLOR"] = "1"
+    result = subprocess.run(
+        ["make", "--no-print-directory", "-C", str(checkout), target],
+        capture_output=True,
+        text=True,
+        env=env,
+        check=False,
+    )
+    output = result.stdout + result.stderr
+    assert result.returncode != 0, output
+    assert f"pipx install --force git+https://github.com/MikeMitterer/{tool}.git@{tag}" in output
+    assert "99.0.0" in output
+
+
+@pytest.mark.skipif(shutil.which("pipx") is None, reason="pipx fehlt")
+def test_current_tools_pass_require_tools():
+    """Mit den Tags aus .dev-tools.conf.sh läuft require-tools ohne Ausgabe durch."""
+    env = {key: value for key, value in os.environ.items() if key != "DEV_MAKE"}
+    result = subprocess.run(
+        ["make", "--no-print-directory", "-C", str(ROOT), "require-tools"],
+        capture_output=True,
+        text=True,
+        env=env,
+        check=False,
+    )
+    assert (result.returncode, result.stdout, result.stderr) == (0, "", ""), result.stderr
