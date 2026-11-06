@@ -12,9 +12,10 @@ English · [Deutsch](README.de.md)
 
 CLITheme keeps the colors and spacing of command line output in one small
 file per theme. Python tools read it through the package `mmit-cli-theme`;
-Bash scripts and Makefiles include the same file directly. The command
-`cli-theme` installs the bundled themes, prints the path of the chosen one
-and shows its roles and spacing.
+Bash scripts and Makefiles get the resolved values from `cli-theme export`,
+checked by the same rules. The command `cli-theme` installs the bundled
+themes, prints the path of the chosen one, shows its roles and spacing and
+exports them for Bash and Make.
 
 ## Contents
 
@@ -63,8 +64,10 @@ prompt does not stick to it.
   columns, plus sections of your own such as a command list.
 - **Closing blank line:** `Output` and `ArgumentParser` end output, help and
   error messages with one blank line.
-- **`cli-theme` command:** `install`, `path` and `show`, in English or German
-  depending on the locale.
+- **Export for Bash and Make:** `cli-theme export` resolves the theme into
+  `THEME_*` variables (escape sequences, indents, widths) and caches them.
+- **`cli-theme` command:** `install`, `path`, `show` and `export`, in English
+  or German depending on the locale.
 
 [↑ Contents](#contents)
 
@@ -213,20 +216,31 @@ indent = " " * theme.spacing["i_row"]
 style = styles(theme)["warn"]
 ```
 
-**Bash:** include the file and use the values directly; turning a color into
-an escape sequence is up to the script or its library.
+**Bash and Make:** `cli-theme export` reads the chosen theme with the same
+rules as Python and sets `THEME_COLOR_*` (GROUP, TARGET, DESC, VALUE, HINT,
+ACCENT, SUCCESS, WARNING, DANGER, SERVER) as escape sequences,
+`THEME_INDENT_*` (GROUP, TARGET, HINT) as spaces, `THEME_WIDTH_TARGET`,
+`THEME_COLUMN_GAP`, `THEME_WIDTH_HELP` and `THEME_GROUP_SPACING` as numbers,
+and `THEME_NAME`, `THEME_SOURCE`, `THEME_ORIGIN` and `THEME_NOTICE`. Without
+a valid file the colors stay empty, the spacing is that of classic, and
+`THEME_NOTICE` holds the finding and the next step in two lines; the exit
+code stays 0. The result is cached under `${XDG_CACHE_HOME:-~/.cache}/cli-theme/`
+and rebuilt when the theme file, `CLI_THEME`, the language or the version of
+cli-theme changes.
+
+Bash: `--bash` prints quoted assignments; `eval` runs no code from the
+theme file, even with `$(…)` or a backtick in it.
 
 ```bash
-theme_file="$(cli-theme path)"
-[[ -r "$theme_file" ]] && source "$theme_file"
-printf '%*s%s\n' "$I_ROW" '' "indented by I_ROW"
+eval "$(cli-theme export --bash)"
+printf '%s%sBuild%s\n' "$THEME_INDENT_GROUP" "$THEME_COLOR_GROUP" $'\e[0m'
 ```
 
-**Make:** include the file optionally, so the Makefile still works without
-it.
+Make: `--make` prints only the path of a `.mk` file in the cache. Include it
+optionally, so the Makefile still works without cli-theme.
 
 ```makefile
--include $(shell cli-theme path 2>/dev/null)
+-include $(shell cli-theme export --make 2>/dev/null)
 ```
 
 [↑ Contents](#contents)

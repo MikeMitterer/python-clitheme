@@ -23,6 +23,15 @@ Fehler, und `O_NONBLOCK` verhindert, dass das Öffnen einer Pipe hängt.
 Jeder Lesefehler, auch ungültiges UTF-8, ist ein `ThemeError` mit Pfad; die
 Ausgabehelfer fallen dann auf „keine Farben“ zurück.
 
+`cli-theme export` schreibt zusätzlich in den Cache
+`${XDG_CACHE_HOME:-~/.cache}/cli-theme/` (Ordner mit Modus 0700, ein relativer
+`XDG_CACHE_HOME` gilt nicht). Der Ordner `cli-theme` darf kein Link sein. Jede
+Datei entsteht als Hilfsdatei daneben und wird per `os.replace` eingesetzt;
+ihr Name ist ein Hash über alles, was den Inhalt bestimmt, sie ändert sich
+danach nicht mehr. Gelesen wird eine Cache-Datei wie eine Theme-Datei, ohne
+Link-Folge und nur als reguläre Datei. Dateien desselben Formats, die älter
+als einen Tag sind, löscht das Anlegen einer neuen.
+
 ## Geheimnisse
 
 Keine.
@@ -48,6 +57,15 @@ angezeigten Texte ändert ein fremder Katalog nicht.
 Bash und Make binden die Theme-Datei mit `source` bzw. `include` ein und
 führen damit ihren Inhalt aus. Sie liegt im Konfigurationsordner des Nutzers
 und gilt wie dessen übrige Shell-Konfiguration als vertrauenswürdig.
+
+`cli-theme export` gibt Bash und Make stattdessen geprüfte Werte. Alles, was
+von außen in einen Wert gelangt (Pfade aus `XDG_CONFIG_HOME`, `CLI_THEME`,
+eine ungültige Zeile der Theme-Datei im Befund), ist bei `--bash` mit
+`shlex.quote` gequotet; `eval` führt daraus nichts aus. In der `.mk`-Datei
+ist `$` verdoppelt, `#` und Zeilenumbrüche stehen über Hilfsvariablen, `$()`
+am Rand hält Leerzeichen und einen Backslash am Ende. `include` setzt die
+Werte so wörtlich. Setzt ein Makefile einen Wert ungequotet in ein Rezept,
+gelten dort die Regeln des Rezepts.
 
 ## Ausführung
 
