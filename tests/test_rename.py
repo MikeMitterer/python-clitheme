@@ -119,6 +119,31 @@ def test_install_adopts_old_files_without_overwriting_or_deleting(sandbox):
     assert data["THEME_NOTICE"] == "" and data["THEME_COLOR_GROUP"] == "\x1b[1m"
 
 
+def test_install_skips_an_unreadable_old_file_and_adopts_the_rest(sandbox):
+    """Eine unlesbare Datei im alten Ordner, alphabetisch vor der gewählten: install meldet
+    sie als übersprungen samt Grund, übernimmt die übrigen und endet mit Exit 0; das gewählte
+    Theme gilt danach aus dem neuen Ordner mit seinen Farben, der alte bleibt unverändert."""
+    old = legacy(sandbox)
+    old.mkdir(parents=True)
+    (old / "broken.theme").write_bytes(b"C_HEAD=\xff\n")
+    (old / "classic.theme").write_text(CUSTOM)
+    (old / "zeta.theme").write_text(CUSTOM)
+    sandbox.env["CLI_THEME"] = "zeta"
+    assert json.loads(sandbox.run("export", "--json").stdout)["THEME_COLOR_GROUP"] == "\x1b[1m"
+
+    output = sandbox.run("install").stdout
+    assert re.search(rf"skipped +{re.escape(str(old / 'broken.theme'))}", output), output
+    assert f"{old / 'broken.theme'}:1: not valid UTF-8" in output
+    assert (sandbox.themes / "zeta.theme").read_text() == CUSTOM
+    assert (sandbox.themes / "classic.theme").read_text() == CUSTOM
+    assert not (sandbox.themes / "broken.theme").exists()
+    assert (old / "broken.theme").read_bytes() == b"C_HEAD=\xff\n"
+
+    data = json.loads(sandbox.run("export", "--json").stdout)
+    assert data["THEME_SOURCE"] == str(sandbox.themes / "zeta.theme")
+    assert data["THEME_COLOR_GROUP"] == "\x1b[1m" and data["THEME_NOTICE"] == ""
+
+
 def test_old_name_only_where_it_explains_the_transition():
     """cli-theme steht nur noch an den bewusst erklärten Übergangsstellen (OLD_NAME_ALLOWED);
     CHANGELOG.md und die Tests zählen nicht."""

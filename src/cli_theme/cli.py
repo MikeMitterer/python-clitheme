@@ -42,9 +42,14 @@ def install(out: Output) -> int:
     """Übernimmt Dateien aus dem alten Ordner cli-theme und legt fehlende Vorlagen an;
     vorhandene Dateien bleiben unverändert."""
     out.head(_("Theme files"))
-    for path in adopt_legacy_themes():
+    adopted, skipped = adopt_legacy_themes()
+    for path in adopted:
         label = Text(f"{_('adopted'):<10}", style=out.styles["ok"])
         out.row(label, Text(str(path), style=out.styles["val"]))
+    for path, error in skipped:
+        label = Text(f"{_('skipped'):<10}", style=out.styles["warn"])
+        out.row(label, Text(str(path), style=out.styles["val"]))
+        out.hint(str(error))
     for path, created in install_themes():
         state = _("created") if created else _("unchanged")
         style = out.styles["ok"] if created else out.styles["hint"]

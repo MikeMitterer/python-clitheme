@@ -247,24 +247,33 @@ def _create(path: Path, content: str) -> bool:
         os.unlink(temporary)
 
 
-def adopt_legacy_themes() -> list[Path]:
+def adopt_legacy_themes() -> tuple[list[Path], list[tuple[Path, ThemeError]]]:
     """Übernimmt die Theme-Dateien aus dem alten Ordner cli-theme in den neuen, ohne eine
     vorhandene zu überschreiben; der alte Ordner bleibt unverändert. Gelesen wird wie beim
-    Laden, Links und andere Nicht-Dateien bleiben liegen. Liefert die neu angelegten Orte."""
+    Laden, Links und andere Nicht-Dateien bleiben liegen.
+
+    Erst wird alles gelesen, dann der neue Ordner angelegt: Eine unlesbare Datei wird
+    übersprungen und gemeldet, die übrigen kommen trotzdem mit. Liefert die neu angelegten
+    Orte und je übersprungener Datei den Ort im alten Ordner mit dem Fehler."""
     old = legacy_dir()
     if old.is_symlink() or not old.is_dir():
-        return []
-    directory = config_dir()
-    _refuse_link(directory)
-    directory.mkdir(parents=True, exist_ok=True)
-    adopted = []
+        return [], []
+    texts, skipped = {}, []
     for source in sorted(old.glob(f"*{SUFFIX}")):
         if source.is_symlink() or not source.is_file() or not NAME.fullmatch(source.stem):
             continue
-        text = read_theme_file(source)
-        if text is not None and _create(directory / source.name, text):
-            adopted.append(directory / source.name)
-    return adopted
+        try:
+            text = read_theme_file(source)
+        except ThemeError as error:
+            skipped.append((source, error))
+            continue
+        if text is not None:
+            texts[source.name] = text
+    directory = config_dir()
+    _refuse_link(directory)
+    directory.mkdir(parents=True, exist_ok=True)
+    adopted = [directory / name for name, text in texts.items() if _create(directory / name, text)]
+    return adopted, skipped
 
 
 def install_themes() -> list[tuple[Path, bool]]:

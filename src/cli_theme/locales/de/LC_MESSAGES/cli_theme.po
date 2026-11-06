@@ -159,3 +159,6 @@ msgstr "Datei im alten Ordner cli-theme; umziehen mit: clitheme install"
 #, python-brace-format
 msgid "Theme file still in the old folder {folder}"
 msgstr "Theme-Datei noch im alten Ordner {folder}"
+
+msgid "skipped"
+msgstr "übersprungen"
