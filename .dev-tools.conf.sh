@@ -8,11 +8,11 @@
 # DevTools selbst (devtools status|check|command), im Makefile aufgerufen mit pipx run.
 DEVTOOLS_TAG=v0.3.0+261102.1831.3723d
 
-# ProjectTools (docs-check, repo-status, changelog). pipx braucht den vollen Release-Tag;
+# ProjectTools (docs-check, repo-status, changelog, repo-info). pipx braucht den vollen Release-Tag;
 # die Mindestversion ist dessen SemVer-Teil (make info, make hints).
 PROJECTTOOLS_PACKAGE=mmit-projecttools
 PROJECTTOOLS_LABEL=ProjectTools
-PROJECTTOOLS_TAG=v0.3.2+261029.1600.c7bbd
+PROJECTTOOLS_TAG=v0.6.0+261106.1151.fb2cb
 PROJECTTOOLS_SOURCE=git+https://github.com/MikeMitterer/bash-ProjectTools.git
 
 # BashLib (version und tag-* im Makefile). Wer BashLib selbst ändert,

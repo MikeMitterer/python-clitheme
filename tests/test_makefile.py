@@ -165,3 +165,76 @@ def test_current_tools_pass_require_tools():
         check=False,
     )
     assert (result.returncode, result.stdout, result.stderr) == (0, "", ""), result.stderr
+
+
+def git(checkout: Path, *args: str) -> None:
+    identity = ["-c", "user.name=Test", "-c", "user.email=test@example.invalid"]
+    subprocess.run(["git", "-C", str(checkout), *identity, *args], capture_output=True, check=True)
+
+
+def scratch_repo(folder: Path) -> Path:
+    """Wegwerf-Repo mit Makefile und .dev-tools.conf.sh, ein Commit mit Release-Tag v1.2.3 und
+    darauf ein näherer Tag deploy-2026-11."""
+    checkout = folder / "checkout"
+    checkout.mkdir()
+    for name in ("Makefile", ".dev-tools.conf.sh"):
+        shutil.copy(ROOT / name, checkout / name)
+    git(checkout, "init", "-q")
+    git(checkout, "add", ".")
+    git(checkout, "commit", "-qm", "release")
+    git(checkout, "tag", "v1.2.3")
+    git(checkout, "commit", "-q", "--allow-empty", "-m", "deploy")
+    git(checkout, "tag", "deploy-2026-11")
+    return checkout
+
+
+def hint_rows(checkout: Path, path: str) -> dict[str, str]:
+    """make hints ohne Farben, je Beschriftung der Wert; PATH ist path mit einem pipx-Ersatz
+    ohne Netz davor."""
+    env = {key: value for key, value in os.environ.items() if key != "DEV_MAKE"}
+    env["PATH"] = f"{fake_pipx(checkout.parent)}{os.pathsep}{path}"
+    result = subprocess.run(
+        [shutil.which("make"), "--no-print-directory", "-C", str(checkout), "hints"],
+        capture_output=True,
+        text=True,
+        env=env,
+        check=True,
+    )
+    rows = {}
+    for line in ANSI.sub("", result.stdout).splitlines():
+        label, _, value = line.strip().partition("  ")
+        rows[label] = value.strip()
+    return rows
+
+
+def test_hints_install_from_git_uses_release_tag_not_deploy_tag(tmp_path):
+    """make hints holt Adresse und Tag über repo-info: aus einem SSH-Remote wird https, und ein
+    näherer deploy-Tag zählt nicht, der Installationsbefehl nennt den v-Tag."""
+    checkout = scratch_repo(tmp_path)
+    git(checkout, "remote", "add", "origin", "git@github.com:Example/scratch.git")
+    rows = hint_rows(checkout, os.environ["PATH"])
+    assert rows["Aus Git"] == "pipx install 'git+https://github.com/Example/scratch.git@v1.2.3'"
+    assert rows["Repository"] == "https://github.com/Example/scratch"
+
+
+def test_hints_without_remote_show_repo_info_replacement(tmp_path):
+    """Ohne Remote stehen in make hints der Ersatz von repo-info, kein Installationsbefehl."""
+    checkout = scratch_repo(tmp_path)
+    replacement = subprocess.run(
+        ["repo-info", "--url"], cwd=checkout, capture_output=True, text=True, check=False
+    ).stdout.strip()
+    assert replacement and not replacement.startswith("http"), replacement
+    rows = hint_rows(checkout, os.environ["PATH"])
+    assert rows["Aus Git"] == rows["Repository"] == replacement
+
+
+def test_hints_without_repo_info_point_to_require_tools(tmp_path):
+    """Fehlt repo-info, verweist make hints auf require-tools, statt leere Zeilen zu zeigen."""
+    checkout = scratch_repo(tmp_path)
+    git(checkout, "remote", "add", "origin", "https://github.com/Example/scratch.git")
+    bin_dir = tmp_path / "tools"
+    bin_dir.mkdir()
+    for tool in ("bash", "git", "sed", "tr", "wc", "grep", "basename"):
+        (bin_dir / tool).symlink_to(shutil.which(tool))
+    rows = hint_rows(checkout, str(bin_dir))
+    assert rows["Aus Git"] == rows["Repository"] == "nicht abrufbar: make require-tools"
