@@ -50,7 +50,8 @@ SHELL_FILES := .githooks/pre-commit .dev-tools.conf.sh .docs-check.conf.sh .repo
 THEME_CMD := $(firstword $(wildcard $(VENV)/bin/cli-theme) cli-theme)
 -include $(shell $(THEME_CMD) export --make 2>/dev/null)
 HAS_MAKE_HELP = $(shell $(THEME_CMD) make-help /dev/null >/dev/null 2>&1 && echo yes)
-PLAIN_HELP := grep -h -e '^\#\#@' -e '^[a-zA-Z0-9_-]*:.*\#\# '
+# Ersatz ohne make-help: Gruppen und „Target  Beschreibung“ als schlichter Text.
+PLAIN_HELP = sed -n -e '/^\#\#@/{s/^\#\#@ *//;x;p;x;p;}' -e 's/^\([a-zA-Z0-9_-]*\):.*\#\# \(.*\)/  \1$(TAB)\2/p' $${HELP_FILES} | expand -t 26
 ROWS = $(if $(HAS_MAKE_HELP),$(THEME_CMD) rows,{ expand -t 24; echo; })
 # Ende einer Farbe, nur wenn das Theme Farben liefert; ohne Theme bleibt die Ausgabe ohne
 # Escape-Folgen.
@@ -83,7 +84,7 @@ help: ## Alle verfügbaren Befehle anzeigen
 	@echo "Project: $(THEME_COLOR_GROUP)$${PROJECT_NAME}$(RESET)"
 	@echo
 	@$(HELP_BUMPS); \
-	 $(if $(HAS_MAKE_HELP),$(THEME_CMD) make-help "$$@" $${HELP_FILES},$(PLAIN_HELP) $${HELP_FILES}; echo)
+	 $(if $(HAS_MAKE_HELP),$(THEME_CMD) make-help "$$@" $${HELP_FILES},$(PLAIN_HELP); echo)
 
 .PHONY: info
 info: ## Umgebung, Pfade und Werkzeugversionen anzeigen

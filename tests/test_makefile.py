@@ -291,8 +291,9 @@ def test_help_and_hints_without_cli_theme_stay_plain(tmp_path):
         for target in ("help", "hints")
     }
     assert results["help"].returncode == 0, results["help"].stderr
-    assert "help: ## Alle verfügbaren Befehle anzeigen" in results["help"].stdout
-    assert "##@ Setup" in results["help"].stdout
+    lines = results["help"].stdout.splitlines()
+    assert any(re.fullmatch(r"  help +Alle verfügbaren Befehle anzeigen", line) for line in lines)
+    assert "Setup" in lines and "##" not in results["help"].stdout
     assert ANSI.search(results["help"].stdout) is None
     assert results["hints"].returncode == 0, results["hints"].stderr
     assert "Aus Git" in results["hints"].stdout and "Repository" in results["hints"].stdout
