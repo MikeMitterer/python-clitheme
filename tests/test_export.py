@@ -1,4 +1,4 @@
-"""cli-theme export: aufgelöste THEME_*-Werte für Bash (eval), Make (-include) und als JSON,
+"""clitheme export: aufgelöste THEME_*-Werte für Bash (eval), Make (-include) und als JSON,
 mit Cache."""
 
 import json
@@ -73,11 +73,11 @@ def cache(sandbox, monkeypatch):
     folder = sandbox.root / "cache"
     sandbox.env["XDG_CACHE_HOME"] = str(folder)
     monkeypatch.setenv("XDG_CACHE_HOME", str(folder))
-    return folder / "cli-theme"
+    return folder / "clitheme"
 
 
 def bash_values(sandbox) -> dict[str, str]:
-    """eval "$(cli-theme export --bash)" in Bash, im Sandbox-Ordner; je Name der Wert."""
+    """eval "$(clitheme export --bash)" in Bash, im Sandbox-Ordner; je Name der Wert."""
     listing = " ".join(NAMES)
     script = (
         f'eval "$("$0" export --bash)" || exit 9\n'
@@ -97,7 +97,7 @@ def bash_values(sandbox) -> dict[str, str]:
 
 
 def make_values(sandbox) -> dict[str, str]:
-    """-include $(shell cli-theme export --make) in einem Makefile; je Name der Wert."""
+    """-include $(shell clitheme export --make) in einem Makefile; je Name der Wert."""
     lines = [f"-include $(shell {sandbox.command} export --make)"]
     lines += [f"$(info {name}=[$({name})]{END})" for name in NAMES]
     lines += ["all: ;"]
@@ -117,7 +117,7 @@ def make_values(sandbox) -> dict[str, str]:
 
 
 def json_values(sandbox) -> dict[str, object]:
-    """cli-theme export --json, mit json.loads gelesen."""
+    """clitheme export --json, mit json.loads gelesen."""
     return json.loads(sandbox.run("export", "--json").stdout)
 
 
@@ -169,14 +169,14 @@ def test_missing_file_gives_classic_spacing_and_notice(sandbox, cache):
         assert values["THEME_COLOR_GROUP"] == values["THEME_COLOR_DANGER"] == ""
         assert values["THEME_INDENT_TARGET"] == " " * 7 and values["THEME_WIDTH_TARGET"] == "21"
         assert values["THEME_NOTICE"] == (
-            f"Theme file missing: {sandbox.theme()}\ncli-theme install"
+            f"Theme file missing: {sandbox.theme()}\nclitheme install"
         )
 
 
 @pytest.mark.parametrize("problem", ["invalid", "link", "name"])
 def test_broken_theme_falls_back_with_python_finding(sandbox, cache, problem):
     """Ungültige Datei, Link oder ungültiger CLI_THEME: Exit 0, keine Farben, classic-Abstände
-    und als Befund der Fehlertext von load_theme, danach cli-theme show."""
+    und als Befund der Fehlertext von load_theme, danach clitheme show."""
     sandbox.run("install")
     if problem == "invalid":
         sandbox.theme().write_text(template_text().replace("C_KEY=33", "C_KEY=256"))
@@ -193,7 +193,7 @@ def test_broken_theme_falls_back_with_python_finding(sandbox, cache, problem):
     sandbox.run("export", "--make")
     for values in both(sandbox):
         assert values["THEME_COLOR_GROUP"] == "" and values["THEME_INDENT_TARGET"] == " " * 7
-        assert values["THEME_NOTICE"] == f"{finding}\ncli-theme show", values["THEME_NOTICE"]
+        assert values["THEME_NOTICE"] == f"{finding}\nclitheme show", values["THEME_NOTICE"]
 
 
 @pytest.mark.parametrize("place", ["file", "folder", "name"])
@@ -217,7 +217,7 @@ def test_hostile_values_run_no_code(sandbox, cache, place):
 
 def test_second_call_reads_only_the_cache(sandbox, cache, monkeypatch):
     """Ohne Änderung liefert ein zweiter Aufruf dieselbe Datei, ohne das Theme zu lesen; Theme-
-    Datei, CLI_THEME, cli-theme-Version und Sprache erzeugen eine neue."""
+    Datei, CLI_THEME, clitheme-Version und Sprache erzeugen eine neue."""
     sandbox.run("install")
     first = exporting.export("make")
     content = first.read_text(encoding="utf-8")
@@ -265,7 +265,7 @@ def test_unwritable_cache(sandbox, cache):
 
 
 def test_linked_cache_folder_is_refused(sandbox, cache, tmp_path):
-    """Ein Link als Ordner cli-theme im Cache wird nicht beschrieben."""
+    """Ein Link als Ordner clitheme im Cache wird nicht beschrieben."""
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()
     cache.parent.mkdir()
@@ -314,7 +314,7 @@ def test_json_stays_valid_with_quotes_backslashes_and_newlines(sandbox, cache, p
         sandbox.env["CLI_THEME"] = hostile
     data = json_values(sandbox)
     if place == "folder":
-        assert data["THEME_SOURCE"] == f"{sandbox.root / hostile}/cli-theme/classic.theme"
+        assert data["THEME_SOURCE"] == f"{sandbox.root / hostile}/clitheme/classic.theme"
     elif place == "file":
         # Der Befund nennt die Zeile wie load_theme mit repr.
         assert repr(f"C_HEAD={hostile.splitlines()[0]}") in data["THEME_NOTICE"]
@@ -341,8 +341,8 @@ def test_json_second_call_reads_only_the_cache(sandbox, cache, monkeypatch):
 
 @pytest.mark.skipif(shutil.which("deno") is None, reason="deno fehlt")
 def test_readme_deno_example_uses_json_and_falls_back(sandbox, cache):
-    """Das Deno-Beispiel aus dem README: mit cli-theme die Farbe des Themes, mit einem
-    cli-theme ohne --json (Exit 2) der eigene Ersatz ohne Farbe; beide mit Exit 0."""
+    """Das Deno-Beispiel aus dem README: mit clitheme die Farbe des Themes, mit einem
+    clitheme ohne --json (Exit 2) der eigene Ersatz ohne Farbe; beide mit Exit 0."""
     text = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
     script = sandbox.root / "app.ts"
     script.write_text(re.search(r"```typescript\n(.*?)```", text, re.S)[1], encoding="utf-8")
@@ -352,7 +352,7 @@ def test_readme_deno_example_uses_json_and_falls_back(sandbox, cache):
     def deno(path: str) -> str:
         sandbox.env["PATH"] = path
         return subprocess.run(
-            [shutil.which("deno"), "run", "--allow-run=cli-theme", str(script)],
+            [shutil.which("deno"), "run", "--allow-run=clitheme", str(script)],
             env=sandbox.env,
             capture_output=True,
             text=True,
@@ -364,7 +364,7 @@ def test_readme_deno_example_uses_json_and_falls_back(sandbox, cache):
     assert deno(f"{sandbox.command.parent}:{system}") == "  \x1b[1;38;5;11mBuild\x1b[0m\n"
     old = sandbox.root / "old-bin"
     old.mkdir()
-    fake = old / "cli-theme"
-    fake.write_text('#!/bin/sh\necho "cli-theme: error: invalid option $2" >&2\nexit 2\n')
+    fake = old / "clitheme"
+    fake.write_text('#!/bin/sh\necho "clitheme: error: invalid option $2" >&2\nexit 2\n')
     fake.chmod(0o755)
     assert deno(f"{old}:{system}") == "  Build\x1b[0m\n"

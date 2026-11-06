@@ -13,8 +13,8 @@ Keine. Die Theme-Dateien enthalten nur Farbangaben und Abstände.
 ## Speicherorte
 
 CLITheme liest und schreibt nur unter
-`${XDG_CONFIG_HOME:-~/.config}/cli-theme/`. Ein relativer `XDG_CONFIG_HOME`
-gilt nicht. Der Ordner `cli-theme` und die Theme-Dateien dürfen keine Links
+`${XDG_CONFIG_HOME:-~/.config}/clitheme/`. Ein relativer `XDG_CONFIG_HOME`
+gilt nicht. Der Ordner `clitheme` und die Theme-Dateien dürfen keine Links
 sein: Lesen öffnet mit `O_NOFOLLOW`, Anlegen setzt eine fertige Hilfsdatei
 per `os.link` ein und ersetzt nie eine vorhandene Datei oder einen Link.
 Vorhandene Dateien des Nutzers werden nie überschrieben. Gelesen werden nur
@@ -23,9 +23,16 @@ Fehler, und `O_NONBLOCK` verhindert, dass das Öffnen einer Pipe hängt.
 Jeder Lesefehler, auch ungültiges UTF-8, ist ein `ThemeError` mit Pfad; die
 Ausgabehelfer fallen dann auf „keine Farben“ zurück.
 
-`cli-theme export` schreibt zusätzlich in den Cache
-`${XDG_CACHE_HOME:-~/.cache}/cli-theme/` (Ordner mit Modus 0700, ein relativer
-`XDG_CACHE_HOME` gilt nicht). Der Ordner `cli-theme` darf kein Link sein. Jede
+Bis 0.5 hieß der Ordner `cli-theme`. Solange es `clitheme` nicht gibt, liest
+CLITheme aus dem alten Ordner, mit denselben Regeln: kein Link als Ordner
+oder Datei, nur reguläre Dateien. `clitheme install` liest die Dateien dort
+genauso, kopiert sie über dieselbe Hilfsdatei in den neuen Ordner, ohne eine
+vorhandene zu überschreiben, und übergeht Links. Der alte Ordner wird nie
+geändert oder gelöscht.
+
+`clitheme export` schreibt zusätzlich in den Cache
+`${XDG_CACHE_HOME:-~/.cache}/clitheme/` (Ordner mit Modus 0700, ein relativer
+`XDG_CACHE_HOME` gilt nicht). Der Ordner `clitheme` darf kein Link sein. Jede
 Datei entsteht als Hilfsdatei daneben und wird per `os.replace` eingesetzt;
 ihr Name ist ein Hash über alles, was den Inhalt bestimmt, sie ändert sich
 danach nicht mehr. Gelesen wird eine Cache-Datei wie eine Theme-Datei, ohne
@@ -54,8 +61,8 @@ fehlt sie oder der Ordner, bleiben die Texte englisch. Wer die Variable
 setzen kann, steuert ohnehin die Umgebung des Prozesses; mehr als die
 angezeigten Texte ändert ein fremder Katalog nicht.
 
-`cli-theme make-help` liest die Dateien, die der Aufruf nennt, und
-`cli-theme rows` liest stdin. Beide geben die Zeilen nur aus und werten
+`clitheme make-help` liest die Dateien, die der Aufruf nennt, und
+`clitheme rows` liest stdin. Beide geben die Zeilen nur aus und werten
 nichts darin aus; `--set`-Werte erscheinen wörtlich. Ein Makefile gibt seine
 Dateinamen über die Umgebung weiter (`$${HELP_FILES}`), damit `$(…)` oder ein
 Apostroph im Pfad nicht in den Rezepttext gerät.
@@ -64,7 +71,7 @@ Bash und Make binden die Theme-Datei mit `source` bzw. `include` ein und
 führen damit ihren Inhalt aus. Sie liegt im Konfigurationsordner des Nutzers
 und gilt wie dessen übrige Shell-Konfiguration als vertrauenswürdig.
 
-`cli-theme export` gibt Bash und Make stattdessen geprüfte Werte. Alles, was
+`clitheme export` gibt Bash und Make stattdessen geprüfte Werte. Alles, was
 von außen in einen Wert gelangt (Pfade aus `XDG_CONFIG_HOME`, `CLI_THEME`,
 eine ungültige Zeile der Theme-Datei im Befund), ist bei `--bash` mit
 `shlex.quote` gequotet; `eval` führt daraus nichts aus. In der `.mk`-Datei

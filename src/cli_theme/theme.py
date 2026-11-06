@@ -1,24 +1,27 @@
 """Theme-Datei finden, lesen, prüfen und aus den Vorlagen anlegen.
 
-Die Datei liegt unter ${XDG_CONFIG_HOME:-~/.config}/cli-theme/<name>.theme, CLI_THEME wählt
+Die Datei liegt unter ${XDG_CONFIG_HOME:-~/.config}/clitheme/<name>.theme, CLI_THEME wählt
 den Namen (Standard classic). Sie enthält Farbrollen (C_*) und Abstände als NAME=wert; Bash
 und Make binden dieselbe Datei direkt ein. Ohne Datei gibt es keine Farben, die Abstände
-kommen aus der classic-Vorlage.
+kommen aus der classic-Vorlage. Bis 0.5 hieß der Ordner cli-theme; fehlt der neue, liest
+clitheme den alten weiter, und install übernimmt die Dateien daraus.
 """
 
 import os
 import re
 import stat
 import tempfile
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from importlib import resources
 from pathlib import Path
 
 from cli_theme.i18n import N_, _
 
-# Name des Pakets für importlib.metadata.version: cli-theme --version und der Export-Cache.
-PACKAGE = "mmit-cli-theme"
-THEME_DIR = "cli-theme"
+# Name des Pakets für importlib.metadata.version: clitheme --version und der Export-Cache.
+PACKAGE = "mmit-clitheme"
+THEME_DIR = "clitheme"
+# Ordner bis 0.5, mit Bindestrich; gelesen, solange es den neuen nicht gibt.
+LEGACY_DIR = "cli-theme"
 DEFAULT_THEME = "classic"
 SUFFIX = ".theme"
 # Farbrollen; in Python ohne Präfix und klein (C_HEAD → head).
@@ -47,13 +50,15 @@ class ThemeError(ValueError):
 class Theme:
     """Gelesenes Theme: Farbangabe je Rolle (bold+11 …), Abstände als Zahl, Herkunft.
 
-    found ist False, wenn die Datei fehlt; dann sind alle Farben leer.
+    found ist False, wenn die Datei fehlt; dann sind alle Farben leer. legacy ist True, wenn
+    sie aus dem alten Ordner cli-theme kommt, weil es den neuen noch nicht gibt.
     """
 
     colors: dict[str, str] = field(default_factory=dict)
     spacing: dict[str, int] = field(default_factory=dict)
     path: Path | None = None
     found: bool = False
+    legacy: bool = False
 
 
 def theme_name() -> str:
@@ -65,7 +70,7 @@ def theme_name() -> str:
 
 
 def config_dir() -> Path:
-    """Ordner der Theme-Dateien: $XDG_CONFIG_HOME/cli-theme, sonst ~/.config/cli-theme.
+    """Ordner der Theme-Dateien: $XDG_CONFIG_HOME/clitheme, sonst ~/.config/clitheme.
 
     Ein relativer XDG_CONFIG_HOME gilt nach der XDG-Spezifikation nicht.
     """
@@ -74,9 +79,27 @@ def config_dir() -> Path:
     return root / THEME_DIR
 
 
+def legacy_dir() -> Path:
+    """Alter Ordner cli-theme neben dem neuen."""
+    return config_dir().with_name(LEGACY_DIR)
+
+
+def read_dir() -> Path:
+    """Ordner, aus dem gelesen wird: der neue; fehlt er und gibt es den alten, der alte. Ein
+    Link zählt als vorhanden, damit das Lesen ihn ablehnt statt zu übergehen."""
+    if not os.path.lexists(config_dir()) and os.path.lexists(legacy_dir()):
+        return legacy_dir()
+    return config_dir()
+
+
 def theme_path(name: str | None = None) -> Path:
-    """Ort der Theme-Datei name, ohne Angabe des gewählten Themes."""
+    """Ort der Theme-Datei name im neuen Ordner, ohne Angabe des gewählten Themes."""
     return config_dir() / f"{name or theme_name()}{SUFFIX}"
+
+
+def source_path(name: str | None = None) -> Path:
+    """Ort, von dem die Theme-Datei name gelesen wird (read_dir), ohne Angabe die gewählte."""
+    return read_dir() / f"{name or theme_name()}{SUFFIX}"
 
 
 def template_names() -> tuple[str, ...]:
@@ -156,7 +179,7 @@ def _unreadable(path: Path, error: OSError) -> ThemeError:
 def read_theme_file(path: Path) -> str | None:
     """Text der Theme-Datei; fehlt sie, None. Jeder andere Fehler ist ein ThemeError mit Pfad.
 
-    Ohne Link-Folge, weder beim Ordner cli-theme noch bei der Datei; O_NOFOLLOW hält auch einen
+    Ohne Link-Folge, weder beim Ordner clitheme noch bei der Datei; O_NOFOLLOW hält auch einen
     Tausch zwischen Prüfung und Öffnen auf. Nur reguläre Dateien: O_NONBLOCK lässt das Öffnen
     einer benannten Pipe nicht hängen, fstat lehnt sie wie einen Ordner danach ab.
     """
@@ -194,13 +217,13 @@ def read_theme_file(path: Path) -> str | None:
 def load_theme(name: str | None = None) -> Theme:
     """Theme name (ohne Angabe das gewählte); fehlt die Datei, die Rückfallstufe ohne Farben.
 
-    Eine ungültige Datei oder ein Link ist ein ThemeError mit Ort und Grund.
+    Eine ungültige Datei oder ein Link ist ein ThemeError mit Ort und Grund. Gelesen wird aus
+    read_dir, also aus dem alten Ordner, solange es den neuen nicht gibt.
     """
-    path = theme_path(name)
+    path = source_path(name)
     text = read_theme_file(path)
-    if text is None:
-        return fallback_theme(path)
-    return parse_theme(text, path)
+    theme = fallback_theme(path) if text is None else parse_theme(text, path)
+    return replace(theme, legacy=path.parent != config_dir())
 
 
 def _create(path: Path, content: str) -> bool:
@@ -209,7 +232,7 @@ def _create(path: Path, content: str) -> bool:
     Geschrieben wird in eine Hilfsdatei daneben; os.link setzt sie nur ein, wenn path noch
     nicht existiert. So entsteht nie eine halbe Datei. False, wenn path schon existiert.
     """
-    descriptor, temporary = tempfile.mkstemp(prefix=".cli-theme-", dir=path.parent)
+    descriptor, temporary = tempfile.mkstemp(prefix=".clitheme-", dir=path.parent)
     try:
         with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
             stream.write(content)
@@ -222,6 +245,35 @@ def _create(path: Path, content: str) -> bool:
         return True
     finally:
         os.unlink(temporary)
+
+
+def adopt_legacy_themes() -> tuple[list[Path], list[tuple[Path, ThemeError]]]:
+    """Übernimmt die Theme-Dateien aus dem alten Ordner cli-theme in den neuen, ohne eine
+    vorhandene zu überschreiben; der alte Ordner bleibt unverändert. Gelesen wird wie beim
+    Laden, Links und andere Nicht-Dateien bleiben liegen.
+
+    Erst wird alles gelesen, dann der neue Ordner angelegt: Eine unlesbare Datei wird
+    übersprungen und gemeldet, die übrigen kommen trotzdem mit. Liefert die neu angelegten
+    Orte und je übersprungener Datei den Ort im alten Ordner mit dem Fehler."""
+    old = legacy_dir()
+    if old.is_symlink() or not old.is_dir():
+        return [], []
+    texts, skipped = {}, []
+    for source in sorted(old.glob(f"*{SUFFIX}")):
+        if source.is_symlink() or not source.is_file() or not NAME.fullmatch(source.stem):
+            continue
+        try:
+            text = read_theme_file(source)
+        except ThemeError as error:
+            skipped.append((source, error))
+            continue
+        if text is not None:
+            texts[source.name] = text
+    directory = config_dir()
+    _refuse_link(directory)
+    directory.mkdir(parents=True, exist_ok=True)
+    adopted = [directory / name for name, text in texts.items() if _create(directory / name, text)]
+    return adopted, skipped
 
 
 def install_themes() -> list[tuple[Path, bool]]:

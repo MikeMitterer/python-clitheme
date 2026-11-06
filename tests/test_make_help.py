@@ -1,4 +1,4 @@
-"""cli-theme make-help und rows: Hilfe und Hinweiszeilen für Makefiles im Theme."""
+"""clitheme make-help und rows: Hilfe und Hinweiszeilen für Makefiles im Theme."""
 
 import io
 import re
@@ -138,7 +138,7 @@ def test_no_escape_sequences_without_terminal_or_with_no_color(sandbox):
 @pytest.mark.skipif(shutil.which("make") is None, reason="make fehlt")
 def test_readme_makefile_in_hostile_folder(sandbox):
     """Das Minimal-Makefile aus dem README in einem Ordner `it's $(uname)`: help und hints laufen
-    über cli-theme, nichts aus Pfad oder Werten wird ausgewertet; ohne cli-theme schlicht."""
+    über clitheme, nichts aus Pfad oder Werten wird ausgewertet; ohne clitheme schlicht."""
     folder = sandbox.root / "it's $(uname)"
     folder.mkdir()
     (folder / "Makefile").write_text(readme_makefile(), encoding="utf-8")
@@ -209,15 +209,15 @@ echo
 
 @pytest.mark.skipif(shutil.which("make") is None, reason="make fehlt")
 def test_readme_makefile_falls_back_with_old_cli_theme(sandbox):
-    """Liegt ein cli-theme ohne make-help und rows auf dem PATH (etwa 0.4.0), fällt das
+    """Liegt ein clitheme ohne make-help und rows auf dem PATH (etwa 0.4.0), fällt das
     README-Makefile auf grep und expand zurück, statt mit Exit 2 abzubrechen."""
     folder = sandbox.root / "project"
     folder.mkdir()
     (folder / "Makefile").write_text(readme_makefile(), encoding="utf-8")
     old = sandbox.root / "old-bin"
     old.mkdir()
-    fake = old / "cli-theme"
-    fake.write_text("#!/bin/sh\necho \"cli-theme: error: invalid choice: '$1'\" >&2\nexit 2\n")
+    fake = old / "clitheme"
+    fake.write_text("#!/bin/sh\necho \"clitheme: error: invalid choice: '$1'\" >&2\nexit 2\n")
     fake.chmod(0o755)
     sandbox.env["PATH"] = f"{old}:/usr/bin:/bin"
     results = {

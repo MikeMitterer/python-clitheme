@@ -205,7 +205,7 @@ $(VENV)/.installed: pyproject.toml
 # Editierbar: Änderungen im Checkout wirken ohne Neuinstallation; --force ersetzt eine
 # Release-Installation. Die deutschen Texte liest sie aus dem Quellbaum, deshalb vorher die .mo.
 .PHONY: install
-install: $(CATALOGS) ## cli-theme systemweit aus dieser Arbeitskopie statt aus dem Release
+install: $(CATALOGS) ## clitheme systemweit aus dieser Arbeitskopie statt aus dem Release
 	@command -v pipx >/dev/null || { \
 		echo -e "  $(RED)✗$(RESET) pipx fehlt: $(YELLOW)https://pipx.pypa.io/$(RESET)" >&2; exit 1; }
 	@pipx install --force -e "$${WORKSPACE}"

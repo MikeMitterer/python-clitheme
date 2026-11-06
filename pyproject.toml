@@ -5,7 +5,7 @@ requires = ["setuptools>=77", "Babel==2.18.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "mmit-cli-theme"
+name = "mmit-clitheme"
 version = "0.5.0"
 description = "Shared CLI theme for Python, Bash and Make: read the theme file, rich styles and spacing"
 readme = "README.md"
@@ -23,6 +23,8 @@ Homepage = "https://github.com/MikeMitterer/python-clitheme"
 dev = ["pytest", "ruff", "babel", "setuptools>=77"]
 
 [project.scripts]
+clitheme = "cli_theme.cli:main"
+# Name bis 0.5; bleibt für bestehende Skripte und Makefiles
 cli-theme = "cli_theme.cli:main"
 
 [tool.setuptools.packages.find]

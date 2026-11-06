@@ -1,7 +1,7 @@
-# Deutsche Übersetzung von cli-theme; Basissprache ist Englisch.
+# Deutsche Übersetzung von clitheme; Basissprache ist Englisch.
 msgid ""
 msgstr ""
-"Project-Id-Version: mmit-cli-theme\n"
+"Project-Id-Version: mmit-clitheme\n"
 "POT-Creation-Date: 2026-10-31 13:47+0100\n"
 "Language: de\n"
 "MIME-Version: 1.0\n"
@@ -30,8 +30,8 @@ msgstr "Datei"
 msgid "File missing: no colors, spacing from the classic template."
 msgstr "Datei fehlt: keine Farben, Abstände aus der classic-Vorlage."
 
-msgid "Create it with: cli-theme install"
-msgstr "Anlegen mit: cli-theme install"
+msgid "Create it with: clitheme install"
+msgstr "Anlegen mit: clitheme install"
 
 msgid "Colors"
 msgstr "Farben"
@@ -127,15 +127,15 @@ msgid ""
 "Resolved THEME_* values of the chosen theme (CLI_THEME, file under "
 "XDG_CONFIG_HOME). Without a valid file: no colors, classic spacing and "
 "THEME_NOTICE with the finding; exit 0. The result is cached under "
-"${XDG_CACHE_HOME:-~/.cache}/cli-theme/. Bash: eval \"$(cli-theme export "
-"--bash)\". Make: -include $(shell cli-theme export --make 2>/dev/null). "
+"${XDG_CACHE_HOME:-~/.cache}/clitheme/. Bash: eval \"$(clitheme export "
+"--bash)\". Make: -include $(shell clitheme export --make 2>/dev/null). "
 "Other languages: --json, one JSON object with the same names."
 msgstr ""
 "Aufgelöste THEME_*-Werte des gewählten Themes (CLI_THEME, Datei unter "
 "XDG_CONFIG_HOME). Ohne gültige Datei: keine Farben, Abstände von classic "
 "und THEME_NOTICE mit dem Befund; Exit 0. Das Ergebnis liegt im Cache unter "
-"${XDG_CACHE_HOME:-~/.cache}/cli-theme/. Bash: eval \"$(cli-theme export "
-"--bash)\". Make: -include $(shell cli-theme export --make 2>/dev/null). "
+"${XDG_CACHE_HOME:-~/.cache}/clitheme/. Bash: eval \"$(clitheme export "
+"--bash)\". Make: -include $(shell clitheme export --make 2>/dev/null). "
 "Andere Sprachen: --json, ein JSON-Objekt mit denselben Namen."
 
 msgid "print THEME_* values for Bash, a .mk file for Make, or JSON"
@@ -149,3 +149,16 @@ msgstr "Pfad einer .mk-Datei im Cache ausgeben, für -include"
 
 msgid "print one JSON object, numbers for widths and spacing, else strings"
 msgstr "ein JSON-Objekt ausgeben, Breiten und Abstände als Zahl, sonst Strings"
+
+msgid "adopted"
+msgstr "übernommen"
+
+msgid "File in the old folder cli-theme; move it with: clitheme install"
+msgstr "Datei im alten Ordner cli-theme; umziehen mit: clitheme install"
+
+#, python-brace-format
+msgid "Theme file still in the old folder {folder}"
+msgstr "Theme-Datei noch im alten Ordner {folder}"
+
+msgid "skipped"
+msgstr "übersprungen"
