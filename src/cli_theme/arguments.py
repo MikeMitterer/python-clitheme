@@ -12,6 +12,9 @@ from rich.text import Text
 from cli_theme.output import FALLBACK_COLUMNS, Output, current_theme, output_width
 from cli_theme.theme import Theme
 
+# Platz der Kurzform „-x | “; ohne Kurzform bleibt er frei, damit die Langformen bündig stehen.
+SHORT_WIDTH = len("-x | ")
+
 
 class _Capture(io.StringIO):
     """Sammelt Ausgabe als Text und gibt sich als Terminal aus, wenn das Ziel eines ist; so
@@ -86,12 +89,17 @@ class HelpFormatter(argparse.HelpFormatter):
             self._add_item(self._format_row, [label, text, 0])
         self.end_section()
 
-    def _format_row(self, label: str, text: str, level: int) -> str:
+    def _format_row(self, label: str | tuple[str, str, str], text: str, level: int) -> str:
         """Zeile wie Output.row: Bezeichnung in key, Beschreibung in text; level rückt eine
-        Unteraktion (etwa einen Unterbefehl) innerhalb der Bezeichnungsspalte ein."""
+        Unteraktion (etwa einen Unterbefehl) innerhalb der Bezeichnungsspalte ein. Eine Option
+        kommt als (freier Platz, Namen, Metavariable); die Metavariable steht in acc."""
 
         def draw(out: Output) -> None:
-            key = Text(" " * (self._indent_increment * level) + label, style=out.styles["key"])
+            pad, names, metavar = label if isinstance(label, tuple) else ("", label, "")
+            key = Text(" " * (self._indent_increment * level) + pad)
+            key += Text(names, style=out.styles["key"])
+            if metavar:
+                key += Text(" ") + Text(metavar, style=out.styles["acc"])
             if text:
                 out.row(key, Text(text, style=out.styles["text"]))
             else:
@@ -100,19 +108,34 @@ class HelpFormatter(argparse.HelpFormatter):
 
         return self._render(draw)
 
+    def _option_parts(self, action: argparse.Action) -> tuple[str, str, str]:
+        """Freier Platz, Namen und Metavariable einer Option: ("", "-o | --output", "FILE");
+        ohne Kurzform ("     ", "--restore", "FILE"), damit die Langformen bündig stehen."""
+        shorts = [name for name in action.option_strings if not name.startswith("--")]
+        longs = [name for name in action.option_strings if name.startswith("--")]
+        pad = " " * SHORT_WIDTH if longs and not shorts else ""
+        metavar = ""
+        if action.nargs != 0:
+            default = self._get_default_metavar_for_optional(action)
+            metavar = self._format_args(action, default)
+        return pad, " | ".join(shorts + longs), metavar
+
     def _format_action_invocation(self, action: argparse.Action) -> str:
-        """Optionen als „-h | --help“, mit Metavar „-o | --output FILE“."""
+        """Optionen als „-h | --help“, mit Metavar „-o | --output FILE“; ohne Kurzform mit
+        freiem Platz davor („     --restore FILE“)."""
         if not action.option_strings:
             return super()._format_action_invocation(action)
-        label = " | ".join(action.option_strings)
-        if action.nargs == 0:
-            return label
-        default = self._get_default_metavar_for_optional(action)
-        return f"{label} {self._format_args(action, default)}"
+        pad, names, metavar = self._option_parts(action)
+        return f"{pad}{names} {metavar}" if metavar else f"{pad}{names}"
 
     def _format_action(self, action: argparse.Action, level: int = 0) -> str:
         text = " ".join(self._expand_help(action).split()) if action.help else ""
-        parts = [self._format_row(self._format_action_invocation(action), text, level)]
+        label: str | tuple[str, str, str] = (
+            self._option_parts(action)
+            if action.option_strings
+            else self._format_action_invocation(action)
+        )
+        parts = [self._format_row(label, text, level)]
         for subaction in self._iter_indented_subactions(action):
             parts.append(self._format_action(subaction, level + 1))
         return self._join_parts(parts)

@@ -207,8 +207,11 @@ with Output() as out:
 
 **Help in theme colors:** the help of `ArgumentParser` uses the same layout
 as `Output`. Group headings such as `options:` appear like `head()`, options
-as `-h | --help` with their metavar like the label of `row()`, and
-descriptions start in the same column as a value of `row()`. A label longer
+like the label of `row()`, and descriptions start in the same column as a
+value of `row()`. An option shows short and long form as `-i | --info`;
+without a short form its place stays free, so all long forms line up
+(`     --restore FILE`). Option names use `C_KEY`, a metavar such as `FILE`
+`C_ACC`, the same layout as BashLib's help for Bash scripts. A label longer
 than `W_KEY` gets its own line. In pipes, with `NO_COLOR` or `TERM=dumb` the
 columns stay and the colors go; argparse's own colors (Python 3.14) are off.
 `add_rows()` adds a section of your own, for example a command list, after

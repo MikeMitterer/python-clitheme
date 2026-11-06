@@ -24,7 +24,8 @@ parser.parse_args()
 ROWS = [
     ("-h | --help", "show this help message and exit"),
     ("-o | --output FILE", "write the result to FILE"),
-    ("--a-very-long-option-name", "own line"),
+    # Ohne Kurzform bleibt deren Platz („-x | “) frei, die Langformen stehen bündig.
+    ("     --a-very-long-option-name", "own line"),
 ]
 COMMANDS = [("build", "build it"), ("app list -o x.txt", "list it")]
 # Eigenes Theme mit anderen Farben und Abständen als classic.
@@ -133,7 +134,7 @@ def test_help_uses_columns_of_output_row(sandbox, monkeypatch):
     parser.add_argument("--a-very-long-option-name", action="store_true", help="own line")
     text = parser.format_help()
     assert expected_section("options", ROWS) in text, text
-    assert "\n  --a-very-long-option-name\n" + " " * 20 + "own line\n" in text, text
+    assert "\n       --a-very-long-option-name\n" + " " * 20 + "own line\n" in text, text
     # SPACE=2: zwei Leerzeilen vor dem Abschnitt.
     assert "\n\n\n    options:\n" in text, text
 
@@ -160,10 +161,10 @@ def test_help_in_terminal_has_only_theme_colors(sandbox):
     assert code == 0, text
     usage = text.split("\n\n", 1)[0]
     assert usage.startswith("usage: app") and ESCAPE not in usage, repr(usage)
-    # classic: C_HEAD=bold+11 (rich: 1;93), C_KEY=33, C_TEXT=10 (rich: 92).
+    # classic: C_HEAD=bold+11 (rich: 1;93), C_KEY=33, C_ACC=14 (rich: 96), C_TEXT=10 (rich: 92).
     assert "\n  \x1b[1;93moptions:\x1b[0m\n" in text, repr(text)
     assert "\n  \x1b[1;93mCommands:\x1b[0m\n" in text, repr(text)
-    row = "\x1b[38;5;33m-o | --output FILE\x1b[0m     \x1b[92mwrite the result"
+    row = "\x1b[38;5;33m-o | --output\x1b[0m \x1b[96mFILE\x1b[0m     \x1b[92mwrite the result"
     assert row in text, repr(text)
     headings = [line for line in text.splitlines() if line.endswith(":\x1b[0m")]
     assert len(headings) == 2 and all(line.startswith("  \x1b[1;93m") for line in headings)
@@ -192,7 +193,7 @@ def test_cli_theme_changes_colors_and_spacing_of_help(sandbox):
     mine = terminal_text(mine)
     assert terminal_text(classic) != mine
     assert "\n    \x1b[1;38;5;208moptions:\x1b[0m\n" in mine, repr(mine)
-    label = "\x1b[38;5;75m-o | --output FILE\x1b[0m"
+    label = "\x1b[38;5;75m-o | --output\x1b[0m \x1b[96mFILE\x1b[0m"
     assert f"\n  {label}\n" + " " * 20 + "\x1b[92mwrite the result" in mine, repr(mine)
 
 
@@ -281,3 +282,23 @@ def test_help_same_under_each_python(sandbox, version):
     replaced = sandbox.run_script(sandbox.script(REPLACED), "--help", python=python)
     assert replaced.returncode == 1 and "add_rows needs formatter_class" in replaced.stderr
     assert "Commands" not in replaced.stdout
+
+
+def test_long_forms_line_up_with_and_without_short_form(sandbox, capsys):
+    """Kurz- und Langform als „-i | --info“; ohne Kurzform bleibt deren Platz frei, die
+    Langform steht unter den anderen; die Beschreibung bleibt in Spalte I_ROW + W_KEY + GAP."""
+    parser = ArgumentParser(prog="app")
+    parser.add_argument("-i", "--info", action="store_true", help="show info")
+    parser.add_argument("--restore", metavar="FILE", help="restore from FILE")
+    parser.add_argument("-v", action="store_true", help="short only")
+    parser.print_help()
+    lines = [line for line in capsys.readouterr().out.splitlines() if line.startswith(" ")]
+    info = next(line for line in lines if "--info" in line)
+    restore = next(line for line in lines if "--restore" in line)
+    short = next(line for line in lines if line.strip().startswith("-v"))
+    assert info.startswith(" " * 7 + "-i | --info")
+    assert restore.startswith(" " * 7 + "     --restore FILE")
+    assert info.index("--info") == restore.index("--restore")
+    assert short.startswith(" " * 7 + "-v ")
+    column = 7 + 21 + 2
+    assert info.index("show") == restore.index("restore from") == short.index("short") == column
