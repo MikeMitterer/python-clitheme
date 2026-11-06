@@ -81,6 +81,9 @@ MAX_ALERTS=""
 # Bibliothek. Je Eintrag optional mit "|<grund>".
 KNOWN_VARIABLES=(
     # "NO_COLOR|Standard der Kommandozeile, schaltet Farben ab"
+    "MAKE_HELP|Variable im Minimal-Makefile des README (make-help oder grep)"
+    "HAS_MAKE_HELP|Variable im Minimal-Makefile des README (kann cli-theme make-help?)"
+    "PLAIN_HELP|Variable im Minimal-Makefile des README (Ersatz ohne make-help)"
 )
 
 # Make-Targets, die die Doku nennen darf, obwohl kein Makefile im Projekt sie
