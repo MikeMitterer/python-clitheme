@@ -109,12 +109,13 @@ info: ## Umgebung, Pfade und Werkzeugversionen anzeigen
 	@set -o pipefail; $(DEV_TOOLS) status | sed 's/^./  &/' || \
 		printf '    Werkzeugstand nicht abrufbar (pipx run devtools)\n\n'
 
-# Repo-Adresse aus git remote origin (SSH oder HTTPS) als https-URL, und der letzte Release-Tag.
-# Beide kommen von außen (Ref-Namen dürfen $, ( und ) enthalten) und landen im Rezept; deshalb
-# gelten sie nur aus erlaubten Zeichen, sonst leer.
-REPO_URL    := $(shell git remote get-url origin 2>/dev/null | sed -E 's|^git@([^:]+):|https://\1/|; s|\.git$$||' | grep -xE '[A-Za-z0-9._:/@+~-]+')
-RELEASE_TAG := $(or $(shell git describe --tags --abbrev=0 2>/dev/null | grep -xE '[A-Za-z0-9._+-]+'),vX.Y.Z)
-NO_REMOTE   := kein Remote origin (git remote add origin …)
+# Repo-Adresse (https) und letzter Release-Tag (v[0-9]*) über repo-info aus ProjectTools; es
+# lässt nur erlaubte Zeichen durch (die Werte landen im Rezept) und gibt sonst einen lesbaren
+# Ersatz aus. Mit = statt := läuft es nur, wenn hints die Werte braucht. Ohne repo-info bleiben
+# sie leer; require-tools nennt dann den Installationsbefehl.
+REPO_URL     = $(shell repo-info --url 2>/dev/null)
+RELEASE_TAG  = $(shell repo-info --release-tag 2>/dev/null)
+NO_REPO_INFO := nicht abrufbar: make require-tools
 
 # Eine Zeile für hints: Beschriftung auf THEME_WIDTH_TARGET Zeichen aufgefüllt, dann der Wert.
 # printf füllt nach Bytes auf; gezählt werden deshalb Zeichen (UTF-8-Folgebytes nicht).
@@ -138,7 +139,7 @@ tool_checkout = top=""; [[ -n "$${$(1):-}" ]] && top=$$(git -C "$${$(1)}" rev-pa
 hints: ## Installationsbefehle, Werkzeuge und Links zum Kopieren anzeigen
 	@echo
 	@echo "$(THEME_INDENT_GROUP)$(THEME_COLOR_GROUP)Installieren$(RESET)"
-	@$(call hint_row,Aus Git,$(if $(REPO_URL),pipx install 'git+$(REPO_URL).git@$(RELEASE_TAG)',$(NO_REMOTE)))
+	@$(call hint_row,Aus Git,$(if $(filter http://% https://%,$(firstword $(REPO_URL))),pipx install 'git+$(REPO_URL).git@$(RELEASE_TAG)',$(or $(REPO_URL),$(NO_REPO_INFO))))
 	@$(call hint_row,Arbeitskopie,make -C $${WORKSPACE_SQ} install)
 	@echo
 	@echo "$(THEME_INDENT_GROUP)$(THEME_COLOR_GROUP)Werkzeuge$(RESET)"
@@ -150,7 +151,7 @@ hints: ## Installationsbefehle, Werkzeuge und Links zum Kopieren anzeigen
 	@$(call tool_checkout,BASH_LIBS,$(BASHLIB_PACKAGE)); $(call hint_row,$(BASHLIB_LABEL),$$checkout)
 	@echo
 	@echo "$(THEME_INDENT_GROUP)$(THEME_COLOR_GROUP)Links$(RESET)"
-	@$(call hint_row,Repository,$(or $(REPO_URL),$(NO_REMOTE)))
+	@$(call hint_row,Repository,$(or $(REPO_URL),$(NO_REPO_INFO)))
 	@echo
 
 # ─── Precheck ────────────────────────────────────────────────────────────────

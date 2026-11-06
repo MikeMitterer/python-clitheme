@@ -29,7 +29,8 @@ Tag aus `DEVTOOLS_TAG`, eine eigene Installation ist nicht nötig. Ist ein
 Werkzeug zu alt oder fehlt es, brechen die Prüfungen und die Release-Targets
 mit dem Installationsbefehl ab; ein von außen gesetztes `BASH_LIBS` gilt als
 Arbeitskopie und wird nur auf Lesbarkeit geprüft. `make hints` nennt die
-Installationsbefehle, `make info` den Stand der Werkzeuge;
+Installationsbefehle, Repo-Adresse und letzten Release-Tag (`v…`) holt es
+über `repo-info` aus ProjectTools; `make info` zeigt den Stand der Werkzeuge;
 `devtools upgrade --write` trägt die neuesten Tags ein.
 
 [↑ Übersicht](#übersicht)
