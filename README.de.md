@@ -211,9 +211,13 @@ with Output() as out:
 
 **Hilfe in Theme-Farben:** Die Hilfe von `ArgumentParser` folgt demselben
 Aufbau wie `Output`. Gruppenüberschriften wie `options:` erscheinen wie
-`head()`, Optionen als `-h | --help` samt Metavar wie die Bezeichnung von
-`row()`, und Beschreibungen beginnen in derselben Spalte wie ein Wert von
-`row()`. Eine Bezeichnung länger als `W_KEY` steht in eigener Zeile. In
+`head()`, Optionen wie die Bezeichnung von `row()`, und Beschreibungen
+beginnen in derselben Spalte wie ein Wert von `row()`. Eine Option zeigt
+Kurz- und Langform als `-i | --info`; ohne Kurzform bleibt deren Platz frei,
+sodass alle Langformen bündig stehen (`     --restore FILE`). Optionsnamen
+stehen in `C_KEY`, eine Metavariable wie `FILE` in `C_ACC`, im selben Aufbau
+wie die Hilfe von Bash-Skripten mit BashLib. Eine Bezeichnung länger als
+`W_KEY` steht in eigener Zeile. In
 Pipes, mit `NO_COLOR` oder `TERM=dumb` bleiben die Spalten, die Farben
 entfallen; die argparse-eigenen Farben (Python 3.14) sind aus. `add_rows()`
 fügt einen eigenen Abschnitt an, etwa eine Befehlsliste, nach den
