@@ -10,18 +10,42 @@ import pytest
 from cli_theme import export as exporting
 from cli_theme import template_text
 
+# Wörtlich aus AK1 von T-26, nicht aus export.py abgeleitet: fehlt dort ein Name, wird der
+# Test rot.
 NAMES = (
+    "THEME_COLOR_GROUP",
+    "THEME_COLOR_TARGET",
+    "THEME_COLOR_DESC",
+    "THEME_COLOR_VALUE",
+    "THEME_COLOR_HINT",
+    "THEME_COLOR_ACCENT",
+    "THEME_COLOR_SUCCESS",
+    "THEME_COLOR_WARNING",
+    "THEME_COLOR_DANGER",
+    "THEME_COLOR_SERVER",
+    "THEME_INDENT_GROUP",
+    "THEME_INDENT_TARGET",
+    "THEME_INDENT_HINT",
+    "THEME_WIDTH_TARGET",
+    "THEME_COLUMN_GAP",
+    "THEME_WIDTH_HELP",
+    "THEME_GROUP_SPACING",
     "THEME_NAME",
     "THEME_SOURCE",
     "THEME_ORIGIN",
     "THEME_NOTICE",
-    *(name for name, _ in exporting.COLORS + exporting.INDENTS + exporting.NUMBERS),
 )
 CLASSIC = {
     "THEME_COLOR_GROUP": "\x1b[1;38;5;11m",
     "THEME_COLOR_TARGET": "\x1b[38;5;33m",
+    "THEME_COLOR_DESC": "\x1b[38;5;10m",
+    "THEME_COLOR_VALUE": "\x1b[38;5;10m",
     "THEME_COLOR_HINT": "\x1b[2m",
+    "THEME_COLOR_ACCENT": "\x1b[38;5;14m",
+    "THEME_COLOR_SUCCESS": "\x1b[38;5;10m",
+    "THEME_COLOR_WARNING": "\x1b[38;5;208m",
     "THEME_COLOR_DANGER": "\x1b[1;38;5;196m",
+    "THEME_COLOR_SERVER": "\x1b[38;5;13m",
     "THEME_INDENT_GROUP": "  ",
     "THEME_INDENT_TARGET": " " * 7,
     "THEME_INDENT_HINT": " " * 7,
@@ -106,6 +130,18 @@ def test_bash_and_make_export_resolved_classic_values(sandbox, cache):
         assert values["THEME_SOURCE"] == str(sandbox.theme())
         assert values["THEME_ORIGIN"] == "default"
         assert values["THEME_NOTICE"] == ""
+
+
+def test_exports_assign_exactly_the_names_of_ak1(sandbox, cache):
+    """--bash und die .mk-Datei weisen genau die Namen aus AK1 zu, keinen mehr, keinen weniger;
+    die Hilfsvariablen der .mk-Datei sind klein geschrieben."""
+    sandbox.run("install")
+    bash = sandbox.run("export", "--bash").stdout
+    assigned = {line.split("=", 1)[0] for line in bash.splitlines() if line[:1].isupper()}
+    assert assigned == set(NAMES)
+    make = open(sandbox.run("export", "--make").stdout.strip(), encoding="utf-8").read()
+    assigned = {line.split(" := ", 1)[0] for line in make.splitlines() if line[:1].isupper()}
+    assert assigned == set(NAMES)
 
 
 def test_make_export_prints_only_the_cache_path(sandbox, cache):
