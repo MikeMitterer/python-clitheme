@@ -1,5 +1,6 @@
 """Makefile: help, hints, install und Werkzeugprüfung; Theme und Ausgabe über cli-theme."""
 
+import functools
 import os
 import re
 import shutil
@@ -14,12 +15,46 @@ ANSI = re.compile(r"\x1b\[[0-9;]*m|\x1b\(B")
 # Der Befehl cli-theme der Test-venv; ein Wegwerf-Checkout bekommt ihn als eigene .venv.
 THEME_COMMAND = Path(sys.executable).parent / "cli-theme"
 
+
+@functools.cache
+def pipx_venv_cache() -> str | None:
+    """Venv-Cache von pipx in der echten Umgebung; pipx leitet ihn aus XDG_CACHE_HOME ab und
+    lässt ihn nicht eigens setzen."""
+    if shutil.which("pipx") is None:
+        return None
+    result = subprocess.run(
+        ["pipx", "environment", "--value", "PIPX_VENV_CACHEDIR"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return result.stdout.strip() or None
+
+
+# Ein Theme, das es nicht gibt: classic-Abstände, keine Farben, egal welches Theme der Mensch
+# eingerichtet hat.
+NO_THEME = "makefile-test-without-theme"
+
+
+def isolated_env(folder: Path) -> dict[str, str]:
+    """Umgebung für make im Test: CLI_THEME auf ein Theme ohne Datei, Export-Cache unter folder.
+    So hängt kein Test am Theme des Menschen, und nichts landet in seinem Cache.
+    XDG_CONFIG_HOME bleibt: auch git liest dort seine Einstellungen. pipx sieht über den Link
+    cache/pipx seinen echten Venv-Cache, sonst baute pipx run devtools in jedem Test neu."""
+    env = dict(os.environ, CLI_THEME=NO_THEME, XDG_CACHE_HOME=str(folder / "cache"))
+    pipx_cache = folder / "cache" / "pipx"
+    if pipx_venv_cache() and not os.path.lexists(pipx_cache):
+        pipx_cache.parent.mkdir(parents=True, exist_ok=True)
+        pipx_cache.symlink_to(pipx_venv_cache())
+    return env
+
+
 pytestmark = pytest.mark.skipif(shutil.which("make") is None, reason="make fehlt")
 
 
 def help_lines(bash_libs: Path) -> dict[str, str]:
     """Hilfe ohne Farben, je Target die Beschreibung; BASH_LIBS zeigt auf bash_libs."""
-    env = dict(os.environ)
+    env = isolated_env(bash_libs.parent)
     env["BASH_LIBS"] = str(bash_libs)
     result = subprocess.run(
         ["make", "--no-print-directory", "-C", str(ROOT), "help"],
@@ -69,7 +104,7 @@ def fake_pipx(folder: Path) -> Path:
 
 def test_install_target_in_help_next_to_setup(tmp_path):
     """install steht in der Gruppe Setup direkt nach setup; die Zeile bleibt unter 100 Zeichen."""
-    env = dict(os.environ)
+    env = isolated_env(tmp_path)
     result = subprocess.run(
         ["make", "--no-print-directory", "-C", str(ROOT), "help"],
         capture_output=True,
@@ -91,7 +126,7 @@ def test_install_uses_pipx_force_editable_with_absolute_path(tmp_path):
     checkout.mkdir()
     for name in ("Makefile", ".dev-tools.conf.sh"):
         shutil.copy(ROOT / name, checkout / name)
-    env = dict(os.environ)
+    env = isolated_env(tmp_path)
     env["PATH"] = f"{fake_pipx(tmp_path)}{os.pathsep}{env['PATH']}"
     subprocess.run(
         ["make", "--no-print-directory", "-C", str(checkout), "install"],
@@ -113,7 +148,7 @@ def test_install_without_pipx_names_installation(tmp_path):
     checkout.mkdir()
     for name in ("Makefile", ".dev-tools.conf.sh"):
         shutil.copy(ROOT / name, checkout / name)
-    env = dict(os.environ)
+    env = isolated_env(tmp_path)
     env["PATH"] = str(bin_dir)
     result = subprocess.run(
         [shutil.which("make"), "--no-print-directory", "-C", str(checkout), "install"],
@@ -146,7 +181,7 @@ def test_too_old_tool_names_install_command(tmp_path, target, tool):
     Werkzeug älter als der Tag verlangt, Abbruch mit dem Installationsbefehl samt Tag."""
     tag = "v99.0.0+991231.0000.aaaaa"
     checkout = checkout_with_tags(tmp_path, tag)
-    env = {key: value for key, value in os.environ.items() if key != "BASH_LIBS"}
+    env = {key: value for key, value in isolated_env(tmp_path).items() if key != "BASH_LIBS"}
     env["NO_COLOR"] = "1"
     result = subprocess.run(
         ["make", "--no-print-directory", "-C", str(checkout), target],
@@ -162,9 +197,9 @@ def test_too_old_tool_names_install_command(tmp_path, target, tool):
 
 
 @pytest.mark.skipif(shutil.which("pipx") is None, reason="pipx fehlt")
-def test_current_tools_pass_require_tools():
+def test_current_tools_pass_require_tools(tmp_path):
     """Mit den Tags aus .dev-tools.conf.sh läuft require-tools ohne Ausgabe durch."""
-    env = dict(os.environ)
+    env = isolated_env(tmp_path)
     result = subprocess.run(
         ["make", "--no-print-directory", "-C", str(ROOT), "require-tools"],
         capture_output=True,
@@ -203,7 +238,7 @@ def scratch_repo(folder: Path, own_theme: bool = True) -> Path:
 def hint_rows(checkout: Path, path: str) -> dict[str, str]:
     """make hints ohne Farben, je Beschriftung der Wert; PATH ist path mit einem pipx-Ersatz
     ohne Netz davor."""
-    env = dict(os.environ)
+    env = isolated_env(checkout.parent)
     env["PATH"] = f"{fake_pipx(checkout.parent)}{os.pathsep}{path}"
     result = subprocess.run(
         [shutil.which("make"), "--no-print-directory", "-C", str(checkout), "hints"],
@@ -278,7 +313,7 @@ def test_help_and_hints_without_cli_theme_stay_plain(tmp_path):
     """Ohne cli-theme (weder .venv noch PATH) enden help und hints mit Exit 0; help zeigt die
     Targets als schlichte Liste, hints die Zeilen ohne Theme."""
     checkout = scratch_repo(tmp_path, own_theme=False)
-    env = dict(os.environ)
+    env = isolated_env(tmp_path)
     env["PATH"] = f"{fake_pipx(tmp_path)}{os.pathsep}{plain_tools(tmp_path)}"
     results = {
         target: subprocess.run(
@@ -303,7 +338,7 @@ def test_help_uses_make_help_of_the_own_venv(tmp_path):
     """Mit cli-theme in der .venv des Checkouts zeigt help Gruppen als Überschrift und die
     Targets in Spalten, mit [Maintainer]-Markierung, ohne Rohzeilen ##@."""
     checkout = scratch_repo(tmp_path)
-    env = dict(os.environ)
+    env = isolated_env(tmp_path)
     env["PATH"] = plain_tools(tmp_path)
     output = subprocess.run(
         [shutil.which("make"), "--no-print-directory", "-C", str(checkout), "help"],
@@ -315,5 +350,6 @@ def test_help_uses_make_help_of_the_own_venv(tmp_path):
     lines = output.splitlines()
     assert "  Setup" in lines and "##@" not in output
     setup = next(line for line in lines if line.split()[:1] == ["setup"])
+    # Ohne Theme-Datei (NO_THEME) gelten die classic-Abstände I_ROW=7, W_KEY=21, GAP=2.
     assert setup.startswith(" " * 7 + "setup") and setup.index("Bereit") == 7 + 21 + 2
     assert any(line.endswith("[Maintainer]") for line in lines if "tag-major" in line)
