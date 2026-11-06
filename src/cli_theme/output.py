@@ -169,10 +169,11 @@ class Output:
         indent = self.indent("i_head")
         self.write(Text(indent) + Text(title, style=self.styles["head"]), hang=len(indent))
 
-    def row(self, label: str | Text, value: object) -> None:
+    def row(self, label: str | Text, value: object, wrap: bool = True) -> None:
         """Bezeichnung (Rolle key) und Wert (Rolle val) in festen Spalten.
 
         Ist die Bezeichnung länger als W_KEY, steht der Wert in der nächsten Zeile.
+        wrap=False: den Wert nie umbrechen, wie bei write; für Befehle zum Kopieren.
         """
         self.started = True
         indent = self.indent("i_row")
@@ -184,10 +185,10 @@ class Output:
         column = len(indent) + width
         if label_text.cell_len <= self.spacing("w_key"):
             padding = Text(" " * (width - label_text.cell_len))
-            self.write(Text(indent) + label_text + padding + value_text, hang=column)
+            self.write(Text(indent) + label_text + padding + value_text, hang=column, wrap=wrap)
         else:
-            self.write(Text(indent) + label_text, hang=len(indent))
-            self.write(Text(" " * column) + value_text, hang=column)
+            self.write(Text(indent) + label_text, hang=len(indent), wrap=wrap)
+            self.write(Text(" " * column) + value_text, hang=column, wrap=wrap)
 
     def hint(self, value: str) -> None:
         """Hinweistext, eingerückt um I_HINT, in der Rolle hint, Zeile für Zeile."""

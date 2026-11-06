@@ -64,13 +64,16 @@ damit der nächste Prompt nicht daran klebt.
 - **Hilfe in Theme-Farben:** `ArgumentParser` gestaltet seine Hilfe wie
   `Output`: Überschriften, Optionen und Beschreibungen in Farben und Spalten
   des Themes, dazu eigene Abschnitte wie eine Befehlsliste.
+- **Hilfe und Hinweise im Makefile:** `cli-theme make-help` und
+  `cli-theme rows` geben Hilfe und Zeilen zum Kopieren eines Makefiles in
+  denselben Spalten aus, ohne awk oder printf im Makefile.
 - **Abschließende Leerzeile:** `Output` und `ArgumentParser` beenden Ausgabe,
   Hilfe und Fehlermeldungen mit einer Leerzeile.
 - **Export für Bash und Make:** `cli-theme export` löst das Theme in
   `THEME_*`-Variablen auf (Escape-Folgen, Einrückungen, Breiten) und legt sie
   im Cache ab.
-- **Befehl `cli-theme`:** `install`, `path`, `show` und `export`, je nach
-  Locale auf Englisch oder Deutsch.
+- **Befehl `cli-theme`:** `install`, `path`, `show`, `export`, `make-help` und
+  `rows`, je nach Locale auf Englisch oder Deutsch.
 
 [↑ Inhalt](#inhalt)
 
@@ -180,7 +183,8 @@ in den Farben des Themes erscheint, geht über
 `out.write(Text(...), wrap=False)`. Die Zeile wird nie umbrochen, auch wenn
 sie breiter ist als das Terminal, und lässt sich so in einem Stück kopieren;
 mit `NO_COLOR` ist sie reiner Text. Sie zählt als Ausgabe, `finish()` schließt
-also wie gewohnt mit der Leerzeile ab.
+also wie gewohnt mit der Leerzeile ab. `out.row(label, value, wrap=False)` tut
+dasselbe für den Wert einer Zeile.
 
 ```python
 from cli_theme import ArgumentParser, Output
@@ -249,6 +253,45 @@ einbinden, damit das Makefile auch ohne cli-theme läuft.
 
 ```makefile
 -include $(shell cli-theme export --make 2>/dev/null)
+```
+
+**Hilfe und Hinweise im Makefile:** `cli-theme make-help FILE…` gibt die
+Hilfe von Makefiles im Theme aus, wie die Hilfe eines Skripts. Zeilen
+`##@ Group` werden Überschriften, Zeilen `target: … ## Description`
+Zeilen der Hilfe; ein Target länger als `W_KEY` steht in eigener Zeile. Eine
+Beschreibung, die auf ` — Maintainer` endet, bekommt die Markierung
+`[Maintainer]`, und `--set NAME=VALUE` füllt `{NAME}` in den Beschreibungen;
+unbekannte Platzhalter bleiben stehen. `cli-theme rows` liest Zeilen von
+stdin: `## Title` wird eine Überschrift, `Label<TAB>Value` eine Zeile,
+deren Wert nie umbricht, für Befehle zum Kopieren. Beschriftungen mit Umlaut
+stehen in derselben Spalte wie die übrigen. Ohne Terminal oder mit
+`NO_COLOR` gibt es keine Escape-Folgen.
+
+Das Makefile gibt seine Dateinamen über die Umgebung weiter; ein Pfad mit
+`$(…)` oder Apostroph wird so nicht ausgewertet. Ohne cli-theme, oder mit
+einem ohne `make-help`, geben `grep` und `expand` dieselben Zeilen als
+schlichten Text aus:
+
+```makefile
+# Help and hints in the theme of cli-theme; without it, plain text.
+export HELP_FILES = $(value MAKEFILE_LIST)
+EMPTY :=
+TAB := $(EMPTY)	$(EMPTY)
+# make-help and rows only if this cli-theme has them; otherwise, or without
+# cli-theme, plain text. With = the check runs only when help or hints need it.
+HAS_MAKE_HELP = $(shell cli-theme make-help /dev/null >/dev/null 2>&1 && echo yes)
+MAKE_HELP = $(if $(HAS_MAKE_HELP),cli-theme make-help,$(PLAIN_HELP))
+ROWS = $(if $(HAS_MAKE_HELP),cli-theme rows,expand -t 24)
+PLAIN_HELP := grep -h -e '^\#\#@' -e '^[a-zA-Z0-9_-]*:.*\#\# '
+
+##@ Help
+
+help: ## Show this help
+	@$(MAKE_HELP) $${HELP_FILES}
+
+hints: ## Commands and links to copy
+	@{ echo "## Install"; echo "From Git$(TAB)pipx install git+https://example.org/app.git"; \
+	   echo "## Links"; echo "Repository$(TAB)https://example.org/app"; } | $(ROWS)
 ```
 
 [↑ Inhalt](#inhalt)

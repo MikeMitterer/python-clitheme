@@ -62,12 +62,15 @@ prompt does not stick to it.
 - **Help in theme colors:** `ArgumentParser` lays out its help like
   `Output`: headings, options and descriptions in the theme's colors and
   columns, plus sections of your own such as a command list.
+- **Makefile help and hints:** `cli-theme make-help` and `cli-theme rows`
+  print the help and copyable lines of a Makefile in the same columns,
+  without awk or printf in the Makefile.
 - **Closing blank line:** `Output` and `ArgumentParser` end output, help and
   error messages with one blank line.
 - **Export for Bash and Make:** `cli-theme export` resolves the theme into
   `THEME_*` variables (escape sequences, indents, widths) and caches them.
-- **`cli-theme` command:** `install`, `path`, `show` and `export`, in English
-  or German depending on the locale.
+- **`cli-theme` command:** `install`, `path`, `show`, `export`, `make-help` and
+  `rows`, in English or German depending on the locale.
 
 [↑ Contents](#contents)
 
@@ -175,7 +178,8 @@ like `cli-theme path`.
 theme's colors, goes through `out.write(Text(...), wrap=False)`. The line is
 never broken, not even when it is wider than the terminal, so it can be
 copied in one piece; with `NO_COLOR` it is plain text. It counts as output,
-so `finish()` closes with the blank line as usual.
+so `finish()` closes with the blank line as usual. `out.row(label, value,
+wrap=False)` does the same for the value of a row.
 
 ```python
 from cli_theme import ArgumentParser, Output
@@ -241,6 +245,43 @@ optionally, so the Makefile still works without cli-theme.
 
 ```makefile
 -include $(shell cli-theme export --make 2>/dev/null)
+```
+
+**Makefile help and hints:** `cli-theme make-help FILE…` prints the help of
+Makefiles in the theme, like the help of a script. `##@ Group` lines become
+headings, `target: … ## Description` lines rows; a target longer than
+`W_KEY` gets its own line. A description ending in ` — Maintainer` gets the
+mark `[Maintainer]`, and `--set NAME=VALUE` fills `{NAME}` in the
+descriptions; unknown placeholders stay. `cli-theme rows` reads lines from
+stdin: `## Title` becomes a heading, `Label<TAB>Value` a row whose value
+never wraps, for commands to copy. Labels with umlauts line up with the
+others. Without a terminal or with `NO_COLOR` there are no escape sequences.
+
+The Makefile passes its file names through the environment, so a path with
+`$(…)` or an apostrophe is not evaluated. Without cli-theme, or with one
+that lacks `make-help`, `grep` and `expand` print the same lines as plain
+text:
+
+```makefile
+# Help and hints in the theme of cli-theme; without it, plain text.
+export HELP_FILES = $(value MAKEFILE_LIST)
+EMPTY :=
+TAB := $(EMPTY)	$(EMPTY)
+# make-help and rows only if this cli-theme has them; otherwise, or without
+# cli-theme, plain text. With = the check runs only when help or hints need it.
+HAS_MAKE_HELP = $(shell cli-theme make-help /dev/null >/dev/null 2>&1 && echo yes)
+MAKE_HELP = $(if $(HAS_MAKE_HELP),cli-theme make-help,$(PLAIN_HELP))
+ROWS = $(if $(HAS_MAKE_HELP),cli-theme rows,expand -t 24)
+PLAIN_HELP := grep -h -e '^\#\#@' -e '^[a-zA-Z0-9_-]*:.*\#\# '
+
+##@ Help
+
+help: ## Show this help
+	@$(MAKE_HELP) $${HELP_FILES}
+
+hints: ## Commands and links to copy
+	@{ echo "## Install"; echo "From Git$(TAB)pipx install git+https://example.org/app.git"; \
+	   echo "## Links"; echo "Repository$(TAB)https://example.org/app"; } | $(ROWS)
 ```
 
 [↑ Contents](#contents)
