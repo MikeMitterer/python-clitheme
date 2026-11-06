@@ -52,7 +52,9 @@ THEME_CMD := $(firstword $(wildcard $(VENV)/bin/cli-theme) cli-theme)
 HAS_MAKE_HELP = $(shell $(THEME_CMD) make-help /dev/null >/dev/null 2>&1 && echo yes)
 PLAIN_HELP := grep -h -e '^\#\#@' -e '^[a-zA-Z0-9_-]*:.*\#\# '
 ROWS = $(if $(HAS_MAKE_HELP),$(THEME_CMD) rows,{ expand -t 24; echo; })
-RESET := $(shell printf '\033[0m')
+# Ende einer Farbe, nur wenn das Theme Farben liefert; ohne Theme bleibt die Ausgabe ohne
+# Escape-Folgen.
+RESET := $(if $(strip $(foreach role,$(filter THEME_COLOR_%,$(.VARIABLES)),$($(role)))),$(shell printf '\033[0m'))
 EMPTY :=
 TAB := $(EMPTY)	$(EMPTY)
 

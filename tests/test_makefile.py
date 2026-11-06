@@ -1,22 +1,25 @@
-"""make help: die Release-Targets nennen die Version vorher und nachher."""
+"""Makefile: help, hints, install und Werkzeugprüfung; Theme und Ausgabe über cli-theme."""
 
 import os
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 ANSI = re.compile(r"\x1b\[[0-9;]*m|\x1b\(B")
+# Der Befehl cli-theme der Test-venv; ein Wegwerf-Checkout bekommt ihn als eigene .venv.
+THEME_COMMAND = Path(sys.executable).parent / "cli-theme"
 
 pytestmark = pytest.mark.skipif(shutil.which("make") is None, reason="make fehlt")
 
 
 def help_lines(bash_libs: Path) -> dict[str, str]:
     """Hilfe ohne Farben, je Target die Beschreibung; BASH_LIBS zeigt auf bash_libs."""
-    env = {key: value for key, value in os.environ.items() if key != "DEV_MAKE"}
+    env = dict(os.environ)
     env["BASH_LIBS"] = str(bash_libs)
     result = subprocess.run(
         ["make", "--no-print-directory", "-C", str(ROOT), "help"],
@@ -33,8 +36,13 @@ def help_lines(bash_libs: Path) -> dict[str, str]:
 
 
 def test_release_targets_show_next_version(tmp_path):
-    """Bei 1.4.9 zeigen tag-major, tag-minor und tag-patch 2.0.0, 1.5.0 und 1.4.10."""
-    (tmp_path / "version.lib.sh").write_text("readProjectVersion() { echo 1.4.9; }\n")
+    """Bei 1.4.9 zeigen tag-major, tag-minor und tag-patch, was BashLib (semVerNext) als
+    nächste Version nennt."""
+    (tmp_path / "version.lib.sh").write_text(
+        "readProjectVersion() { echo 1.4.9; }\n"
+        "semVerNext() { case $1 in major) echo 2.0.0;; minor) echo 1.5.0;; "
+        "*) echo 1.4.10;; esac; }\n"
+    )
     lines = help_lines(tmp_path)
     assert "1.4.9 → 2.0.0" in lines["tag-major"]
     assert "1.4.9 → 1.5.0" in lines["tag-minor"]
@@ -61,7 +69,7 @@ def fake_pipx(folder: Path) -> Path:
 
 def test_install_target_in_help_next_to_setup(tmp_path):
     """install steht in der Gruppe Setup direkt nach setup; die Zeile bleibt unter 100 Zeichen."""
-    env = {key: value for key, value in os.environ.items() if key != "DEV_MAKE"}
+    env = dict(os.environ)
     result = subprocess.run(
         ["make", "--no-print-directory", "-C", str(ROOT), "help"],
         capture_output=True,
@@ -83,7 +91,7 @@ def test_install_uses_pipx_force_editable_with_absolute_path(tmp_path):
     checkout.mkdir()
     for name in ("Makefile", ".dev-tools.conf.sh"):
         shutil.copy(ROOT / name, checkout / name)
-    env = {key: value for key, value in os.environ.items() if key != "DEV_MAKE"}
+    env = dict(os.environ)
     env["PATH"] = f"{fake_pipx(tmp_path)}{os.pathsep}{env['PATH']}"
     subprocess.run(
         ["make", "--no-print-directory", "-C", str(checkout), "install"],
@@ -105,7 +113,7 @@ def test_install_without_pipx_names_installation(tmp_path):
     checkout.mkdir()
     for name in ("Makefile", ".dev-tools.conf.sh"):
         shutil.copy(ROOT / name, checkout / name)
-    env = {key: value for key, value in os.environ.items() if key != "DEV_MAKE"}
+    env = dict(os.environ)
     env["PATH"] = str(bin_dir)
     result = subprocess.run(
         [shutil.which("make"), "--no-print-directory", "-C", str(checkout), "install"],
@@ -138,7 +146,7 @@ def test_too_old_tool_names_install_command(tmp_path, target, tool):
     Werkzeug älter als der Tag verlangt, Abbruch mit dem Installationsbefehl samt Tag."""
     tag = "v99.0.0+991231.0000.aaaaa"
     checkout = checkout_with_tags(tmp_path, tag)
-    env = {key: value for key, value in os.environ.items() if key not in ("DEV_MAKE", "BASH_LIBS")}
+    env = {key: value for key, value in os.environ.items() if key != "BASH_LIBS"}
     env["NO_COLOR"] = "1"
     result = subprocess.run(
         ["make", "--no-print-directory", "-C", str(checkout), target],
@@ -156,7 +164,7 @@ def test_too_old_tool_names_install_command(tmp_path, target, tool):
 @pytest.mark.skipif(shutil.which("pipx") is None, reason="pipx fehlt")
 def test_current_tools_pass_require_tools():
     """Mit den Tags aus .dev-tools.conf.sh läuft require-tools ohne Ausgabe durch."""
-    env = {key: value for key, value in os.environ.items() if key != "DEV_MAKE"}
+    env = dict(os.environ)
     result = subprocess.run(
         ["make", "--no-print-directory", "-C", str(ROOT), "require-tools"],
         capture_output=True,
@@ -172,13 +180,17 @@ def git(checkout: Path, *args: str) -> None:
     subprocess.run(["git", "-C", str(checkout), *identity, *args], capture_output=True, check=True)
 
 
-def scratch_repo(folder: Path) -> Path:
+def scratch_repo(folder: Path, own_theme: bool = True) -> Path:
     """Wegwerf-Repo mit Makefile und .dev-tools.conf.sh, ein Commit mit Release-Tag v1.2.3 und
-    darauf ein näherer Tag deploy-2026-11."""
+    darauf ein näherer Tag deploy-2026-11. own_theme: eine .venv/bin/cli-theme wie nach make
+    setup, hier der Befehl der Test-venv."""
     checkout = folder / "checkout"
     checkout.mkdir()
     for name in ("Makefile", ".dev-tools.conf.sh"):
         shutil.copy(ROOT / name, checkout / name)
+    if own_theme:
+        (checkout / ".venv" / "bin").mkdir(parents=True)
+        (checkout / ".venv" / "bin" / "cli-theme").symlink_to(THEME_COMMAND)
     git(checkout, "init", "-q")
     git(checkout, "add", ".")
     git(checkout, "commit", "-qm", "release")
@@ -191,7 +203,7 @@ def scratch_repo(folder: Path) -> Path:
 def hint_rows(checkout: Path, path: str) -> dict[str, str]:
     """make hints ohne Farben, je Beschriftung der Wert; PATH ist path mit einem pipx-Ersatz
     ohne Netz davor."""
-    env = {key: value for key, value in os.environ.items() if key != "DEV_MAKE"}
+    env = dict(os.environ)
     env["PATH"] = f"{fake_pipx(checkout.parent)}{os.pathsep}{path}"
     result = subprocess.run(
         [shutil.which("make"), "--no-print-directory", "-C", str(checkout), "hints"],
@@ -238,3 +250,69 @@ def test_hints_without_repo_info_point_to_require_tools(tmp_path):
         (bin_dir / tool).symlink_to(shutil.which(tool))
     rows = hint_rows(checkout, str(bin_dir))
     assert rows["Aus Git"] == rows["Repository"] == "nicht abrufbar: make require-tools"
+
+
+def test_makefile_without_makelib_and_own_layout():
+    """Kein DEV_MAKE, kein MakeLib-Include, keine THEME_*-Ersatzwerte, kein awk in help und kein
+    hint_row; Theme, help und hints laufen über cli-theme export, make-help und rows."""
+    text = (ROOT / "Makefile").read_text(encoding="utf-8")
+    for old in ("DEV_MAKE", "colours.mk", "hint_row", "MAINTAINER_MARK"):
+        assert old not in text, old
+    assert not re.search(r"^THEME_\w+ *\?=", text, re.M)
+    help_recipe = text.split("\nhelp:", 1)[1].split("\n\n", 1)[0]
+    assert "awk" not in help_recipe and "make-help" in text
+    assert "export --make" in text and "rows" in text
+
+
+def plain_tools(folder: Path) -> str:
+    """PATH ohne cli-theme: nur die Werkzeuge, die Makefile und Ersatz brauchen."""
+    bin_dir = folder / "plain-bin"
+    bin_dir.mkdir()
+    for tool in ("bash", "git", "sed", "tr", "wc", "grep", "expand", "basename", "printf"):
+        if shutil.which(tool):
+            (bin_dir / tool).symlink_to(shutil.which(tool))
+    return str(bin_dir)
+
+
+def test_help_and_hints_without_cli_theme_stay_plain(tmp_path):
+    """Ohne cli-theme (weder .venv noch PATH) enden help und hints mit Exit 0; help zeigt die
+    Targets als schlichte Liste, hints die Zeilen ohne Theme."""
+    checkout = scratch_repo(tmp_path, own_theme=False)
+    env = dict(os.environ)
+    env["PATH"] = f"{fake_pipx(tmp_path)}{os.pathsep}{plain_tools(tmp_path)}"
+    results = {
+        target: subprocess.run(
+            [shutil.which("make"), "--no-print-directory", "-C", str(checkout), target],
+            capture_output=True,
+            text=True,
+            env=env,
+            check=False,
+        )
+        for target in ("help", "hints")
+    }
+    assert results["help"].returncode == 0, results["help"].stderr
+    assert "help: ## Alle verfügbaren Befehle anzeigen" in results["help"].stdout
+    assert "##@ Setup" in results["help"].stdout
+    assert ANSI.search(results["help"].stdout) is None
+    assert results["hints"].returncode == 0, results["hints"].stderr
+    assert "Aus Git" in results["hints"].stdout and "Repository" in results["hints"].stdout
+
+
+def test_help_uses_make_help_of_the_own_venv(tmp_path):
+    """Mit cli-theme in der .venv des Checkouts zeigt help Gruppen als Überschrift und die
+    Targets in Spalten, mit [Maintainer]-Markierung, ohne Rohzeilen ##@."""
+    checkout = scratch_repo(tmp_path)
+    env = dict(os.environ)
+    env["PATH"] = plain_tools(tmp_path)
+    output = subprocess.run(
+        [shutil.which("make"), "--no-print-directory", "-C", str(checkout), "help"],
+        capture_output=True,
+        text=True,
+        env=env,
+        check=True,
+    ).stdout
+    lines = output.splitlines()
+    assert "  Setup" in lines and "##@" not in output
+    setup = next(line for line in lines if line.split()[:1] == ["setup"])
+    assert setup.startswith(" " * 7 + "setup") and setup.index("Bereit") == 7 + 21 + 2
+    assert any(line.endswith("[Maintainer]") for line in lines if "tag-major" in line)
