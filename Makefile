@@ -42,12 +42,12 @@ SHELL_FILES := .githooks/pre-commit .dev-tools.conf.sh .docs-check.conf.sh .repo
 
 # ─── Theme ───────────────────────────────────────────────────────────────────
 
-# Farben und Abstände kommen von cli-theme export (THEME_*), die Hilfe von make-help und die
+# Farben und Abstände kommen von clitheme export (THEME_*), die Hilfe von make-help und die
 # Hinweise von rows. In diesem Checkout gilt der eigene Code aus der .venv, sonst das
-# installierte cli-theme. Fehlt es oder kennt es export und make-help noch nicht, bleiben die
+# installierte clitheme. Fehlt es oder kennt es export und make-help noch nicht, bleiben die
 # Farben leer und help und hints schlicht. Mit = läuft die Probe nur, wenn help oder hints sie
 # brauchen.
-THEME_CMD := $(firstword $(wildcard $(VENV)/bin/cli-theme) cli-theme)
+THEME_CMD := $(firstword $(wildcard $(VENV)/bin/clitheme) clitheme)
 -include $(shell $(THEME_CMD) export --make 2>/dev/null)
 HAS_MAKE_HELP = $(shell $(THEME_CMD) make-help /dev/null >/dev/null 2>&1 && echo yes)
 # Ersatz ohne make-help: Gruppen und „Target  Beschreibung“ als schlichter Text.

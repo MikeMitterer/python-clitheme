@@ -1,4 +1,4 @@
-"""Makefile: help, hints, install und Werkzeugprüfung; Theme und Ausgabe über cli-theme."""
+"""Makefile: help, hints, install und Werkzeugprüfung; Theme und Ausgabe über clitheme."""
 
 import functools
 import os
@@ -12,8 +12,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 ANSI = re.compile(r"\x1b\[[0-9;]*m|\x1b\(B")
-# Der Befehl cli-theme der Test-venv; ein Wegwerf-Checkout bekommt ihn als eigene .venv.
-THEME_COMMAND = Path(sys.executable).parent / "cli-theme"
+# Der Befehl clitheme der Test-venv; ein Wegwerf-Checkout bekommt ihn als eigene .venv.
+THEME_COMMAND = Path(sys.executable).parent / "clitheme"
 
 
 @functools.cache
@@ -217,7 +217,7 @@ def git(checkout: Path, *args: str) -> None:
 
 def scratch_repo(folder: Path, own_theme: bool = True) -> Path:
     """Wegwerf-Repo mit Makefile und .dev-tools.conf.sh, ein Commit mit Release-Tag v1.2.3 und
-    darauf ein näherer Tag deploy-2026-11. own_theme: eine .venv/bin/cli-theme wie nach make
+    darauf ein näherer Tag deploy-2026-11. own_theme: eine .venv/bin/clitheme wie nach make
     setup, hier der Befehl der Test-venv."""
     checkout = folder / "checkout"
     checkout.mkdir()
@@ -225,7 +225,7 @@ def scratch_repo(folder: Path, own_theme: bool = True) -> Path:
         shutil.copy(ROOT / name, checkout / name)
     if own_theme:
         (checkout / ".venv" / "bin").mkdir(parents=True)
-        (checkout / ".venv" / "bin" / "cli-theme").symlink_to(THEME_COMMAND)
+        (checkout / ".venv" / "bin" / "clitheme").symlink_to(THEME_COMMAND)
     git(checkout, "init", "-q")
     git(checkout, "add", ".")
     git(checkout, "commit", "-qm", "release")
@@ -289,7 +289,7 @@ def test_hints_without_repo_info_point_to_require_tools(tmp_path):
 
 def test_makefile_without_makelib_and_own_layout():
     """Kein DEV_MAKE, kein MakeLib-Include, keine THEME_*-Ersatzwerte, kein awk in help und kein
-    hint_row; Theme, help und hints laufen über cli-theme export, make-help und rows."""
+    hint_row; Theme, help und hints laufen über clitheme export, make-help und rows."""
     text = (ROOT / "Makefile").read_text(encoding="utf-8")
     for old in ("DEV_MAKE", "colours.mk", "hint_row", "MAINTAINER_MARK"):
         assert old not in text, old
@@ -300,7 +300,7 @@ def test_makefile_without_makelib_and_own_layout():
 
 
 def plain_tools(folder: Path) -> str:
-    """PATH ohne cli-theme: nur die Werkzeuge, die Makefile und Ersatz brauchen."""
+    """PATH ohne clitheme: nur die Werkzeuge, die Makefile und Ersatz brauchen."""
     bin_dir = folder / "plain-bin"
     bin_dir.mkdir()
     for tool in ("bash", "git", "sed", "tr", "wc", "grep", "expand", "basename", "printf"):
@@ -310,7 +310,7 @@ def plain_tools(folder: Path) -> str:
 
 
 def test_help_and_hints_without_cli_theme_stay_plain(tmp_path):
-    """Ohne cli-theme (weder .venv noch PATH) enden help und hints mit Exit 0; help zeigt die
+    """Ohne clitheme (weder .venv noch PATH) enden help und hints mit Exit 0; help zeigt die
     Targets als schlichte Liste, hints die Zeilen ohne Theme."""
     checkout = scratch_repo(tmp_path, own_theme=False)
     env = isolated_env(tmp_path)
@@ -335,7 +335,7 @@ def test_help_and_hints_without_cli_theme_stay_plain(tmp_path):
 
 
 def test_help_uses_make_help_of_the_own_venv(tmp_path):
-    """Mit cli-theme in der .venv des Checkouts zeigt help Gruppen als Überschrift und die
+    """Mit clitheme in der .venv des Checkouts zeigt help Gruppen als Überschrift und die
     Targets in Spalten, mit [Maintainer]-Markierung, ohne Rohzeilen ##@."""
     checkout = scratch_repo(tmp_path)
     env = isolated_env(tmp_path)
