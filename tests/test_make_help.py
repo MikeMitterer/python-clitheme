@@ -205,3 +205,33 @@ echo
         timeout=30,
     ).stdout
     assert bash.lstrip("\n") == python
+
+
+@pytest.mark.skipif(shutil.which("make") is None, reason="make fehlt")
+def test_readme_makefile_falls_back_with_old_cli_theme(sandbox):
+    """Liegt ein cli-theme ohne make-help und rows auf dem PATH (etwa 0.4.0), fällt das
+    README-Makefile auf grep und expand zurück, statt mit Exit 2 abzubrechen."""
+    folder = sandbox.root / "project"
+    folder.mkdir()
+    (folder / "Makefile").write_text(readme_makefile(), encoding="utf-8")
+    old = sandbox.root / "old-bin"
+    old.mkdir()
+    fake = old / "cli-theme"
+    fake.write_text("#!/bin/sh\necho \"cli-theme: error: invalid choice: '$1'\" >&2\nexit 2\n")
+    fake.chmod(0o755)
+    sandbox.env["PATH"] = f"{old}:/usr/bin:/bin"
+    results = {
+        target: subprocess.run(
+            ["make", "-s", "-C", str(folder), target],
+            env=sandbox.env,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=30,
+        )
+        for target in ("help", "hints")
+    }
+    assert results["help"].returncode == 0, results["help"].stderr
+    assert "help: ## Show this help" in results["help"].stdout
+    assert results["hints"].returncode == 0, results["hints"].stderr
+    assert "pipx install" in results["hints"].stdout

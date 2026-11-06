@@ -244,21 +244,21 @@ never wraps, for commands to copy. Labels with umlauts line up with the
 others. Without a terminal or with `NO_COLOR` there are no escape sequences.
 
 The Makefile passes its file names through the environment, so a path with
-`$(…)` or an apostrophe is not evaluated. Without cli-theme, `grep` and
-`expand` print the same lines as plain text:
+`$(…)` or an apostrophe is not evaluated. Without cli-theme, or with one
+that lacks `make-help`, `grep` and `expand` print the same lines as plain
+text:
 
 ```makefile
 # Help and hints in the theme of cli-theme; without it, plain text.
 export HELP_FILES = $(value MAKEFILE_LIST)
 EMPTY :=
 TAB := $(EMPTY)	$(EMPTY)
-ifneq ($(shell command -v cli-theme),)
-MAKE_HELP := cli-theme make-help
-ROWS := cli-theme rows
-else
-MAKE_HELP := grep -h -e '^\#\#@' -e '^[a-zA-Z0-9_-]*:.*\#\# '
-ROWS := expand -t 24
-endif
+# make-help and rows only if this cli-theme has them; otherwise, or without
+# cli-theme, plain text. With = the check runs only when help or hints need it.
+HAS_MAKE_HELP = $(shell cli-theme make-help /dev/null >/dev/null 2>&1 && echo yes)
+MAKE_HELP = $(if $(HAS_MAKE_HELP),cli-theme make-help,$(PLAIN_HELP))
+ROWS = $(if $(HAS_MAKE_HELP),cli-theme rows,expand -t 24)
+PLAIN_HELP := grep -h -e '^\#\#@' -e '^[a-zA-Z0-9_-]*:.*\#\# '
 
 ##@ Help
 

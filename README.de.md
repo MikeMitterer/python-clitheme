@@ -252,21 +252,21 @@ stehen in derselben Spalte wie die übrigen. Ohne Terminal oder mit
 `NO_COLOR` gibt es keine Escape-Folgen.
 
 Das Makefile gibt seine Dateinamen über die Umgebung weiter; ein Pfad mit
-`$(…)` oder Apostroph wird so nicht ausgewertet. Ohne cli-theme geben `grep`
-und `expand` dieselben Zeilen als schlichten Text aus:
+`$(…)` oder Apostroph wird so nicht ausgewertet. Ohne cli-theme, oder mit
+einem ohne `make-help`, geben `grep` und `expand` dieselben Zeilen als
+schlichten Text aus:
 
 ```makefile
 # Help and hints in the theme of cli-theme; without it, plain text.
 export HELP_FILES = $(value MAKEFILE_LIST)
 EMPTY :=
 TAB := $(EMPTY)	$(EMPTY)
-ifneq ($(shell command -v cli-theme),)
-MAKE_HELP := cli-theme make-help
-ROWS := cli-theme rows
-else
-MAKE_HELP := grep -h -e '^\#\#@' -e '^[a-zA-Z0-9_-]*:.*\#\# '
-ROWS := expand -t 24
-endif
+# make-help and rows only if this cli-theme has them; otherwise, or without
+# cli-theme, plain text. With = the check runs only when help or hints need it.
+HAS_MAKE_HELP = $(shell cli-theme make-help /dev/null >/dev/null 2>&1 && echo yes)
+MAKE_HELP = $(if $(HAS_MAKE_HELP),cli-theme make-help,$(PLAIN_HELP))
+ROWS = $(if $(HAS_MAKE_HELP),cli-theme rows,expand -t 24)
+PLAIN_HELP := grep -h -e '^\#\#@' -e '^[a-zA-Z0-9_-]*:.*\#\# '
 
 ##@ Help
 
