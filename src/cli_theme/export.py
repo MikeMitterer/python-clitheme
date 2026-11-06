@@ -1,4 +1,4 @@
-"""Aufgelöste Theme-Werte für Bash und Make: THEME_*-Zuweisungen aus dem gewählten Theme.
+"""Aufgelöste Theme-Werte für Bash, Make und als JSON: THEME_*-Werte aus dem gewählten Theme.
 
 Gelesen wird über load_theme, mit denselben Regeln wie in Python; Bash und Make lesen die
 Theme-Datei so nicht mehr selbst. Fehlt die Datei oder ist sie ungültig, gibt es keine Farben,
@@ -10,6 +10,7 @@ Theme-Datei, Sprache); eine fertige Datei ändert sich nie mehr.
 """
 
 import hashlib
+import json
 import os
 import shlex
 import stat
@@ -55,7 +56,7 @@ NUMBERS = (
     ("THEME_WIDTH_HELP", "width"),
     ("THEME_GROUP_SPACING", "space"),
 )
-FORMATS = {"bash": ".sh", "make": ".mk"}
+FORMATS = {"bash": ".sh", "make": ".mk", "json": ".json"}
 # Was Sprache und Katalog der Texte in THEME_NOTICE und THEME_ORIGIN bestimmt.
 LOCALE_VARIABLES = ("LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG", "CLI_THEME_LOCALE_DIR")
 # Ältere Cache-Dateien eines Formats räumt das Anlegen einer neuen weg.
@@ -121,6 +122,18 @@ def make_text(values: dict[str, str]) -> str:
     return "# cli-theme export --make\n" + MAKE_HELPERS + "\n".join(lines) + "\n"
 
 
+def json_text(values: dict[str, str]) -> str:
+    """Ein JSON-Objekt für andere Sprachen (etwa Deno): Breiten und Abstände als Zahl, alles
+    andere als String; json quotet Steuerzeichen, Anführungszeichen und Backslash."""
+    numbers = {name for name, _ in NUMBERS}
+    data = {name: int(value) if name in numbers else value for name, value in values.items()}
+    return json.dumps(data, indent=2) + "\n"
+
+
+# Text je Format für die Cache-Datei.
+RENDER = {"bash": bash_text, "make": make_text, "json": json_text}
+
+
 def cache_dir() -> Path:
     """$XDG_CACHE_HOME/cli-theme, sonst ~/.cache/cli-theme; ein relativer Ort gilt nicht."""
     base = os.environ.get("XDG_CACHE_HOME", "")
@@ -179,9 +192,9 @@ def _write(path: Path, content: str) -> None:
 
 
 def export(form: str) -> Path:
-    """Cache-Datei für form (bash oder make); legt sie nur an, wenn sie fehlt."""
+    """Cache-Datei für form (bash, make oder json); legt sie nur an, wenn sie fehlt."""
     path = cache_dir() / f"{cache_key(form)}{FORMATS[form]}"
     if not _cached(path):
         values = theme_values()
-        _write(path, bash_text(values) if form == "bash" else make_text(values))
+        _write(path, RENDER[form](values))
     return path

@@ -7,7 +7,7 @@ from importlib.metadata import version
 from rich.text import Text
 
 from cli_theme.arguments import ArgumentParser
-from cli_theme.export import bash_text, export, theme_values
+from cli_theme.export import RENDER, export, theme_values
 from cli_theme.i18n import N_, _
 from cli_theme.output import Output, styles
 from cli_theme.theme import (
@@ -28,7 +28,8 @@ EXPORT_HELP = N_(
     " Without a valid file: no colors, classic spacing and THEME_NOTICE with the finding;"
     " exit 0. The result is cached under ${XDG_CACHE_HOME:-~/.cache}/cli-theme/."
     ' Bash: eval "$(cli-theme export --bash)".'
-    " Make: -include $(shell cli-theme export --make 2>/dev/null)"
+    " Make: -include $(shell cli-theme export --make 2>/dev/null)."
+    " Other languages: --json, one JSON object with the same names."
 )
 
 
@@ -66,11 +67,12 @@ def show(out: Output) -> int:
 
 
 def export_theme(form: str) -> int:
-    """Gibt für bash die Zuweisungen aus, für make den Pfad der .mk-Datei im Cache. Lässt
-    sich der Cache nicht schreiben, rechnet bash die Werte ohne ihn; make braucht die Datei."""
+    """Gibt für bash die Zuweisungen aus, für json das JSON-Objekt, für make den Pfad der
+    .mk-Datei im Cache. Lässt sich der Cache nicht schreiben, rechnen bash und json die Werte
+    ohne ihn; make braucht die Datei."""
     try:
         path = export(form)
-        text = read_theme_file(path) if form == "bash" else None
+        text = read_theme_file(path) if form != "make" else None
     except (ThemeError, OSError):
         if form == "make":
             raise
@@ -78,7 +80,7 @@ def export_theme(form: str) -> int:
     if form == "make":
         print(path)
     else:
-        print(text or bash_text(theme_values()), end="")
+        print(text or RENDER[form](theme_values()), end="")
     return 0
 
 
@@ -95,7 +97,7 @@ def parser() -> ArgumentParser:
     commands.add_parser("show", help=_("show roles and spacing of the chosen theme"))
     exporting = commands.add_parser(
         "export",
-        help=_("print THEME_* values for Bash or a .mk file for Make"),
+        help=_("print THEME_* values for Bash, a .mk file for Make, or JSON"),
         description=_(EXPORT_HELP),
     )
     form = exporting.add_mutually_exclusive_group(required=True)
@@ -112,6 +114,13 @@ def parser() -> ArgumentParser:
         action="store_const",
         const="make",
         help=_("print the path of a .mk file in the cache, for -include"),
+    )
+    form.add_argument(
+        "--json",
+        dest="form",
+        action="store_const",
+        const="json",
+        help=_("print one JSON object, numbers for widths and spacing, else strings"),
     )
     return result
 
