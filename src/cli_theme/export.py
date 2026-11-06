@@ -1,0 +1,187 @@
+"""Aufgelöste Theme-Werte für Bash und Make: THEME_*-Zuweisungen aus dem gewählten Theme.
+
+Gelesen wird über load_theme, mit denselben Regeln wie in Python; Bash und Make lesen die
+Theme-Datei so nicht mehr selbst. Fehlt die Datei oder ist sie ungültig, gibt es keine Farben,
+die Abstände der classic-Vorlage und THEME_NOTICE mit Befund und nächstem Schritt.
+
+Das Ergebnis liegt im Cache unter ${XDG_CACHE_HOME:-~/.cache}/cli-theme/. Der Dateiname ist
+ein Hash über alles, was das Ergebnis ändert (Version, CLI_THEME, Ort und Stand der
+Theme-Datei, Sprache); eine fertige Datei ändert sich nie mehr.
+"""
+
+import hashlib
+import os
+import shlex
+import stat
+import tempfile
+import time
+from importlib.metadata import version
+from pathlib import Path
+
+from cli_theme.i18n import N_, _
+from cli_theme.theme import (
+    DEFAULT_THEME,
+    PACKAGE,
+    THEME_DIR,
+    ThemeError,
+    _refuse_link,
+    fallback_theme,
+    load_theme,
+    theme_path,
+)
+
+# Variable je Farbrolle (Escape-Folge), wie BashLib und MakeLib sie nennen.
+COLORS = (
+    ("THEME_COLOR_GROUP", "head"),
+    ("THEME_COLOR_TARGET", "key"),
+    ("THEME_COLOR_DESC", "text"),
+    ("THEME_COLOR_VALUE", "val"),
+    ("THEME_COLOR_HINT", "hint"),
+    ("THEME_COLOR_ACCENT", "acc"),
+    ("THEME_COLOR_SUCCESS", "ok"),
+    ("THEME_COLOR_WARNING", "warn"),
+    ("THEME_COLOR_DANGER", "err"),
+    ("THEME_COLOR_SERVER", "mark"),
+)
+# Einrückungen als Leerzeichen, die übrigen Abstände als Zahl.
+INDENTS = (
+    ("THEME_INDENT_GROUP", "i_head"),
+    ("THEME_INDENT_TARGET", "i_row"),
+    ("THEME_INDENT_HINT", "i_hint"),
+)
+NUMBERS = (
+    ("THEME_WIDTH_TARGET", "w_key"),
+    ("THEME_COLUMN_GAP", "gap"),
+    ("THEME_WIDTH_HELP", "width"),
+    ("THEME_GROUP_SPACING", "space"),
+)
+FORMATS = {"bash": ".sh", "make": ".mk"}
+# Was Sprache und Katalog der Texte in THEME_NOTICE und THEME_ORIGIN bestimmt.
+LOCALE_VARIABLES = ("LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG", "CLI_THEME_LOCALE_DIR")
+# Ältere Cache-Dateien eines Formats räumt das Anlegen einer neuen weg.
+CACHE_LIFETIME = 24 * 60 * 60
+# Für Make: # beginnt sonst einen Kommentar, ein Zeilenumbruch beendet die Zuweisung.
+MAKE_HELPERS = "cli_theme_hash := \\#\ndefine cli_theme_newline\n\n\nendef\n"
+
+
+def sgr(value: str) -> str:
+    """Farbangabe des Themes als Escape-Folge: bold+11 → ESC[1;38;5;11m, dim → ESC[2m."""
+    effect, _, number = value.rpartition("+") if "+" in value else ("", "", value)
+    if number in ("bold", "dim"):
+        effect, number = number, ""
+    codes = [{"bold": "1", "dim": "2"}[effect]] if effect else []
+    if number:
+        codes.append(f"38;5;{int(number)}")
+    return f"\x1b[{';'.join(codes)}m" if codes else ""
+
+
+def theme_values() -> dict[str, str]:
+    """THEME_*-Werte des gewählten Themes; scheitert nie an der Konfiguration."""
+    selected = os.environ.get("CLI_THEME", "")
+    values = {
+        "THEME_NAME": selected or DEFAULT_THEME,
+        "THEME_SOURCE": "",
+        "THEME_ORIGIN": "CLI_THEME" if selected else _("default"),
+        "THEME_NOTICE": "",
+    }
+    try:
+        values["THEME_SOURCE"] = str(theme_path())
+        theme = load_theme()
+        if not theme.found:
+            finding = _(N_("Theme file missing: {path}")).format(path=theme.path)
+            values["THEME_NOTICE"] = f"{finding}\ncli-theme install"
+    except (ThemeError, OSError) as error:
+        theme = fallback_theme()
+        values["THEME_NOTICE"] = f"{error}\ncli-theme show"
+    for name, role in COLORS:
+        values[name] = sgr(theme.colors[role])
+    for name, key in INDENTS:
+        values[name] = " " * theme.spacing[key]
+    for name, key in NUMBERS:
+        values[name] = str(theme.spacing[key])
+    return values
+
+
+def bash_text(values: dict[str, str]) -> str:
+    """Zuweisungen für eval in Bash; shlex quotet jeden Wert, eval führt so nichts aus."""
+    lines = [f"{name}={shlex.quote(value)}" for name, value in values.items()]
+    return "# cli-theme export --bash\n" + "\n".join(lines) + "\n"
+
+
+def make_value(value: str) -> str:
+    """Wert für eine :=-Zuweisung: $ verdoppelt, # und Zeilenumbruch über Hilfsvariablen;
+    $() vorn und hinten hält Leerzeichen am Rand und einen Backslash am Ende."""
+    value = value.replace("$", "$$").replace("#", "$(cli_theme_hash)")
+    return f"$(){value.replace(chr(10), '$(cli_theme_newline)')}$()"
+
+
+def make_text(values: dict[str, str]) -> str:
+    """.mk-Datei mit den THEME_*-Variablen, zum Einbinden mit -include."""
+    lines = [f"{name} := {make_value(value)}" for name, value in values.items()]
+    return "# cli-theme export --make\n" + MAKE_HELPERS + "\n".join(lines) + "\n"
+
+
+def cache_dir() -> Path:
+    """$XDG_CACHE_HOME/cli-theme, sonst ~/.cache/cli-theme; ein relativer Ort gilt nicht."""
+    base = os.environ.get("XDG_CACHE_HOME", "")
+    root = Path(base) if os.path.isabs(base) else Path.home() / ".cache"
+    return root / THEME_DIR
+
+
+def _state(path: Path) -> str:
+    """Stand von path ohne Link-Folge: Art, Größe, Zeiten und Inode, oder dass es fehlt."""
+    try:
+        info = os.lstat(path)
+    except OSError as error:
+        return f"{path}: {error.errno}"
+    fields = (info.st_mode, info.st_size, info.st_mtime_ns, info.st_ctime_ns, info.st_ino)
+    return f"{path}: {fields}"
+
+
+def cache_key(form: str) -> str:
+    """Hash über alles, was das Ergebnis ändert; die Theme-Datei zählt mit ihrem Stand."""
+    try:
+        path = theme_path()
+        files = f"{_state(path.parent)}\n{_state(path)}"
+    except ThemeError:
+        files = ""
+    locale = [f"{name}={os.environ.get(name, '')}" for name in LOCALE_VARIABLES]
+    parts = [form, version(PACKAGE), f"CLI_THEME={os.environ.get('CLI_THEME', '')}", files, *locale]
+    return hashlib.sha256("\n".join(parts).encode("utf-8", "surrogateescape")).hexdigest()[:24]
+
+
+def _cached(path: Path) -> bool:
+    """Liegt unter path eine fertige Cache-Datei (regulär, kein Link)?"""
+    try:
+        return stat.S_ISREG(os.lstat(path).st_mode)
+    except OSError:
+        return False
+
+
+def _write(path: Path, content: str) -> None:
+    """Schreibt content in eine Hilfsdatei daneben und setzt sie mit os.replace ein; so liest
+    niemand eine halbe Datei. Danach fallen alte Dateien desselben Formats weg."""
+    directory = path.parent
+    _refuse_link(directory)
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    descriptor, temporary = tempfile.mkstemp(prefix=".cli-theme-", dir=directory)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8", errors="surrogateescape") as stream:
+            stream.write(content)
+        os.replace(temporary, path)
+    except BaseException:
+        os.unlink(temporary)
+        raise
+    limit = time.time() - CACHE_LIFETIME
+    for old in directory.glob(f"*{path.suffix}"):
+        if old != path and _cached(old) and old.stat().st_mtime < limit:
+            old.unlink(missing_ok=True)
+
+
+def export(form: str) -> Path:
+    """Cache-Datei für form (bash oder make); legt sie nur an, wenn sie fehlt."""
+    path = cache_dir() / f"{cache_key(form)}{FORMATS[form]}"
+    if not _cached(path):
+        values = theme_values()
+        _write(path, bash_text(values) if form == "bash" else make_text(values))
+    return path

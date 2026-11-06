@@ -33,6 +33,11 @@ class Sandbox:
     env: dict[str, str]
 
     @property
+    def command(self) -> Path:
+        """Der Befehl cli-theme, etwa für Aufrufe aus einem Bash-Skript oder Makefile."""
+        return COMMAND
+
+    @property
     def themes(self) -> Path:
         return self.root / "config" / "cli-theme"
 

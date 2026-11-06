@@ -1,4 +1,5 @@
-"""Befehl cli-theme: Vorlagen anlegen, Ort nennen, Rollen und Abstände zeigen."""
+"""Befehl cli-theme: Vorlagen anlegen, Ort nennen, Rollen und Abstände zeigen, für Bash und
+Make exportieren."""
 
 import sys
 from importlib.metadata import version
@@ -6,20 +7,29 @@ from importlib.metadata import version
 from rich.text import Text
 
 from cli_theme.arguments import ArgumentParser
+from cli_theme.export import bash_text, export, theme_values
 from cli_theme.i18n import N_, _
 from cli_theme.output import Output, styles
 from cli_theme.theme import (
+    PACKAGE,
     ROLES,
     SPACING,
     ThemeError,
     install_themes,
     load_theme,
+    read_theme_file,
     theme_name,
     theme_path,
 )
 
-PACKAGE = "mmit-cli-theme"
 SAMPLE = N_("Sample")
+EXPORT_HELP = N_(
+    "Resolved THEME_* values of the chosen theme (CLI_THEME, file under XDG_CONFIG_HOME)."
+    " Without a valid file: no colors, classic spacing and THEME_NOTICE with the finding;"
+    " exit 0. The result is cached under ${XDG_CACHE_HOME:-~/.cache}/cli-theme/."
+    ' Bash: eval "$(cli-theme export --bash)".'
+    " Make: -include $(shell cli-theme export --make 2>/dev/null)"
+)
 
 
 def install(out: Output) -> int:
@@ -55,8 +65,25 @@ def show(out: Output) -> int:
     return 0
 
 
+def export_theme(form: str) -> int:
+    """Gibt für bash die Zuweisungen aus, für make den Pfad der .mk-Datei im Cache. Lässt
+    sich der Cache nicht schreiben, rechnet bash die Werte ohne ihn; make braucht die Datei."""
+    try:
+        path = export(form)
+        text = read_theme_file(path) if form == "bash" else None
+    except (ThemeError, OSError):
+        if form == "make":
+            raise
+        text = None
+    if form == "make":
+        print(path)
+    else:
+        print(text or bash_text(theme_values()), end="")
+    return 0
+
+
 def parser() -> ArgumentParser:
-    """Argumente: install, path, show und --version."""
+    """Argumente: install, path, show, export und --version."""
     result = ArgumentParser(
         prog="cli-theme",
         description=_("Shared CLI theme for Python, Bash and Make: colors and spacing."),
@@ -66,12 +93,32 @@ def parser() -> ArgumentParser:
     commands.add_parser("install", help=_("create missing theme files, keep existing ones"))
     commands.add_parser("path", help=_("print the path of the chosen theme file"))
     commands.add_parser("show", help=_("show roles and spacing of the chosen theme"))
+    exporting = commands.add_parser(
+        "export",
+        help=_("print THEME_* values for Bash or a .mk file for Make"),
+        description=_(EXPORT_HELP),
+    )
+    form = exporting.add_mutually_exclusive_group(required=True)
+    form.add_argument(
+        "--bash",
+        dest="form",
+        action="store_const",
+        const="bash",
+        help=_("print assignments for eval, each value quoted"),
+    )
+    form.add_argument(
+        "--make",
+        dest="form",
+        action="store_const",
+        const="make",
+        help=_("print the path of a .mk file in the cache, for -include"),
+    )
     return result
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Einstieg des Befehls cli-theme; Fehler im Theme enden mit Exit 1. Jede Ausgabe außer
-    path endet mit einer Leerzeile."""
+    """Einstieg des Befehls cli-theme; Fehler im Theme enden mit Exit 1, außer bei export.
+    Jede Ausgabe außer path und export endet mit einer Leerzeile."""
     arguments = parser().parse_args(argv)
     if arguments.command is None:
         parser().print_help()
@@ -82,6 +129,9 @@ def main(argv: list[str] | None = None) -> int:
                 # Zum Kopieren: print statt Output, daher ohne Leerzeile am Ende.
                 print(theme_path())
                 return 0
+            if arguments.command == "export":
+                # Zum Einlesen mit eval oder include: print, ohne Leerzeile am Ende.
+                return export_theme(arguments.form)
             return install(out) if arguments.command == "install" else show(out)
         except (ThemeError, OSError) as error:
             out.error(f"✗ {error}")
