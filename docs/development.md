@@ -46,10 +46,10 @@ Werkzeugen für Tests, Lint und Kataloge (Extra `dev` in `pyproject.toml`),
 übersetzt die Kataloge (`.po` nach `.mo`) und aktiviert den pre-commit-Hook
 unter `.githooks/`, der vor jedem Commit die Doku prüft. Ein zweiter Aufruf
 ist schnell; neu installiert wird nur, wenn `pyproject.toml` sich geändert
-hat, neu übersetzt nur eine geänderte `.po`. Danach steht `.venv/bin/cli-theme` bereit. Die eigenen Theme-Dateien unter
-`~/.config/cli-theme/` bleiben dabei unberührt.
+hat, neu übersetzt nur eine geänderte `.po`. Danach steht `.venv/bin/clitheme` bereit. Die eigenen Theme-Dateien unter
+`~/.config/clitheme/` bleiben dabei unberührt.
 
-Soll der Befehl `cli-theme` auch außerhalb der `.venv` aus der Arbeitskopie
+Soll der Befehl `clitheme` auch außerhalb der `.venv` aus der Arbeitskopie
 kommen, etwa für andere Projekte auf dem Rechner:
 
 ```bash
@@ -58,7 +58,10 @@ make install
 
 `install` installiert den Checkout über pipx editierbar
 (`pipx install --force -e`); Änderungen wirken ohne Neuinstallation, und eine
-vorhandene Release-Installation wird ersetzt. Zurück zum Release geht es mit
+vorhandene Release-Installation wird ersetzt. Eine Installation von 0.5 und
+früher heißt noch `mmit-cli-theme` und bringt den Befehl `cli-theme` mit, den
+auch `mmit-clitheme` liefert; sie einmal mit `pipx uninstall mmit-cli-theme`
+entfernen. Zurück zum Release geht es mit
 dem Installationsbefehl aus dem README. Weil die editierbare Installation die
 deutschen Texte aus dem Quellbaum liest, übersetzt `install` vorher die
 Kataloge wie `setup`. Dafür braucht es Babel aus der `.venv`; auf einem
@@ -78,7 +81,7 @@ Doku-Prüfung und alle Tests. `make test ARGS="-k name"` lässt nur passende
 Tests laufen, `make format` formatiert den Python-Code. Ohne `make setup`
 brechen die Prüfungen mit einem Hinweis darauf ab.
 
-Die Tests rufen den installierten Befehl `cli-theme` auf, auch in einem
+Die Tests rufen den installierten Befehl `clitheme` auf, auch in einem
 Pseudo-Terminal für die farbige Ausgabe, und arbeiten mit echten Dateien in
 einem temporären `XDG_CONFIG_HOME`. Sie lesen und schreiben nie die
 Konfiguration des Rechners. `CLI_THEME_LOCALE_DIR` zeigt Bibliothek und
@@ -130,7 +133,7 @@ weiterer baut ein Wheel und vergleicht dessen `.mo` mit der `.po`.
 | `src/cli_theme/theme.py` | Ort, Lesen und Prüfen der Theme-Datei, Anlegen aus den Vorlagen |
 | `src/cli_theme/output.py` | rich-Stile, Ausgabebreite, Ausgabehelfer `Output` mit Abschluss |
 | `src/cli_theme/arguments.py` | `ArgumentParser` und `HelpFormatter`: Hilfe in Theme-Farben und den Spalten von `Output`; Hilfe, Version und Fehlermeldungen enden mit einer Leerzeile |
-| `src/cli_theme/cli.py` | Befehl `cli-theme` |
+| `src/cli_theme/cli.py` | Befehl `clitheme` |
 | `src/cli_theme/locales/` | Übersetzungen (`.po`), dazu die `.mo` aus `make setup` |
 | `setup.py` | Paketbau: übersetzt die Kataloge in den Build-Ordner |
 | `src/cli_theme/templates/` | Vorlagen der neun Themes |
@@ -144,7 +147,7 @@ sich nur in den Farben und der Titelzeile; ein Test hält das fest. Eine
 
 ## Version und Release
 
-Die Version steht nur in `pyproject.toml`; `cli-theme --version` liest sie
+Die Version steht nur in `pyproject.toml`; `clitheme --version` liest sie
 aus den Paketdaten, `make version` zeigt sie zusammen mit dem letzten Tag.
 
 Ein Release erhöht die Version, committet, setzt den Tag

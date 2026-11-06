@@ -1,4 +1,4 @@
-"""Gemeinsame Hilfen: temporärer XDG-Ort und Aufruf des echten Befehls cli-theme."""
+"""Gemeinsame Hilfen: temporärer XDG-Ort und Aufruf des echten Befehls clitheme."""
 
 import fcntl
 import os
@@ -16,7 +16,7 @@ from babel.messages.mofile import write_mo
 from babel.messages.pofile import read_po
 
 # Der installierte Befehl aus der venv der Tests, nicht ein Modulaufruf.
-COMMAND = Path(sys.executable).parent / "cli-theme"
+COMMAND = Path(sys.executable).parent / "clitheme"
 # Umgebungsvariablen, die Sprache, Farben oder Theme-Wahl verändern würden.
 NEUTRAL = ("CLI_THEME", "NO_COLOR", "TERM", "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG", "COLUMNS")
 # Katalogordner ohne Kataloge, gesetzt vor dem ersten Import von cli_theme: Bibliothek und
@@ -27,19 +27,19 @@ PO = Path(__file__).parents[1] / "src/cli_theme/locales/de/LC_MESSAGES/cli_theme
 
 @dataclass
 class Sandbox:
-    """Temporäre Heimat mit eigenem XDG_CONFIG_HOME; run startet cli-theme darin."""
+    """Temporäre Heimat mit eigenem XDG_CONFIG_HOME; run startet clitheme darin."""
 
     root: Path
     env: dict[str, str]
 
     @property
     def command(self) -> Path:
-        """Der Befehl cli-theme, etwa für Aufrufe aus einem Bash-Skript oder Makefile."""
+        """Der Befehl clitheme, etwa für Aufrufe aus einem Bash-Skript oder Makefile."""
         return COMMAND
 
     @property
     def themes(self) -> Path:
-        return self.root / "config" / "cli-theme"
+        return self.root / "config" / "clitheme"
 
     def theme(self, name: str = "classic") -> Path:
         return self.themes / f"{name}.theme"
@@ -56,7 +56,7 @@ class Sandbox:
         self.env["LANGUAGE"] = "de"
 
     def run(self, *args: str, code: int = 0) -> subprocess.CompletedProcess:
-        """cli-theme mit args in einer Pipe; prüft den Exit-Code. Hängt der Aufruf, scheitert
+        """clitheme mit args in einer Pipe; prüft den Exit-Code. Hängt der Aufruf, scheitert
         der Test nach 30 Sekunden statt die ganze Suite zu blockieren."""
         result = subprocess.run(
             [str(COMMAND), *args],
@@ -70,7 +70,7 @@ class Sandbox:
         return result
 
     def run_in_terminal(self, *args: str, columns: int = 200) -> tuple[int, str]:
-        """cli-theme in einem Pseudo-Terminal mit columns Spalten; Exit-Code und Ausgabe."""
+        """clitheme in einem Pseudo-Terminal mit columns Spalten; Exit-Code und Ausgabe."""
         return self.terminal([str(COMMAND), *args], columns)
 
     def script(self, source: str) -> Path:

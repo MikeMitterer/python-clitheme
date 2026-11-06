@@ -12,9 +12,9 @@
 
 CLITheme hält Farben und Abstände der Kommandozeilen-Ausgabe in einer
 kleinen Datei je Theme. Python-Werkzeuge lesen sie über das Paket
-`mmit-cli-theme`; Bash-Skripte und Makefiles bekommen die aufgelösten Werte
-von `cli-theme export`, geprüft nach denselben Regeln. Der Befehl
-`cli-theme` legt die mitgelieferten Themes an, nennt den Ort des gewählten,
+`mmit-clitheme`; Bash-Skripte und Makefiles bekommen die aufgelösten Werte
+von `clitheme export`, geprüft nach denselben Regeln. Der Befehl
+`clitheme` legt die mitgelieferten Themes an, nennt den Ort des gewählten,
 zeigt dessen Rollen und Abstände und exportiert sie für Bash und Make.
 
 ## Inhalt
@@ -64,15 +64,15 @@ damit der nächste Prompt nicht daran klebt.
 - **Hilfe in Theme-Farben:** `ArgumentParser` gestaltet seine Hilfe wie
   `Output`: Überschriften, Optionen und Beschreibungen in Farben und Spalten
   des Themes, dazu eigene Abschnitte wie eine Befehlsliste.
-- **Hilfe und Hinweise im Makefile:** `cli-theme make-help` und
-  `cli-theme rows` geben Hilfe und Zeilen zum Kopieren eines Makefiles in
+- **Hilfe und Hinweise im Makefile:** `clitheme make-help` und
+  `clitheme rows` geben Hilfe und Zeilen zum Kopieren eines Makefiles in
   denselben Spalten aus, ohne awk oder printf im Makefile.
 - **Abschließende Leerzeile:** `Output` und `ArgumentParser` beenden Ausgabe,
   Hilfe und Fehlermeldungen mit einer Leerzeile.
-- **Export für Bash, Make und andere Sprachen:** `cli-theme export` löst das
+- **Export für Bash, Make und andere Sprachen:** `clitheme export` löst das
   Theme in `THEME_*`-Variablen auf (Escape-Folgen, Einrückungen, Breiten), als
   Shell-Zuweisungen, `.mk`-Datei oder JSON, und legt sie im Cache ab.
-- **Befehl `cli-theme`:** `install`, `path`, `show`, `export`, `make-help` und
+- **Befehl `clitheme`:** `install`, `path`, `show`, `export`, `make-help` und
   `rows`, je nach Locale auf Englisch oder Deutsch.
 
 [↑ Inhalt](#inhalt)
@@ -94,8 +94,8 @@ Theme-Dateien anlegen:
 
 ```bash
 pipx install 'git+https://github.com/MikeMitterer/python-clitheme.git@<release-tag>'
-cli-theme install
-cli-theme show
+clitheme install
+clitheme show
 ```
 
 `install` legt jede fehlende Theme-Datei an und lässt vorhandene unverändert;
@@ -105,12 +105,26 @@ arbeitet, installiert die Arbeitskopie wie in der
 [Entwicklerdoku](docs/development.md#einrichten) beschrieben; Änderungen
 wirken dann ohne Neuinstallation.
 
+**Von 0.5 und früher (`cli-theme`):** Das Paket hieß `mmit-cli-theme`, der
+Befehl `cli-theme` und der Ordner `~/.config/cli-theme/`. Das alte Paket
+einmal entfernen, dann wie oben installieren:
+
+```bash
+pipx uninstall mmit-cli-theme
+```
+
+`cli-theme` bleibt als zweiter Name für `clitheme`, bestehende Skripte und
+Makefiles laufen also weiter. Solange es `~/.config/clitheme/` nicht gibt,
+liest clitheme das Theme aus dem alten Ordner und sagt das in `show` und in
+`THEME_NOTICE`; `clitheme install` kopiert die eigenen Dateien in den neuen
+Ordner und lässt den alten, wie er ist.
+
 Ein Python-Projekt nimmt das Paket in seine Abhängigkeiten auf, ebenfalls mit
 dem vollen Tag:
 
 ```toml
 dependencies = [
-    "mmit-cli-theme @ git+https://github.com/MikeMitterer/python-clitheme.git@<release-tag>",
+    "mmit-clitheme @ git+https://github.com/MikeMitterer/python-clitheme.git@<release-tag>",
 ]
 ```
 
@@ -118,9 +132,9 @@ dependencies = [
 
 ## Theme-Datei
 
-**Ort:** `${XDG_CONFIG_HOME:-~/.config}/cli-theme/<name>.theme`. Die
+**Ort:** `${XDG_CONFIG_HOME:-~/.config}/clitheme/<name>.theme`. Die
 Umgebungsvariable `CLI_THEME` wählt den Namen, Standard ist `classic`; er
-darf Buchstaben, Ziffern, `-` und `_` enthalten. `cli-theme path` gibt den
+darf Buchstaben, Ziffern, `-` und `_` enthalten. `clitheme path` gibt den
 Ort aus.
 
 **Format:** ein `NAME=value` je Zeile, ohne Anführungszeichen und ohne
@@ -154,7 +168,7 @@ leer heißt Terminalfarbe. Die Datei muss alle 17 Einträge enthalten.
 
 **Ohne gültige Datei:** Fehlt die Datei, hat die Ausgabe keine Farben und
 die Abstände von classic. Eine ungültige Datei ist ein Fehler mit Datei,
-Zeile und Eintrag; `cli-theme show` meldet ihn, die Ausgabehelfer zeigen dann
+Zeile und Eintrag; `clitheme show` meldet ihn, die Ausgabehelfer zeigen dann
 keine Farben. Theme-Ordner und Datei dürfen keine symbolischen Links sein;
 CLITheme liest und schreibt nicht über sie.
 
@@ -176,7 +190,7 @@ wenn es keine gab. `ArgumentParser` ersetzt `argparse.ArgumentParser`; seine
 Hilfe (`-h`, `--help`, `print_help()`) und Fehlermeldungen enden ebenso,
 Unterparser erben ihn. Maschinenausgaben wie ein Pfad oder ein Befehl zum
 Kopieren gehen mit `print()` statt über `Output` und bleiben ohne Leerzeile,
-so wie `cli-theme path`.
+so wie `clitheme path`.
 
 **Zeilen zum Kopieren:** Ein Befehl oder Pfad, der Teil der Ausgabe ist und
 in den Farben des Themes erscheint, geht über
@@ -227,7 +241,7 @@ indent = " " * theme.spacing["i_row"]
 style = styles(theme)["warn"]
 ```
 
-**Bash und Make:** `cli-theme export` liest das gewählte Theme nach denselben
+**Bash und Make:** `clitheme export` liest das gewählte Theme nach denselben
 Regeln wie Python und setzt `THEME_COLOR_*` (GROUP, TARGET, DESC, VALUE,
 HINT, ACCENT, SUCCESS, WARNING, DANGER, SERVER) als Escape-Folgen,
 `THEME_INDENT_*` (GROUP, TARGET, HINT) als Leerzeichen,
@@ -236,70 +250,70 @@ HINT, ACCENT, SUCCESS, WARNING, DANGER, SERVER) als Escape-Folgen,
 `THEME_ORIGIN` und `THEME_NOTICE`. Ohne gültige Datei bleiben die Farben
 leer, die Abstände sind die von classic, und `THEME_NOTICE` nennt in zwei
 Zeilen Befund und nächsten Schritt; der Exit-Code bleibt 0. Das Ergebnis
-liegt im Cache unter `${XDG_CACHE_HOME:-~/.cache}/cli-theme/` und entsteht
+liegt im Cache unter `${XDG_CACHE_HOME:-~/.cache}/clitheme/` und entsteht
 neu, wenn sich Theme-Datei, `CLI_THEME`, Sprache oder die Version von
-cli-theme ändern.
+clitheme ändern.
 
 Bash: `--bash` gibt gequotete Zuweisungen aus; `eval` führt nichts aus der
 Theme-Datei aus, auch nicht `$(…)` oder einen Backtick darin.
 
 ```bash
-eval "$(cli-theme export --bash)"
+eval "$(clitheme export --bash)"
 printf '%s%sBuild%s\n' "$THEME_INDENT_GROUP" "$THEME_COLOR_GROUP" $'\e[0m'
 ```
 
 Make: `--make` gibt nur den Pfad einer `.mk`-Datei im Cache aus. Optional
-einbinden, damit das Makefile auch ohne cli-theme läuft.
+einbinden, damit das Makefile auch ohne clitheme läuft.
 
 ```makefile
--include $(shell cli-theme export --make 2>/dev/null)
+-include $(shell clitheme export --make 2>/dev/null)
 ```
 
 Andere Sprachen: `--json` gibt ein JSON-Objekt mit denselben Namen aus;
 Breiten und Abstände sind Zahlen, alles andere Strings. Ein Programm startet
-cli-theme einmal und behält einen eigenen Ersatz, keine Farben und die
-Abstände von classic, für den Fall, dass cli-theme fehlt, für `--json` zu
-alt ist oder nicht starten darf. In Deno mit `deno run --allow-run=cli-theme`:
+clitheme einmal und behält einen eigenen Ersatz, keine Farben und die
+Abstände von classic, für den Fall, dass clitheme fehlt, für `--json` zu
+alt ist oder nicht starten darf. In Deno mit `deno run --allow-run=clitheme`:
 
 ```typescript
 const fallback = { THEME_INDENT_GROUP: "  ", THEME_COLOR_GROUP: "", THEME_WIDTH_TARGET: 21 };
 let theme: Record<string, string | number> = fallback;
 try {
-  const result = await new Deno.Command("cli-theme", { args: ["export", "--json"] }).output();
+  const result = await new Deno.Command("clitheme", { args: ["export", "--json"] }).output();
   if (result.success) theme = JSON.parse(new TextDecoder().decode(result.stdout));
 } catch {
-  // cli-theme is missing or may not run (--allow-run=cli-theme)
+  // clitheme is missing or may not run (--allow-run=clitheme)
 }
 console.log(`${theme.THEME_INDENT_GROUP}${theme.THEME_COLOR_GROUP}Build\x1b[0m`);
 ```
 
-**Hilfe und Hinweise im Makefile:** `cli-theme make-help FILE…` gibt die
+**Hilfe und Hinweise im Makefile:** `clitheme make-help FILE…` gibt die
 Hilfe von Makefiles im Theme aus, wie die Hilfe eines Skripts. Zeilen
 `##@ Group` werden Überschriften, Zeilen `target: … ## Description`
 Zeilen der Hilfe; ein Target länger als `W_KEY` steht in eigener Zeile. Eine
 Beschreibung, die auf ` — Maintainer` endet, bekommt die Markierung
 `[Maintainer]`, und `--set NAME=VALUE` füllt `{NAME}` in den Beschreibungen;
-unbekannte Platzhalter bleiben stehen. `cli-theme rows` liest Zeilen von
+unbekannte Platzhalter bleiben stehen. `clitheme rows` liest Zeilen von
 stdin: `## Title` wird eine Überschrift, `Label<TAB>Value` eine Zeile,
 deren Wert nie umbricht, für Befehle zum Kopieren. Beschriftungen mit Umlaut
 stehen in derselben Spalte wie die übrigen. Ohne Terminal oder mit
 `NO_COLOR` gibt es keine Escape-Folgen.
 
 Das Makefile gibt seine Dateinamen über die Umgebung weiter; ein Pfad mit
-`$(…)` oder Apostroph wird so nicht ausgewertet. Ohne cli-theme, oder mit
+`$(…)` oder Apostroph wird so nicht ausgewertet. Ohne clitheme, oder mit
 einem ohne `make-help`, geben `grep` und `expand` dieselben Zeilen als
 schlichten Text aus:
 
 ```makefile
-# Help and hints in the theme of cli-theme; without it, plain text.
+# Help and hints in the theme of clitheme; without it, plain text.
 export HELP_FILES = $(value MAKEFILE_LIST)
 EMPTY :=
 TAB := $(EMPTY)	$(EMPTY)
-# make-help and rows only if this cli-theme has them; otherwise, or without
-# cli-theme, plain text. With = the check runs only when help or hints need it.
-HAS_MAKE_HELP = $(shell cli-theme make-help /dev/null >/dev/null 2>&1 && echo yes)
-MAKE_HELP = $(if $(HAS_MAKE_HELP),cli-theme make-help,$(PLAIN_HELP))
-ROWS = $(if $(HAS_MAKE_HELP),cli-theme rows,expand -t 24)
+# make-help and rows only if this clitheme has them; otherwise, or without
+# clitheme, plain text. With = the check runs only when help or hints need it.
+HAS_MAKE_HELP = $(shell clitheme make-help /dev/null >/dev/null 2>&1 && echo yes)
+MAKE_HELP = $(if $(HAS_MAKE_HELP),clitheme make-help,$(PLAIN_HELP))
+ROWS = $(if $(HAS_MAKE_HELP),clitheme rows,expand -t 24)
 PLAIN_HELP := grep -h -e '^\#\#@' -e '^[a-zA-Z0-9_-]*:.*\#\# '
 
 ##@ Help

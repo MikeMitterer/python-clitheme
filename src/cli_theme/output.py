@@ -21,7 +21,7 @@ def current_theme() -> Theme:
     """Gewähltes Theme für die Ausgabe; scheitert nie an der Konfiguration.
 
     Ist die Datei ungültig, ein Link oder CLI_THEME ungültig, gibt es keine Farben und die
-    Abstände der classic-Vorlage. Den Grund nennt load_theme bzw. cli-theme show.
+    Abstände der classic-Vorlage. Den Grund nennt load_theme bzw. clitheme show.
     """
     try:
         return load_theme()

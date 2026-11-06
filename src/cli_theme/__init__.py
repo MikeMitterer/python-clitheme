@@ -1,6 +1,6 @@
 """Gemeinsames CLI-Theme für Python-Werkzeuge: Theme-Datei lesen, rich-Stile, Abstände.
 
-Bash und Make lesen dieselbe Datei direkt oder über cli-theme export; der Befehl cli-theme
+Bash und Make lesen dieselbe Datei direkt oder über clitheme export; der Befehl clitheme
 legt die Vorlagen an.
 """
 

@@ -1,5 +1,6 @@
-"""Befehl cli-theme: Vorlagen anlegen, Ort nennen, Rollen und Abstände zeigen, für Bash und
-Make exportieren, Hilfe und Hinweiszeilen für Makefiles ausgeben."""
+"""Befehl clitheme (bis 0.5 cli-theme, als zweiter Name erhalten): Vorlagen anlegen, Ort
+nennen, Rollen und Abstände zeigen, für Bash und Make exportieren, Hilfe und Hinweiszeilen
+für Makefiles ausgeben."""
 
 import argparse
 import sys
@@ -18,6 +19,7 @@ from cli_theme.theme import (
     ROLES,
     SPACING,
     ThemeError,
+    adopt_legacy_themes,
     install_themes,
     load_theme,
     read_theme_file,
@@ -29,16 +31,20 @@ SAMPLE = N_("Sample")
 EXPORT_HELP = N_(
     "Resolved THEME_* values of the chosen theme (CLI_THEME, file under XDG_CONFIG_HOME)."
     " Without a valid file: no colors, classic spacing and THEME_NOTICE with the finding;"
-    " exit 0. The result is cached under ${XDG_CACHE_HOME:-~/.cache}/cli-theme/."
-    ' Bash: eval "$(cli-theme export --bash)".'
-    " Make: -include $(shell cli-theme export --make 2>/dev/null)."
+    " exit 0. The result is cached under ${XDG_CACHE_HOME:-~/.cache}/clitheme/."
+    ' Bash: eval "$(clitheme export --bash)".'
+    " Make: -include $(shell clitheme export --make 2>/dev/null)."
     " Other languages: --json, one JSON object with the same names."
 )
 
 
 def install(out: Output) -> int:
-    """Legt fehlende Vorlagen an; vorhandene Dateien bleiben unverändert."""
+    """Übernimmt Dateien aus dem alten Ordner cli-theme und legt fehlende Vorlagen an;
+    vorhandene Dateien bleiben unverändert."""
     out.head(_("Theme files"))
+    for path in adopt_legacy_themes():
+        label = Text(f"{_('adopted'):<10}", style=out.styles["ok"])
+        out.row(label, Text(str(path), style=out.styles["val"]))
     for path, created in install_themes():
         state = _("created") if created else _("unchanged")
         style = out.styles["ok"] if created else out.styles["hint"]
@@ -54,7 +60,9 @@ def show(out: Output) -> int:
     out.row(_("File"), str(theme.path))
     if not theme.found:
         out.hint(_("File missing: no colors, spacing from the classic template."))
-        out.hint(_("Create it with: cli-theme install"))
+        out.hint(_("Create it with: clitheme install"))
+    elif theme.legacy:
+        out.hint(_("File in the old folder cli-theme; move it with: clitheme install"))
     rich = styles(theme)
     out.head(_("Colors"))
     for role in ROLES:
@@ -98,7 +106,7 @@ def setting(text: str) -> tuple[str, str]:
 def parser() -> ArgumentParser:
     """Argumente: install, path, show, export, make-help, rows und --version."""
     result = ArgumentParser(
-        prog="cli-theme",
+        prog="clitheme",
         description=_("Shared CLI theme for Python, Bash and Make: colors and spacing."),
     )
     result.add_argument("--version", action="version", version=f"%(prog)s {version(PACKAGE)}")
@@ -166,8 +174,9 @@ def parser() -> ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Einstieg des Befehls cli-theme; Fehler im Theme enden mit Exit 1, außer bei export.
-    Jede Ausgabe außer path und export endet mit einer Leerzeile."""
+    """Einstieg des Befehls clitheme, auch unter dem alten Namen cli-theme; Fehler im Theme
+    enden mit Exit 1, außer bei export. Jede Ausgabe außer path und export endet mit einer
+    Leerzeile."""
     arguments = parser().parse_args(argv)
     if arguments.command is None:
         parser().print_help()

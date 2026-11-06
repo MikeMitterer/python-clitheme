@@ -4,7 +4,7 @@ Gelesen wird über load_theme, mit denselben Regeln wie in Python; Bash und Make
 Theme-Datei so nicht mehr selbst. Fehlt die Datei oder ist sie ungültig, gibt es keine Farben,
 die Abstände der classic-Vorlage und THEME_NOTICE mit Befund und nächstem Schritt.
 
-Das Ergebnis liegt im Cache unter ${XDG_CACHE_HOME:-~/.cache}/cli-theme/. Der Dateiname ist
+Das Ergebnis liegt im Cache unter ${XDG_CACHE_HOME:-~/.cache}/clitheme/. Der Dateiname ist
 ein Hash über alles, was das Ergebnis ändert (Version, CLI_THEME, Ort und Stand der
 Theme-Datei, Sprache); eine fertige Datei ändert sich nie mehr.
 """
@@ -26,9 +26,10 @@ from cli_theme.theme import (
     THEME_DIR,
     ThemeError,
     _refuse_link,
+    config_dir,
     fallback_theme,
     load_theme,
-    theme_path,
+    source_path,
 )
 
 # Variable je Farbrolle (Escape-Folge), wie BashLib und MakeLib sie nennen.
@@ -86,14 +87,17 @@ def theme_values() -> dict[str, str]:
         "THEME_NOTICE": "",
     }
     try:
-        values["THEME_SOURCE"] = str(theme_path())
+        values["THEME_SOURCE"] = str(source_path())
         theme = load_theme()
         if not theme.found:
             finding = _(N_("Theme file missing: {path}")).format(path=theme.path)
-            values["THEME_NOTICE"] = f"{finding}\ncli-theme install"
+            values["THEME_NOTICE"] = f"{finding}\nclitheme install"
+        elif theme.legacy:
+            finding = _(N_("Theme file still in the old folder {folder}"))
+            values["THEME_NOTICE"] = f"{finding.format(folder=theme.path.parent)}\nclitheme install"
     except (ThemeError, OSError) as error:
         theme = fallback_theme()
-        values["THEME_NOTICE"] = f"{error}\ncli-theme show"
+        values["THEME_NOTICE"] = f"{error}\nclitheme show"
     for name, role in COLORS:
         values[name] = sgr(theme.colors[role])
     for name, key in INDENTS:
@@ -106,7 +110,7 @@ def theme_values() -> dict[str, str]:
 def bash_text(values: dict[str, str]) -> str:
     """Zuweisungen für eval in Bash; shlex quotet jeden Wert, eval führt so nichts aus."""
     lines = [f"{name}={shlex.quote(value)}" for name, value in values.items()]
-    return "# cli-theme export --bash\n" + "\n".join(lines) + "\n"
+    return "# clitheme export --bash\n" + "\n".join(lines) + "\n"
 
 
 def make_value(value: str) -> str:
@@ -119,7 +123,7 @@ def make_value(value: str) -> str:
 def make_text(values: dict[str, str]) -> str:
     """.mk-Datei mit den THEME_*-Variablen, zum Einbinden mit -include."""
     lines = [f"{name} := {make_value(value)}" for name, value in values.items()]
-    return "# cli-theme export --make\n" + MAKE_HELPERS + "\n".join(lines) + "\n"
+    return "# clitheme export --make\n" + MAKE_HELPERS + "\n".join(lines) + "\n"
 
 
 def json_text(values: dict[str, str]) -> str:
@@ -135,7 +139,7 @@ RENDER = {"bash": bash_text, "make": make_text, "json": json_text}
 
 
 def cache_dir() -> Path:
-    """$XDG_CACHE_HOME/cli-theme, sonst ~/.cache/cli-theme; ein relativer Ort gilt nicht."""
+    """$XDG_CACHE_HOME/clitheme, sonst ~/.cache/clitheme; ein relativer Ort gilt nicht."""
     base = os.environ.get("XDG_CACHE_HOME", "")
     root = Path(base) if os.path.isabs(base) else Path.home() / ".cache"
     return root / THEME_DIR
@@ -152,10 +156,11 @@ def _state(path: Path) -> str:
 
 
 def cache_key(form: str) -> str:
-    """Hash über alles, was das Ergebnis ändert; die Theme-Datei zählt mit ihrem Stand."""
+    """Hash über alles, was das Ergebnis ändert; die Theme-Datei zählt mit ihrem Stand, der
+    neue Ordner auch, damit sein Anlegen den Umzug aus dem alten sichtbar macht."""
     try:
-        path = theme_path()
-        files = f"{_state(path.parent)}\n{_state(path)}"
+        path = source_path()
+        files = f"{_state(config_dir())}\n{_state(path.parent)}\n{_state(path)}"
     except ThemeError:
         files = ""
     locale = [f"{name}={os.environ.get(name, '')}" for name in LOCALE_VARIABLES]
@@ -177,7 +182,7 @@ def _write(path: Path, content: str) -> None:
     directory = path.parent
     _refuse_link(directory)
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-    descriptor, temporary = tempfile.mkstemp(prefix=".cli-theme-", dir=directory)
+    descriptor, temporary = tempfile.mkstemp(prefix=".clitheme-", dir=directory)
     try:
         with os.fdopen(descriptor, "w", encoding="utf-8", errors="surrogateescape") as stream:
             stream.write(content)

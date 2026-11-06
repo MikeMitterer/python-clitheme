@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Gemeinsames CLI-Theme für Bash, Make und Python; Auswahl mit CLI_THEME (Standard: classic).
 # Theme night: Gedämpfte Violett- und Lavendeltöne.
-# Ort: ${XDG_CONFIG_HOME:-~/.config}/cli-theme/<name>.theme. Make bindet die Datei mit include
+# Ort: ${XDG_CONFIG_HOME:-~/.config}/clitheme/<name>.theme. Make bindet die Datei mit include
 # ein, Bash mit source; deshalb NAME=wert ohne Anführungszeichen und ohne Leerzeichen um das =.
 # Farben: Nummer 0–255, davor optional bold+ oder dim+; dim allein; leer = Terminalfarbe.
 # shellcheck disable=SC2034  # von cli_theme, BashLib und MakeLib gelesen

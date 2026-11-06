@@ -1,4 +1,4 @@
-"""Befehl cli-theme über den echten Aufruf: --version, path, install, show."""
+"""Befehl clitheme über den echten Aufruf: --version, path, install, show."""
 
 import os
 import re
@@ -11,8 +11,8 @@ ESCAPE = "\x1b["
 
 def test_version_names_package_version(sandbox):
     """--version nennt die Version des installierten Pakets und endet wie die Hilfe mit einer
-    Leerzeile; $(cli-theme --version) in der Shell schneidet sie ab."""
-    assert sandbox.run("--version").stdout == f"cli-theme {version('mmit-cli-theme')}\n\n"
+    Leerzeile; $(clitheme --version) in der Shell schneidet sie ab."""
+    assert sandbox.run("--version").stdout == f"clitheme {version('mmit-clitheme')}\n\n"
 
 
 def test_path_follows_cli_theme_and_xdg(sandbox):
@@ -21,7 +21,7 @@ def test_path_follows_cli_theme_and_xdg(sandbox):
     sandbox.env["CLI_THEME"] = "ocean"
     assert sandbox.run("path").stdout.strip() == str(sandbox.theme("ocean"))
     sandbox.env["XDG_CONFIG_HOME"] = "relative/config"
-    expected = sandbox.root / "home" / ".config" / "cli-theme" / "ocean.theme"
+    expected = sandbox.root / "home" / ".config" / "clitheme" / "ocean.theme"
     assert sandbox.run("path").stdout.strip() == str(expected)
 
 
@@ -47,7 +47,7 @@ def test_install_creates_missing_and_keeps_existing(sandbox):
     assert "C_HEAD=1" in sandbox.theme().read_text()
     assert re.search(rf"unchanged +{re.escape(str(sandbox.theme()))}", second), second
     assert re.search(rf"created +{re.escape(str(sandbox.theme('ocean')))}", second), second
-    assert not list(sandbox.themes.glob(".cli-theme-*")), "Hilfsdatei übrig"
+    assert not list(sandbox.themes.glob(".clitheme-*")), "Hilfsdatei übrig"
 
 
 def test_install_creates_own_theme_from_classic(sandbox):
@@ -58,7 +58,7 @@ def test_install_creates_own_theme_from_classic(sandbox):
 
 
 def test_install_refuses_linked_directory(sandbox):
-    """Ist der Ordner cli-theme ein Link, schreibt install nichts und endet mit Exit 1."""
+    """Ist der Ordner clitheme ein Link, schreibt install nichts und endet mit Exit 1."""
     elsewhere = sandbox.root / "elsewhere"
     elsewhere.mkdir()
     sandbox.themes.parent.mkdir(parents=True)
@@ -73,7 +73,7 @@ def test_show_without_file_has_no_colors_and_names_next_step(sandbox):
     code, output = sandbox.run_in_terminal("show")
     assert code == 0, output
     assert ESCAPE not in output, output
-    assert "cli-theme install" in output
+    assert "clitheme install" in output
     assert re.search(r"(?m)^       WIDTH {18}120\r?$", output), output
 
 
