@@ -71,7 +71,9 @@ eine ungültige Zeile der Theme-Datei im Befund), ist bei `--bash` mit
 ist `$` verdoppelt, `#` und Zeilenumbrüche stehen über Hilfsvariablen, `$()`
 am Rand hält Leerzeichen und einen Backslash am Ende. `include` setzt die
 Werte so wörtlich. Setzt ein Makefile einen Wert ungequotet in ein Rezept,
-gelten dort die Regeln des Rezepts.
+gelten dort die Regeln des Rezepts. `--json` schreibt mit `json.dumps`;
+Anführungszeichen, Backslash und Steuerzeichen sind darin escaped, und
+`JSON.parse` liefert die Werte wörtlich zurück.
 
 ## Ausführung
 

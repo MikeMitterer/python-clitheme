@@ -1,9 +1,13 @@
-"""cli-theme export: aufgelöste THEME_*-Werte für Bash (eval) und Make (-include), mit Cache."""
+"""cli-theme export: aufgelöste THEME_*-Werte für Bash (eval), Make (-include) und als JSON,
+mit Cache."""
 
+import json
 import os
+import re
 import shutil
 import subprocess
 import time
+from pathlib import Path
 
 import pytest
 
@@ -112,12 +116,18 @@ def make_values(sandbox) -> dict[str, str]:
     return dict(entry.split("=[", 1) for entry in entries)
 
 
+def json_values(sandbox) -> dict[str, object]:
+    """cli-theme export --json, mit json.loads gelesen."""
+    return json.loads(sandbox.run("export", "--json").stdout)
+
+
 def both(sandbox) -> list[dict[str, str]]:
-    """Werte aus Bash und aus Make; beide müssen übereinstimmen."""
+    """Werte aus Bash, Make und JSON (Zahlen als Text); alle drei müssen übereinstimmen."""
     bash = bash_values(sandbox)
     make = make_values(sandbox) if shutil.which("make") else bash
-    assert bash == make
-    return [bash, make]
+    data = {name: str(value) for name, value in json_values(sandbox).items()}
+    assert bash == make == data
+    return [bash, make, data]
 
 
 def test_bash_and_make_export_resolved_classic_values(sandbox, cache):
@@ -276,3 +286,85 @@ def test_new_cache_file_removes_old_ones_of_the_same_format(sandbox, cache):
         os.utime(path, (past, past))
     exporting.export("make")
     assert not old.exists() and recent.exists() and other.exists()
+
+
+def test_json_has_the_names_of_ak1_numbers_and_strings(sandbox, cache):
+    """--json: genau die Namen aus AK1 von T-26; Breiten und Abstände als JSON-Zahl, alles
+    andere als String."""
+    sandbox.run("install")
+    data = json_values(sandbox)
+    assert set(data) == set(NAMES)
+    numbers = {"THEME_WIDTH_TARGET", "THEME_COLUMN_GAP", "THEME_WIDTH_HELP", "THEME_GROUP_SPACING"}
+    assert {name for name, value in data.items() if type(value) is int} == numbers
+    assert all(isinstance(data[name], str) for name in set(NAMES) - numbers)
+    assert data["THEME_WIDTH_TARGET"] == 21 and data["THEME_COLOR_GROUP"] == "\x1b[1;38;5;11m"
+
+
+@pytest.mark.parametrize("place", ["file", "folder", "name"])
+def test_json_stays_valid_with_quotes_backslashes_and_newlines(sandbox, cache, place):
+    """Anführungszeichen, Backslash und Zeilenumbruch zusätzlich zu $(…), Backtick und
+    Apostroph: --json bleibt gültig und gibt die Werte wörtlich zurück."""
+    hostile = f'{HOSTILE} "quoted" back\\slash\nnext line'
+    if place == "folder":
+        sandbox.env["XDG_CONFIG_HOME"] = str(sandbox.root / hostile)
+    sandbox.run("install")
+    if place == "file":
+        sandbox.theme().write_text(f"C_HEAD={hostile.splitlines()[0]}\n")
+    elif place == "name":
+        sandbox.env["CLI_THEME"] = hostile
+    data = json_values(sandbox)
+    if place == "folder":
+        assert data["THEME_SOURCE"] == f"{sandbox.root / hostile}/cli-theme/classic.theme"
+    elif place == "file":
+        # Der Befund nennt die Zeile wie load_theme mit repr.
+        assert repr(f"C_HEAD={hostile.splitlines()[0]}") in data["THEME_NOTICE"]
+    else:
+        assert data["THEME_NAME"] == hostile
+    assert not (sandbox.root / MARKER).exists()
+
+
+def test_json_second_call_reads_only_the_cache(sandbox, cache, monkeypatch):
+    """--json liegt im selben Cache (eigene Endung .json); ohne Änderung liest ein zweiter
+    Aufruf nur die Datei."""
+    sandbox.run("install")
+    first = exporting.export("json")
+    assert first.parent == cache and first.suffix == ".json"
+
+    def unread():
+        raise AssertionError("Theme gelesen")
+
+    monkeypatch.setattr(exporting, "theme_values", unread)
+    monkeypatch.setattr(exporting, "load_theme", unread)
+    assert exporting.export("json") == first
+    assert json.loads(first.read_text(encoding="utf-8"))["THEME_NAME"] == "classic"
+
+
+@pytest.mark.skipif(shutil.which("deno") is None, reason="deno fehlt")
+def test_readme_deno_example_uses_json_and_falls_back(sandbox, cache):
+    """Das Deno-Beispiel aus dem README: mit cli-theme die Farbe des Themes, mit einem
+    cli-theme ohne --json (Exit 2) der eigene Ersatz ohne Farbe; beide mit Exit 0."""
+    text = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
+    script = sandbox.root / "app.ts"
+    script.write_text(re.search(r"```typescript\n(.*?)```", text, re.S)[1], encoding="utf-8")
+    sandbox.run("install")
+    sandbox.env["DENO_DIR"] = str(sandbox.root / "deno")
+
+    def deno(path: str) -> str:
+        sandbox.env["PATH"] = path
+        return subprocess.run(
+            [shutil.which("deno"), "run", "--allow-run=cli-theme", str(script)],
+            env=sandbox.env,
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=60,
+        ).stdout
+
+    system = "/usr/bin:/bin"
+    assert deno(f"{sandbox.command.parent}:{system}") == "  \x1b[1;38;5;11mBuild\x1b[0m\n"
+    old = sandbox.root / "old-bin"
+    old.mkdir()
+    fake = old / "cli-theme"
+    fake.write_text('#!/bin/sh\necho "cli-theme: error: invalid option $2" >&2\nexit 2\n')
+    fake.chmod(0o755)
+    assert deno(f"{old}:{system}") == "  Build\x1b[0m\n"

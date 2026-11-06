@@ -69,9 +69,9 @@ damit der nächste Prompt nicht daran klebt.
   denselben Spalten aus, ohne awk oder printf im Makefile.
 - **Abschließende Leerzeile:** `Output` und `ArgumentParser` beenden Ausgabe,
   Hilfe und Fehlermeldungen mit einer Leerzeile.
-- **Export für Bash und Make:** `cli-theme export` löst das Theme in
-  `THEME_*`-Variablen auf (Escape-Folgen, Einrückungen, Breiten) und legt sie
-  im Cache ab.
+- **Export für Bash, Make und andere Sprachen:** `cli-theme export` löst das
+  Theme in `THEME_*`-Variablen auf (Escape-Folgen, Einrückungen, Breiten), als
+  Shell-Zuweisungen, `.mk`-Datei oder JSON, und legt sie im Cache ab.
 - **Befehl `cli-theme`:** `install`, `path`, `show`, `export`, `make-help` und
   `rows`, je nach Locale auf Englisch oder Deutsch.
 
@@ -253,6 +253,24 @@ einbinden, damit das Makefile auch ohne cli-theme läuft.
 
 ```makefile
 -include $(shell cli-theme export --make 2>/dev/null)
+```
+
+Andere Sprachen: `--json` gibt ein JSON-Objekt mit denselben Namen aus;
+Breiten und Abstände sind Zahlen, alles andere Strings. Ein Programm startet
+cli-theme einmal und behält einen eigenen Ersatz, keine Farben und die
+Abstände von classic, für den Fall, dass cli-theme fehlt, für `--json` zu
+alt ist oder nicht starten darf. In Deno mit `deno run --allow-run=cli-theme`:
+
+```typescript
+const fallback = { THEME_INDENT_GROUP: "  ", THEME_COLOR_GROUP: "", THEME_WIDTH_TARGET: 21 };
+let theme: Record<string, string | number> = fallback;
+try {
+  const result = await new Deno.Command("cli-theme", { args: ["export", "--json"] }).output();
+  if (result.success) theme = JSON.parse(new TextDecoder().decode(result.stdout));
+} catch {
+  // cli-theme is missing or may not run (--allow-run=cli-theme)
+}
+console.log(`${theme.THEME_INDENT_GROUP}${theme.THEME_COLOR_GROUP}Build\x1b[0m`);
 ```
 
 **Hilfe und Hinweise im Makefile:** `cli-theme make-help FILE…` gibt die

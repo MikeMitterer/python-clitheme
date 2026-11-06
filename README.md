@@ -67,8 +67,9 @@ prompt does not stick to it.
   without awk or printf in the Makefile.
 - **Closing blank line:** `Output` and `ArgumentParser` end output, help and
   error messages with one blank line.
-- **Export for Bash and Make:** `cli-theme export` resolves the theme into
-  `THEME_*` variables (escape sequences, indents, widths) and caches them.
+- **Export for Bash, Make and other languages:** `cli-theme export` resolves
+  the theme into `THEME_*` variables (escape sequences, indents, widths), as
+  shell assignments, a `.mk` file or JSON, and caches them.
 - **`cli-theme` command:** `install`, `path`, `show`, `export`, `make-help` and
   `rows`, in English or German depending on the locale.
 
@@ -245,6 +246,24 @@ optionally, so the Makefile still works without cli-theme.
 
 ```makefile
 -include $(shell cli-theme export --make 2>/dev/null)
+```
+
+Other languages: `--json` prints one JSON object with the same names;
+widths and spacing are numbers, everything else strings. A program starts
+cli-theme once and keeps its own fallback, no colors and the spacing of
+classic, for when cli-theme is missing, too old for `--json` or not allowed
+to run. In Deno with `deno run --allow-run=cli-theme`:
+
+```typescript
+const fallback = { THEME_INDENT_GROUP: "  ", THEME_COLOR_GROUP: "", THEME_WIDTH_TARGET: 21 };
+let theme: Record<string, string | number> = fallback;
+try {
+  const result = await new Deno.Command("cli-theme", { args: ["export", "--json"] }).output();
+  if (result.success) theme = JSON.parse(new TextDecoder().decode(result.stdout));
+} catch {
+  // cli-theme is missing or may not run (--allow-run=cli-theme)
+}
+console.log(`${theme.THEME_INDENT_GROUP}${theme.THEME_COLOR_GROUP}Build\x1b[0m`);
 ```
 
 **Makefile help and hints:** `cli-theme make-help FILE…` prints the help of
