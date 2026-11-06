@@ -30,40 +30,6 @@ BASHLIB_FROM_PIPX := yes
 endif
 export BASH_LIBS
 
-# Liste der Makefiles unausgewertet über die Umgebung; DEV_MAKE kommt von außen.
-export HELP_FILES = $(value MAKEFILE_LIST)
-
--include ${DEV_MAKE}/colours.mk
-
-# Fallbacks, wenn MakeLib nicht verfügbar ist (DEV_MAKE nicht gesetzt)
-YELLOW ?= $(shell printf "\033[38;5;3m")
-GREEN  ?= $(shell printf "\033[38;5;2m")
-BLUE   ?= $(shell printf "\033[38;5;6m")
-RED    ?= $(shell printf "\033[38;5;1m")
-RESET  ?= $(shell printf "\033[0m")
-THEME_COLOR_GROUP   ?= $(YELLOW)
-THEME_COLOR_TARGET  ?= $(BLUE)
-THEME_COLOR_DESC    ?= $(GREEN)
-THEME_COLOR_DANGER  ?= $(RED)
-THEME_INDENT_GROUP  ?= $(shell printf '%2s' '')
-THEME_INDENT_TARGET ?= $(shell printf '%7s' '')
-THEME_WIDTH_TARGET  ?= 22
-THEME_COLUMN_GAP    ?= 1
-
-# Kennzeichnet in der Hilfe Targets, die BashLib brauchen; ihre Beschreibung endet auf „— Maintainer“.
-MAINTAINER_MARK = $(THEME_COLOR_DANGER)[Maintainer]$(THEME_COLOR_DESC)
-
-# Version des Projekts über BashLib für help und version; leer ohne BashLib oder Version.
-READ_VERSION = source "$${BASH_LIBS}/version.lib.sh" 2>/dev/null && readProjectVersion 2>/dev/null
-
-# awk-Anfang der Hilfe: {major}, {minor} und {patch} in einer Beschreibung werden zu
-# „<jetzt> → <danach>“ aus der Version (READ_VERSION), gerechnet wie semVerBump.
-HELP_BUMPS = if (split(ver, v, ".") == 3 && ver ~ /^[0-9]+\.[0-9]+\.[0-9]+$$/) { \
-	  bump["major"] = ver " → " (v[1] + 1) ".0.0"; \
-	  bump["minor"] = ver " → " v[1] "." (v[2] + 1) ".0"; \
-	  bump["patch"] = ver " → " v[1] "." v[2] "." (v[3] + 1) } \
-	else { bump["major"] = bump["minor"] = bump["patch"] = "(Version unbekannt: make version)" }
-
 # Entwicklungs-venv mit der neuesten stabilen Python-Version; PYTHON_BOOTSTRAP=… überschreibt.
 PYTHON_BOOTSTRAP ?= python3.14
 VENV   := .venv
@@ -74,6 +40,37 @@ CATALOGS := $(patsubst %.po,%.mo,$(wildcard src/cli_theme/locales/*/LC_MESSAGES/
 SETUP_STAMPS := $(VENV)/.installed $(CATALOGS)
 SHELL_FILES := .githooks/pre-commit .dev-tools.conf.sh .docs-check.conf.sh .repo-status.conf.sh
 
+# ─── Theme ───────────────────────────────────────────────────────────────────
+
+# Farben und Abstände kommen von cli-theme export (THEME_*), die Hilfe von make-help und die
+# Hinweise von rows. In diesem Checkout gilt der eigene Code aus der .venv, sonst das
+# installierte cli-theme. Fehlt es oder kennt es export und make-help noch nicht, bleiben die
+# Farben leer und help und hints schlicht. Mit = läuft die Probe nur, wenn help oder hints sie
+# brauchen.
+THEME_CMD := $(firstword $(wildcard $(VENV)/bin/cli-theme) cli-theme)
+-include $(shell $(THEME_CMD) export --make 2>/dev/null)
+HAS_MAKE_HELP = $(shell $(THEME_CMD) make-help /dev/null >/dev/null 2>&1 && echo yes)
+PLAIN_HELP := grep -h -e '^\#\#@' -e '^[a-zA-Z0-9_-]*:.*\#\# '
+ROWS = $(if $(HAS_MAKE_HELP),$(THEME_CMD) rows,{ expand -t 24; echo; })
+RESET := $(shell printf '\033[0m')
+EMPTY :=
+TAB := $(EMPTY)	$(EMPTY)
+
+# Liste der Makefiles unausgewertet über die Umgebung.
+export HELP_FILES = $(value MAKEFILE_LIST)
+
+# Version des Projekts über BashLib für help und version; leer ohne BashLib oder Version.
+READ_VERSION = source "$${BASH_LIBS}/version.lib.sh" 2>/dev/null && readProjectVersion 2>/dev/null
+
+# Setzt in der Shell die Argumente "$$@" auf --set major=…, minor=… und patch=… für make-help:
+# „<jetzt> → <danach>“, gerechnet von BashLib (semVerNext), sonst ein Hinweis.
+HELP_BUMPS = set --; VER=$$($(READ_VERSION)); \
+	for part in major minor patch; do \
+	  next=$$(source "$${BASH_LIBS}/version.lib.sh" 2>/dev/null && semVerNext $$part 2>/dev/null); \
+	  if [[ -n "$$VER" && -n "$$next" ]]; then set -- "$$@" --set "$$part=$$VER → $$next"; \
+	  else set -- "$$@" --set "$$part=(Version unbekannt: make version)"; fi; \
+	done
+
 # ─── Hilfe ───────────────────────────────────────────────────────────────────
 
 .PHONY: help
@@ -83,26 +80,19 @@ help: ## Alle verfügbaren Befehle anzeigen
 	@echo
 	@echo "Project: $(THEME_COLOR_GROUP)$${PROJECT_NAME}$(RESET)"
 	@echo
-	@set -o pipefail; \
-	 VER=$$($(READ_VERSION)); \
-	 grep -hE '^(##@|[a-zA-Z0-9_-]+:.*?## )' $${HELP_FILES} | \
-	  awk -v ver="$$VER" 'BEGIN {FS = ":.*?## "; $(HELP_BUMPS)}; \
-	    /^##@/ { printf "\n$(THEME_INDENT_GROUP)$(THEME_COLOR_GROUP)%s$(RESET)\n", substr($$0, 5); next }; \
-	    { desc = $$2; sub(/ — Maintainer$$/, " $(MAINTAINER_MARK)", desc); \
-	      for (k in bump) gsub("\\{" k "\\}", bump[k], desc); \
-	      printf "$(THEME_INDENT_TARGET)$(THEME_COLOR_TARGET)%-$(THEME_WIDTH_TARGET)s%$(THEME_COLUMN_GAP)s$(THEME_COLOR_DESC)%s$(RESET)\n", $$1, "", desc }'
-	@echo
+	@$(HELP_BUMPS); \
+	 $(if $(HAS_MAKE_HELP),$(THEME_CMD) make-help "$$@" $${HELP_FILES},$(PLAIN_HELP) $${HELP_FILES}; echo)
 
 .PHONY: info
 info: ## Umgebung, Pfade und Werkzeugversionen anzeigen
 	@echo
-	@printf "    $(YELLOW)%-16s$(RESET) = $(BLUE)%s$(RESET)\n" \
+	@printf "    $(THEME_COLOR_TARGET)%-16s$(RESET) = $(THEME_COLOR_VALUE)%s$(RESET)\n" \
 		PROJECT_NAME "$${PROJECT_NAME}" \
 		WORKSPACE "$${WORKSPACE}" \
 		PYTHON_BOOTSTRAP '$(PYTHON_BOOTSTRAP)' \
 		VENV '$(VENV)' \
 		BASH_LIBS "$${BASH_LIBS:-nicht gesetzt}" \
-		DEV_MAKE "$${DEV_MAKE:-nicht gesetzt}"
+		THEME_CMD '$(THEME_CMD)'
 	@echo
 	@# devtools rückt um zwei Zeichen ein und schließt mit einer Leerzeile; zwei mehr stellen
 	@# die Zeilen unter die Variablen.
@@ -117,14 +107,6 @@ REPO_URL     = $(shell repo-info --url 2>/dev/null)
 RELEASE_TAG  = $(shell repo-info --release-tag 2>/dev/null)
 NO_REPO_INFO := nicht abrufbar: make require-tools
 
-# Eine Zeile für hints: Beschriftung auf THEME_WIDTH_TARGET Zeichen aufgefüllt, dann der Wert.
-# printf füllt nach Bytes auf; gezählt werden deshalb Zeichen (UTF-8-Folgebytes nicht).
-# Aufruf: $(call hint_row,Beschriftung,Wert), ohne Komma in den Werten.
-hint_row = label="$(1)"; \
-	chars=$$(printf '%s' "$$label" | LC_ALL=C tr -d '\200-\277' | wc -c); \
-	printf "$(THEME_INDENT_TARGET)$(THEME_COLOR_TARGET)%s$(RESET)%*s$(THEME_COLOR_DESC)%s$(RESET)\n" \
-		"$$label" $$(( $(THEME_WIDTH_TARGET) - chars + $(THEME_COLUMN_GAP) )) "" "$(2)"
-
 # Setzt in der Shell checkout auf den pipx-Befehl für die Arbeitskopie eines Werkzeugs, dessen
 # Ordner in der Umgebungsvariable $(1) steht (etwa PROJECT_TOOLS), gequotet zum Kopieren; sonst
 # ein Hinweis. Arbeitskopie heißt: An der Git-Wurzel liegt das Paket $(2). Die Git-Wurzel allein
@@ -138,21 +120,19 @@ tool_checkout = top=""; [[ -n "$${$(1):-}" ]] && top=$$(git -C "$${$(1)}" rev-pa
 .PHONY: hints
 hints: ## Installationsbefehle, Werkzeuge und Links zum Kopieren anzeigen
 	@echo
-	@echo "$(THEME_INDENT_GROUP)$(THEME_COLOR_GROUP)Installieren$(RESET)"
-	@$(call hint_row,Aus Git,$(if $(filter http://% https://%,$(firstword $(REPO_URL))),pipx install 'git+$(REPO_URL).git@$(RELEASE_TAG)',$(or $(REPO_URL),$(NO_REPO_INFO))))
-	@$(call hint_row,Arbeitskopie,make -C $${WORKSPACE_SQ} install)
-	@echo
-	@echo "$(THEME_INDENT_GROUP)$(THEME_COLOR_GROUP)Werkzeuge$(RESET)"
-	@cmd=$$($(DEV_TOOLS) command projecttools 2>/dev/null) || cmd="nicht abrufbar: make info"; $(call hint_row,$(PROJECTTOOLS_LABEL) ab $(PROJECTTOOLS_MIN),$$cmd)
-	@cmd=$$($(DEV_TOOLS) command bashlib 2>/dev/null) || cmd="nicht abrufbar: make info"; $(call hint_row,$(BASHLIB_LABEL) (Maintainer),$$cmd)
-	@echo
-	@echo "$(THEME_INDENT_GROUP)$(THEME_COLOR_GROUP)Werkzeuge selbst entwickeln$(RESET)"
-	@$(call tool_checkout,PROJECT_TOOLS,$(PROJECTTOOLS_PACKAGE)); $(call hint_row,$(PROJECTTOOLS_LABEL),$$checkout)
-	@$(call tool_checkout,BASH_LIBS,$(BASHLIB_PACKAGE)); $(call hint_row,$(BASHLIB_LABEL),$$checkout)
-	@echo
-	@echo "$(THEME_INDENT_GROUP)$(THEME_COLOR_GROUP)Links$(RESET)"
-	@$(call hint_row,Repository,$(or $(REPO_URL),$(NO_REPO_INFO)))
-	@echo
+	@{ echo "## Installieren"; \
+	  echo "Aus Git$(TAB)$(if $(filter http://% https://%,$(firstword $(REPO_URL))),pipx install 'git+$(REPO_URL).git@$(RELEASE_TAG)',$(or $(REPO_URL),$(NO_REPO_INFO)))"; \
+	  echo "Arbeitskopie$(TAB)make -C $${WORKSPACE_SQ} install"; \
+	  echo "## Werkzeuge"; \
+	  cmd=$$($(DEV_TOOLS) command projecttools 2>/dev/null) || cmd="nicht abrufbar: make info"; \
+	  echo "$(PROJECTTOOLS_LABEL) ab $(PROJECTTOOLS_MIN)$(TAB)$$cmd"; \
+	  cmd=$$($(DEV_TOOLS) command bashlib 2>/dev/null) || cmd="nicht abrufbar: make info"; \
+	  echo "$(BASHLIB_LABEL) (Maintainer)$(TAB)$$cmd"; \
+	  echo "## Werkzeuge selbst entwickeln"; \
+	  $(call tool_checkout,PROJECT_TOOLS,$(PROJECTTOOLS_PACKAGE)); echo "$(PROJECTTOOLS_LABEL)$(TAB)$$checkout"; \
+	  $(call tool_checkout,BASH_LIBS,$(BASHLIB_PACKAGE)); echo "$(BASHLIB_LABEL)$(TAB)$$checkout"; \
+	  echo "## Links"; \
+	  echo "Repository$(TAB)$(or $(REPO_URL),$(NO_REPO_INFO))"; } | $(ROWS)
 
 # ─── Precheck ────────────────────────────────────────────────────────────────
 
@@ -165,7 +145,7 @@ ifdef BASHLIB_FROM_PIPX
 	@$(DEV_TOOLS) check bashlib
 else
 	@test -r "$${BASH_LIBS}/version.lib.sh" || { \
-		echo -e "  $(RED)✗$(RESET) BASH_LIBS enthält keine lesbare version.lib.sh: $(YELLOW)$${BASH_LIBS}$(RESET)" >&2; \
+		echo -e "  $(THEME_COLOR_DANGER)✗$(RESET) BASH_LIBS enthält keine lesbare version.lib.sh: $(THEME_COLOR_VALUE)$${BASH_LIBS}$(RESET)" >&2; \
 		exit 1; }
 endif
 
@@ -189,25 +169,25 @@ setup: $(SETUP_STAMPS) ## Bereit zum Entwickeln: .venv, Prüfwerkzeuge, Kataloge
 # aufs System-Python und hätte dessen Zeitstempel.
 $(VENV)/.installed: pyproject.toml
 	@command -v $(PYTHON_BOOTSTRAP) >/dev/null || { \
-		echo -e "  $(RED)✗$(RESET) $(PYTHON_BOOTSTRAP) fehlt (PYTHON_BOOTSTRAP=… überschreibt)" >&2; exit 1; }
+		echo -e "  $(THEME_COLOR_DANGER)✗$(RESET) $(PYTHON_BOOTSTRAP) fehlt (PYTHON_BOOTSTRAP=… überschreibt)" >&2; exit 1; }
 	@test -x $(PYTHON) || $(PYTHON_BOOTSTRAP) -m venv $(VENV)
 	@$(PYTHON) -m pip install -q --disable-pip-version-check -e '.[dev]' || { \
-		echo -e "  $(RED)✗$(RESET) Pakete nicht installiert: Netz und Paketindex prüfen" >&2; exit 1; }
+		echo -e "  $(THEME_COLOR_DANGER)✗$(RESET) Pakete nicht installiert: Netz und Paketindex prüfen" >&2; exit 1; }
 	@touch "$@"
-	@echo -e "  $(GREEN)✓$(RESET) .venv eingerichtet"
+	@echo -e "  $(THEME_COLOR_SUCCESS)✓$(RESET) .venv eingerichtet"
 
 # Die .mo sind nicht im Git, damit parallele Tickets nicht an Binärdateien kollidieren; der
 # Paketbau übersetzt sie selbst (setup.py).
 %.mo: %.po $(VENV)/.installed
 	@$(VENV)/bin/pybabel -q compile -i "$<" -o "$@"
-	@echo -e "  $(GREEN)✓$(RESET) $@"
+	@echo -e "  $(THEME_COLOR_SUCCESS)✓$(RESET) $@"
 
 # Editierbar: Änderungen im Checkout wirken ohne Neuinstallation; --force ersetzt eine
 # Release-Installation. Die deutschen Texte liest sie aus dem Quellbaum, deshalb vorher die .mo.
 .PHONY: install
 install: $(CATALOGS) ## cli-theme systemweit aus dieser Arbeitskopie statt aus dem Release
 	@command -v pipx >/dev/null || { \
-		echo -e "  $(RED)✗$(RESET) pipx fehlt: $(YELLOW)https://pipx.pypa.io/$(RESET)" >&2; exit 1; }
+		echo -e "  $(THEME_COLOR_DANGER)✗$(RESET) pipx fehlt: $(THEME_COLOR_VALUE)https://pipx.pypa.io/$(RESET)" >&2; exit 1; }
 	@pipx install --force -e "$${WORKSPACE}"
 
 # Ohne Hilfeeintrag: Prüf-Targets richten nichts ein, sie melden eine fehlende oder veraltete
@@ -215,7 +195,7 @@ install: $(CATALOGS) ## cli-theme systemweit aus dieser Arbeitskopie statt aus d
 .PHONY: require-setup
 require-setup:
 	@$(MAKE) --no-print-directory -q $(SETUP_STAMPS) 2>/dev/null || { \
-		echo -e "  $(RED)✗$(RESET) Nicht eingerichtet oder veraltet: $(YELLOW)make setup$(RESET)" >&2; \
+		echo -e "  $(THEME_COLOR_DANGER)✗$(RESET) Nicht eingerichtet oder veraltet: $(THEME_COLOR_VALUE)make setup$(RESET)" >&2; \
 		exit 1; }
 
 # ─── Status ──────────────────────────────────────────────────────────────────
@@ -247,7 +227,7 @@ lint: require-setup ## Ruff (Lint und Format) und Shellcheck
 	@$(RUFF) check -q src tests
 	@$(RUFF) format -q --check src tests
 	@shellcheck $(SHELL_FILES)
-	@echo -e "  $(GREEN)✓$(RESET) Lint sauber"
+	@echo -e "  $(THEME_COLOR_SUCCESS)✓$(RESET) Lint sauber"
 
 .PHONY: format
 format: require-setup ## Python-Dateien mit Ruff formatieren
@@ -257,7 +237,7 @@ format: require-setup ## Python-Dateien mit Ruff formatieren
 messages: require-setup ## Markierte Texte (_ und N_) zum Vergleich in build/cli_theme.pot
 	@mkdir -p build
 	@$(VENV)/bin/pybabel -q extract -k N_ --no-location -o build/cli_theme.pot src/cli_theme
-	@echo -e "  $(GREEN)✓$(RESET) build/cli_theme.pot"
+	@echo -e "  $(THEME_COLOR_SUCCESS)✓$(RESET) build/cli_theme.pot"
 
 # ─── Versionierung ───────────────────────────────────────────────────────────
 
@@ -272,15 +252,15 @@ version: precheck ## Aktuelle Version anzeigen (Versionsdatei + git tag) — Mai
 	@VER=$$($(READ_VERSION)); \
 	 [[ -z "$$VER" ]] && VER='nicht gesetzt'; \
 	 TAG=$$(git describe --tags --abbrev=0 2>/dev/null || echo 'kein Tag'); \
-	 echo "    $(YELLOW)version$(RESET)      = $(BLUE)$$VER$(RESET)"; \
-	 echo "    $(YELLOW)git tag$(RESET)      = $(BLUE)$$TAG$(RESET)"
+	 echo "    $(THEME_COLOR_TARGET)version$(RESET)      = $(THEME_COLOR_VALUE)$$VER$(RESET)"; \
+	 echo "    $(THEME_COLOR_TARGET)git tag$(RESET)      = $(THEME_COLOR_VALUE)$$TAG$(RESET)"
 	@echo
 
 .PHONY: tags
 tags: ## Letzte 10 Tags mit Message anzeigen
 	@echo
 	@git tag --sort=-version:refname -n1 | head -10 | \
-	  awk '{printf "    $(BLUE)%-28s$(RESET) $(GREEN)%s$(RESET)\n", $$1, substr($$0, index($$0,$$2))}'
+	  awk '{printf "    $(THEME_COLOR_TARGET)%-28s$(RESET) $(THEME_COLOR_DESC)%s$(RESET)\n", $$1, substr($$0, index($$0,$$2))}'
 	@echo
 
 .PHONY: changelog
