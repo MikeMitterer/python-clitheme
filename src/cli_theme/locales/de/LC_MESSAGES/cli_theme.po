@@ -116,3 +116,31 @@ msgstr "Hilfe von Makefiles im Theme ausgeben"
 
 msgid "replace {NAME} in the descriptions with VALUE; repeatable"
 msgstr "{NAME} in den Beschreibungen durch WERT ersetzen; mehrfach möglich"
+msgid "default"
+msgstr "Standard"
+
+#, python-brace-format
+msgid "Theme file missing: {path}"
+msgstr "Theme-Datei fehlt: {path}"
+
+msgid ""
+"Resolved THEME_* values of the chosen theme (CLI_THEME, file under "
+"XDG_CONFIG_HOME). Without a valid file: no colors, classic spacing and "
+"THEME_NOTICE with the finding; exit 0. The result is cached under "
+"${XDG_CACHE_HOME:-~/.cache}/cli-theme/. Bash: eval \"$(cli-theme export "
+"--bash)\". Make: -include $(shell cli-theme export --make 2>/dev/null)"
+msgstr ""
+"Aufgelöste THEME_*-Werte des gewählten Themes (CLI_THEME, Datei unter "
+"XDG_CONFIG_HOME). Ohne gültige Datei: keine Farben, Abstände von classic "
+"und THEME_NOTICE mit dem Befund; Exit 0. Das Ergebnis liegt im Cache unter "
+"${XDG_CACHE_HOME:-~/.cache}/cli-theme/. Bash: eval \"$(cli-theme export "
+"--bash)\". Make: -include $(shell cli-theme export --make 2>/dev/null)"
+
+msgid "print THEME_* values for Bash or a .mk file for Make"
+msgstr "THEME_*-Werte für Bash oder eine .mk-Datei für Make ausgeben"
+
+msgid "print assignments for eval, each value quoted"
+msgstr "Zuweisungen für eval ausgeben, jeder Wert gequotet"
+
+msgid "print the path of a .mk file in the cache, for -include"
+msgstr "Pfad einer .mk-Datei im Cache ausgeben, für -include"

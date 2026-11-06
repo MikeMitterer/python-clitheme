@@ -16,6 +16,8 @@ from pathlib import Path
 
 from cli_theme.i18n import N_, _
 
+# Name des Pakets für importlib.metadata.version: cli-theme --version und der Export-Cache.
+PACKAGE = "mmit-cli-theme"
 THEME_DIR = "cli-theme"
 DEFAULT_THEME = "classic"
 SUFFIX = ".theme"
