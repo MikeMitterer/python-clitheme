@@ -22,7 +22,9 @@ export WORKSPACE WORKSPACE_SQ PROJECT_NAME MSG
 # es gibt an DEVTOOLS_TAG weiter, wenn dieser abweicht (Konzept DevTools T-20). Mit --project
 # installiert und prüft es die Werkzeuge in .tools/ dieses Checkouts.
 include .dev-tools.conf.sh
-DEV_TOOLS := devtools --project
+# Ohne die Git-Variablen eines Hooks (make docs-check im pre-commit): Ein Starter vor DevTools
+# v0.4.1 gäbe sie an pipx weiter, und pip klonte in den Index dieses Repositorys (T-37, T-41).
+DEV_TOOLS := env -u GIT_INDEX_FILE -u GIT_DIR -u GIT_WORK_TREE devtools --project
 # Bricht ab, wenn der Starter fehlt, und nennt seinen Installationsbefehl mit Quelle und Tag aus
 # .dev-tools.conf.sh. Im Rezept vor jedem Aufruf von devtools: @$(REQUIRE_STARTER); …
 REQUIRE_STARTER = $(STATUS); command -v devtools >/dev/null || { \
