@@ -390,7 +390,8 @@ HOSTILE_MSG = 'Ein "Zitat" & $HOME $$ $(shell touch PWNED)'
 @pytest.mark.skipif(shutil.which("bashlib-path") is None, reason="BashLib fehlt")
 def test_msg_reaches_tag_unevaluated(tmp_path):
     """MSG von der Kommandozeile wertet Make nie aus: make -n help führt nichts darin aus, und
-    make tag-patch übernimmt die Nachricht wörtlich in den Tag."""
+    make tag-patch übernimmt die Nachricht wörtlich in den Tag (tag-version). Danach ist
+    CHANGELOG.md committet, englisch auch unter deutscher Sprache."""
     checkout = scratch_repo(tmp_path)
     (checkout / "VERSION").write_text("1.2.3\n")
     git(checkout, "add", "VERSION")
@@ -401,6 +402,9 @@ def test_msg_reaches_tag_unevaluated(tmp_path):
     ).stdout.strip()
     for name in ("AUTHOR", "COMMITTER"):
         env.update({f"GIT_{name}_NAME": "Test", f"GIT_{name}_EMAIL": "test@example.invalid"})
+    for name in ("LANGUAGE", "LC_ALL", "LC_MESSAGES"):
+        env.pop(name, None)
+    env["LANG"] = "de_AT.UTF-8"
 
     def make(*args: str) -> None:
         subprocess.run(
@@ -422,3 +426,7 @@ def test_msg_reaches_tag_unevaluated(tmp_path):
         check=True,
     ).stdout.strip()
     assert message == HOSTILE_MSG
+    changelog = (checkout / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert "Generated from release tags" in changelog and HOSTILE_MSG in changelog
+    status = ["git", "-C", str(checkout), "status", "--porcelain", "--", "CHANGELOG.md"]
+    assert subprocess.run(status, capture_output=True, text=True, check=True).stdout == ""
