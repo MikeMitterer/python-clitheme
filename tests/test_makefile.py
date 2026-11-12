@@ -19,10 +19,12 @@ THEME_COMMAND = Path(sys.executable).parent / "clitheme"
 
 @functools.cache
 def bash_libs() -> str:
-    """BashLib-Ordner von bashlib-path; BashLib ist Voraussetzung des Makefiles."""
-    command = shutil.which("bashlib-path")
+    """BashLib-Ordner wie im Makefile: aus .tools/ dieses Checkouts (make setup), sonst von einem
+    bashlib-path im PATH; BashLib ist Voraussetzung des Makefiles."""
+    local = ROOT / ".tools" / "bin" / "bashlib-path"
+    command = str(local) if local.exists() else shutil.which("bashlib-path")
     if command is None:
-        pytest.skip("BashLib fehlt")
+        pytest.skip("BashLib fehlt: make setup")
     return subprocess.run([command], capture_output=True, text=True, check=True).stdout.strip()
 
 
@@ -165,11 +167,11 @@ def checkout_with_tags(folder: Path, tag: str) -> Path:
     ("target", "tool"), [("require-tools", "bash-ProjectTools"), ("precheck", "bash-lib")]
 )
 def test_too_old_tool_names_install_command(tmp_path, target, tool):
-    """require-tools und precheck (BashLib aus pipx) prüfen über devtools check: ist das
-    Werkzeug älter als der Tag verlangt, Abbruch mit dem Installationsbefehl samt Tag."""
+    """require-tools und precheck prüfen über devtools check: fehlt das Werkzeug in .tools/ des
+    Checkouts in der Version des Tags, Abbruch mit dem Installationsbefehl samt Tag."""
     tag = "v99.0.0+991231.0000.aaaaa"
     checkout = checkout_with_tags(tmp_path, tag)
-    env = {key: value for key, value in isolated_env(tmp_path).items() if key != "BASH_LIBS"}
+    env = isolated_env(tmp_path)
     env["NO_COLOR"] = "1"
     result = subprocess.run(
         ["make", "--no-print-directory", "-C", str(checkout), target],
@@ -377,6 +379,8 @@ def test_msg_reaches_tag_unevaluated(tmp_path):
     make tag-patch übernimmt die Nachricht wörtlich in den Tag (tag-version). Danach ist
     CHANGELOG.md committet, englisch auch unter deutscher Sprache."""
     checkout = scratch_repo(tmp_path)
+    # Die Werkzeuge dieses Checkouts (make setup), wie in einem eingerichteten Wegwerf-Repo.
+    (checkout / ".tools").symlink_to(ROOT / ".tools")
     (checkout / "VERSION").write_text("1.2.3\n")
     git(checkout, "add", "VERSION")
     git(checkout, "commit", "-qm", "version")

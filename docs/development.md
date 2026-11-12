@@ -30,18 +30,21 @@ Python 3.11 oder neuer; `make setup` nimmt `python3.14`, ein anderer
 Interpreter geht mit `PYTHON_BOOTSTRAP=…`. Einzige Laufzeitabhängigkeit ist
 rich.
 
-Die Prüfungen brauchen ProjectTools (`docs-check`, `repo-status`,
-`changelog`), Releases zusätzlich `tag-version` daraus. BashLib braucht
-jede Ausgabe des Makefiles; beide kommen über pipx. Die verlangten
-Release-Tags stehen in `.dev-tools.conf.sh` im Format von devtools.
-Geprüft wird über devtools selbst: Das Makefile startet es mit `pipx run` am
-Tag aus `DEVTOOLS_TAG`, eine eigene Installation ist nicht nötig. Ist ein
-Werkzeug zu alt oder fehlt es, brechen die Prüfungen und die Release-Targets
-mit dem Installationsbefehl ab; ein von außen gesetztes `BASH_LIBS` gilt als
-Arbeitskopie und wird nur auf Lesbarkeit geprüft. `make hints` nennt die
-Installationsbefehle, Repo-Adresse und letzten Release-Tag (`v…`) holt es
-über `repo-info` aus ProjectTools; `make info` zeigt den Stand der Werkzeuge;
-`devtools upgrade --write` trägt die neuesten Tags ein.
+Einmal je Rechner braucht es DevTools (`devtools`), den Starter:
+`pipx install git+https://github.com/MikeMitterer/python-devtools.git@<tag>`
+oder `make install` im DevTools-Repo. Alles Weitere bringt `make setup` in
+den Checkout: ProjectTools (`docs-check`, `repo-status`, `changelog`,
+`tag-version`) und BashLib, das jede Ausgabe des Makefiles braucht. Die
+Release-Tags dieser Werkzeuge und von DevTools selbst (`DEVTOOLS_TAG`,
+`DEVTOOLS_SOURCE`) stehen nur in `.dev-tools.conf.sh`; weicht der Starter
+von `DEVTOOLS_TAG` ab, gibt er an diesen Tag weiter. Ist ein Werkzeug zu alt
+oder fehlt es, brechen die Prüfungen und die Release-Targets mit dem
+nächsten Schritt ab. Ein von außen gesetztes `BASH_LIBS` geht vor der
+BashLib in `.tools/` vor; ein global installiertes BashLib zählt nicht.
+`make hints` nennt die Installationsbefehle, Repo-Adresse und letzten
+Release-Tag (`v…`) holt es über `repo-info` aus ProjectTools; `make info`
+zeigt den Stand der Werkzeuge; `devtools --project upgrade --write` trägt die
+neuesten Tags ein und installiert sie in `.tools/`.
 
 [↑ Übersicht](#übersicht)
 
@@ -52,9 +55,15 @@ make setup
 ```
 
 `setup` legt die `.venv` an, installiert das Paket editierbar samt den
-Werkzeugen für Tests, Lint und Kataloge (Extra `dev` in `pyproject.toml`),
-übersetzt die Kataloge (`.po` nach `.mo`) und aktiviert den pre-commit-Hook
-unter `.githooks/`, der vor jedem Commit die Doku prüft. Ein zweiter Aufruf
+Werkzeugen für Tests, Lint, Kataloge und Paketbau (Extra `dev` in
+`pyproject.toml`), übersetzt die Kataloge (`.po` nach `.mo`), bringt
+ProjectTools und BashLib in ihrer Version aus `.dev-tools.conf.sh` nach
+`.tools/` und aktiviert den pre-commit-Hook unter `.githooks/`, der vor jedem
+Commit die Doku prüft. Außerhalb des Checkouts ändert `setup` nichts, auch
+nicht in parallelen Worktrees; nur die Caches von pip und pipx füllen sich.
+Das Paket installiert es über `devtools exec`, damit die rechnerlokale
+Zuordnung von DevTools greift. Vor `make setup` gibt es kein BashLib:
+`make help`, `make info` und `make hints` nennen dann `make setup`. Ein zweiter Aufruf
 ist schnell; neu installiert wird nur, wenn `pyproject.toml` sich geändert
 hat, neu übersetzt nur eine geänderte `.po`. Danach steht `.venv/bin/clitheme` bereit. Die eigenen Theme-Dateien unter
 `~/.config/clitheme/` bleiben dabei unberührt.
@@ -77,6 +86,18 @@ deutschen Texte aus dem Quellbaum liest, übersetzt `install` vorher die
 Kataloge wie `setup`. Dafür braucht es Babel aus der `.venv`; auf einem
 frischen Checkout ohne `make setup` richtet `install` deshalb zuerst die
 `.venv` samt Prüfwerkzeugen ein, mit Netzzugriff und entsprechender Dauer.
+
+Ein Paket für externe User baut `make build`: Wheel und sdist unter
+`dist/`; `devtools check-dist` bricht ab, wenn eine Abhängigkeit einen
+lokalen Pfad nennt, und weist auf Tags hin, die es auf GitHub noch nicht
+gibt. `make build-check` installiert das Wheel aus `dist/` wie ein externer
+User in eine frische venv, ohne rechnerlokale Zuordnung, und ruft
+`clitheme --version` auf.
+
+```bash
+make build
+make build-check
+```
 
 [↑ Übersicht](#übersicht)
 

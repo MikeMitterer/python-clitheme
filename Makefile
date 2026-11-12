@@ -173,7 +173,7 @@ install: $(CATALOGS) ## clitheme systemweit aus dieser Arbeitskopie statt aus de
 # gleicht er nur ab, wenn pyproject.toml neuer ist als die Stempeldatei. Die Werkzeuge kommen
 # nach .tools/ im Checkout; außerhalb ändert setup nichts, auch nicht in parallelen Worktrees.
 .PHONY: setup
-setup: $(SETUP_STAMPS) ## Bereit zum Entwickeln: .venv, Werkzeuge in .tools/, Kataloge, Git-Hooks
+setup: $(SETUP_STAMPS) ## Bereit zum Entwickeln: .venv, .tools/, Kataloge, Git-Hooks
 	@git config core.hooksPath .githooks   # pre-commit: make docs-check
 	@$(DEV_TOOLS) install
 
