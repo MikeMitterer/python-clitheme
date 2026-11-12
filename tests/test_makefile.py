@@ -381,3 +381,44 @@ def test_help_header_follows_language_through_bashlib(tmp_path):
     english = ["", "Please use `make <target>' where <target> is one of", ""]
     assert header("en_US.UTF-8", bash_libs) == [*english, "Project: checkout"]
     assert header("de_AT.UTF-8", str(tmp_path / "no-bashlib")) == [*english, "Project: checkout"]
+
+
+# Nachricht mit allem, was Make oder die Shell auswerten würden; sie muss wörtlich ankommen.
+HOSTILE_MSG = 'Ein "Zitat" & $HOME $$ $(shell touch PWNED)'
+
+
+@pytest.mark.skipif(shutil.which("bashlib-path") is None, reason="BashLib fehlt")
+def test_msg_reaches_tag_unevaluated(tmp_path):
+    """MSG von der Kommandozeile wertet Make nie aus: make -n help führt nichts darin aus, und
+    make tag-patch übernimmt die Nachricht wörtlich in den Tag."""
+    checkout = scratch_repo(tmp_path)
+    (checkout / "VERSION").write_text("1.2.3\n")
+    git(checkout, "add", "VERSION")
+    git(checkout, "commit", "-qm", "version")
+    env = isolated_env(tmp_path)
+    env["BASH_LIBS"] = subprocess.run(
+        ["bashlib-path"], capture_output=True, text=True
+    ).stdout.strip()
+    for name in ("AUTHOR", "COMMITTER"):
+        env.update({f"GIT_{name}_NAME": "Test", f"GIT_{name}_EMAIL": "test@example.invalid"})
+
+    def make(*args: str) -> None:
+        subprocess.run(
+            [shutil.which("make"), "--no-print-directory", "-C", str(checkout), *args],
+            capture_output=True,
+            env=env,
+            check=True,
+            timeout=120,
+        )
+
+    make("-n", "help", f"MSG={HOSTILE_MSG}")
+    assert not (checkout / "PWNED").exists()
+    make("tag-patch", f"MSG={HOSTILE_MSG}")
+    assert not (checkout / "PWNED").exists()
+    message = subprocess.run(
+        ["git", "-C", str(checkout), "tag", "-l", "v1.2.4*", "--format=%(contents:subject)"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    assert message == HOSTILE_MSG

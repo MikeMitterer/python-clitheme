@@ -167,6 +167,8 @@ Ein Release erhöht die Version, committet, setzt den Tag
 make tag-patch MSG="Kurze Beschreibung des Releases"
 ```
 
+`MSG` kommt wörtlich in den Tag: Make und Shell werten darin nichts aus,
+auch kein `$HOME` oder `$(shell …)`.
 `tag-minor` und `tag-major` erhöhen die jeweilige Stelle. `make help` zeigt
 bei jedem der drei Targets, welche Version danach gilt, etwa
 `Patch-Release 0.2.0 → 0.2.1`; ohne BashLib steht dort „Version unbekannt“.

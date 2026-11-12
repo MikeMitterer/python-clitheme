@@ -2,6 +2,11 @@ SHELL := bash
 
 .DEFAULT_GOAL := help
 
+# MSG (Nachricht für tag-*) unausgewertet übernehmen, vor dem ersten $(shell …): Make exportiert
+# eine Variable von der Kommandozeile und wertet sie dabei aus; aus „$HOME“ würde „OME“, und ein
+# $(shell …) in der Nachricht liefe. Im Rezept steht MSG nur als "$${MSG:-}".
+override MSG := $(value MSG)
+
 # CURDIR statt $(realpath $(shell pwd)): Make-Funktionen wie realpath und notdir zerlegen einen
 # Pfad mit Leerzeichen in Wörter.
 WORKSPACE    := $(CURDIR)
