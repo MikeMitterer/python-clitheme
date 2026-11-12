@@ -41,8 +41,9 @@ von `DEVTOOLS_TAG` ab, gibt er an diesen Tag weiter. Ist ein Werkzeug zu alt
 oder fehlt es, brechen die Prüfungen und die Release-Targets mit dem
 nächsten Schritt ab. Ein von außen gesetztes `BASH_LIBS` geht vor der
 BashLib in `.tools/` vor; ein global installiertes BashLib zählt nicht.
-`make hints` nennt die Installationsbefehle, Repo-Adresse und letzten
-Release-Tag (`v…`) holt es über `repo-info` aus ProjectTools; `make info`
+`make hints` nennt die Installationsbefehle von clitheme, für die Werkzeuge
+`make setup`; Repo-Adresse und letzten Release-Tag (`v…`) holt es über
+`repo-info` aus ProjectTools; `make info`
 zeigt den Stand der Werkzeuge; `devtools --project upgrade --write` trägt die
 neuesten Tags ein und installiert sie in `.tools/`.
 
