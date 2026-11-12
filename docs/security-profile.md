@@ -23,6 +23,13 @@ Fehler, und `O_NONBLOCK` verhindert, dass das Öffnen einer Pipe hängt.
 Jeder Lesefehler, auch ungültiges UTF-8, ist ein `ThemeError` mit Pfad; die
 Ausgabehelfer fallen dann auf „keine Farben“ zurück.
 
+`clitheme use` schreibt die Wahl in die Datei `selected` im Ordner
+`clitheme`: als Hilfsdatei daneben, per `os.replace` eingesetzt; ein Link an
+diesem Ort wird ersetzt, nicht verfolgt, und ein Link als Ordner bricht ab.
+Fehlt die Datei der gewählten Vorlage, entsteht sie wie bei `install`.
+Gelesen wird `selected` wie eine Theme-Datei. Solange die Dateien noch im
+alten Ordner liegen, schreibt `use` nichts und verweist auf `install`.
+
 Bis 0.5 hieß der Ordner `cli-theme`. Solange es `clitheme` nicht gibt, liest
 CLITheme aus dem alten Ordner, mit denselben Regeln: kein Link als Ordner
 oder Datei, nur reguläre Dateien. `clitheme install` liest die Dateien dort
@@ -51,8 +58,11 @@ Sitzungen.
 ## Zugriffe von außen
 
 Eingaben sind die Umgebungsvariablen `CLI_THEME`, `XDG_CONFIG_HOME` und
-`CLI_THEME_LOCALE_DIR` und der Inhalt der Theme-Datei. `CLI_THEME` darf nur Buchstaben, Ziffern, `-` und
-`_` enthalten und kann so keinen Pfad bilden. Jede Zeile der Theme-Datei wird
+`CLI_THEME_LOCALE_DIR`, der Inhalt der Theme-Datei, der Name für
+`clitheme use` und der Inhalt von `selected`. `CLI_THEME`, der Name für
+`use` und der gespeicherte Name dürfen nur Buchstaben, Ziffern, `-` und `_`
+enthalten und können so keinen Pfad bilden; ein ungültiger gespeicherter
+Name gilt als nicht gesetzt und wird gemeldet. Jede Zeile der Theme-Datei wird
 gegen das Format geprüft; Unbekanntes ist ein Fehler. Kein Netzzugriff.
 
 `CLI_THEME_LOCALE_DIR` nennt einen anderen Katalogordner und ist für die

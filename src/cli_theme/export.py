@@ -5,8 +5,9 @@ Theme-Datei so nicht mehr selbst. Fehlt die Datei oder ist sie ungültig, gibt e
 die Abstände der classic-Vorlage und THEME_NOTICE mit Befund und nächstem Schritt.
 
 Das Ergebnis liegt im Cache unter ${XDG_CACHE_HOME:-~/.cache}/clitheme/. Der Dateiname ist
-ein Hash über alles, was das Ergebnis ändert (Version, CLI_THEME, Ort und Stand der
-Theme-Datei, Sprache); eine fertige Datei ändert sich nie mehr.
+ein Hash über alles, was das Ergebnis ändert (Version, CLI_THEME, Stand der mit clitheme use
+gespeicherten Wahl, Ort und Stand der Theme-Datei, Sprache); eine fertige Datei ändert sich nie
+mehr.
 """
 
 import hashlib
@@ -14,14 +15,12 @@ import json
 import os
 import shlex
 import stat
-import tempfile
 import time
 from importlib.metadata import version
 from pathlib import Path
 
 from cli_theme.i18n import N_, _
 from cli_theme.theme import (
-    DEFAULT_THEME,
     PACKAGE,
     THEME_DIR,
     ThemeError,
@@ -29,7 +28,12 @@ from cli_theme.theme import (
     config_dir,
     fallback_theme,
     load_theme,
+    selection_error,
+    selection_path,
     source_path,
+    theme_name,
+    theme_origin,
+    write_file,
 )
 
 # Variable je Farbrolle (Escape-Folge), wie BashLib und MakeLib sie nennen.
@@ -79,11 +83,12 @@ def sgr(value: str) -> str:
 
 def theme_values() -> dict[str, str]:
     """THEME_*-Werte des gewählten Themes; scheitert nie an der Konfiguration."""
+    # Ohne CLI_THEME scheitert theme_name nie; ein ungültiger CLI_THEME erscheint wörtlich.
     selected = os.environ.get("CLI_THEME", "")
     values = {
-        "THEME_NAME": selected or DEFAULT_THEME,
+        "THEME_NAME": selected or theme_name(),
         "THEME_SOURCE": "",
-        "THEME_ORIGIN": "CLI_THEME" if selected else _("default"),
+        "THEME_ORIGIN": _(theme_origin()),
         "THEME_NOTICE": "",
     }
     try:
@@ -98,6 +103,9 @@ def theme_values() -> dict[str, str]:
     except (ThemeError, OSError) as error:
         theme = fallback_theme()
         values["THEME_NOTICE"] = f"{error}\nclitheme show"
+    # Eine unbrauchbare gespeicherte Wahl ist die Ursache für alles Weitere; ihr Befund geht vor.
+    if (damaged := selection_error()) is not None:
+        values["THEME_NOTICE"] = f"{damaged}\nclitheme list"
     for name, role in COLORS:
         values[name] = sgr(theme.colors[role])
     for name, key in INDENTS:
@@ -157,12 +165,14 @@ def _state(path: Path) -> str:
 
 def cache_key(form: str) -> str:
     """Hash über alles, was das Ergebnis ändert; die Theme-Datei zählt mit ihrem Stand, der
-    neue Ordner auch, damit sein Anlegen den Umzug aus dem alten sichtbar macht."""
+    neue Ordner auch, damit sein Anlegen den Umzug aus dem alten sichtbar macht, und die
+    gespeicherte Wahl, damit clitheme use den nächsten Aufruf neu rechnen lässt."""
+    files = f"{_state(config_dir())}\n{_state(selection_path())}"
     try:
         path = source_path()
-        files = f"{_state(config_dir())}\n{_state(path.parent)}\n{_state(path)}"
+        files += f"\n{_state(path.parent)}\n{_state(path)}"
     except ThemeError:
-        files = ""
+        pass
     locale = [f"{name}={os.environ.get(name, '')}" for name in LOCALE_VARIABLES]
     parts = [form, version(PACKAGE), f"CLI_THEME={os.environ.get('CLI_THEME', '')}", files, *locale]
     return hashlib.sha256("\n".join(parts).encode("utf-8", "surrogateescape")).hexdigest()[:24]
@@ -177,19 +187,12 @@ def _cached(path: Path) -> bool:
 
 
 def _write(path: Path, content: str) -> None:
-    """Schreibt content in eine Hilfsdatei daneben und setzt sie mit os.replace ein; so liest
-    niemand eine halbe Datei. Danach fallen alte Dateien desselben Formats weg."""
+    """Schreibt content über write_file, nie halb; danach fallen alte Dateien desselben
+    Formats weg."""
     directory = path.parent
     _refuse_link(directory)
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-    descriptor, temporary = tempfile.mkstemp(prefix=".clitheme-", dir=directory)
-    try:
-        with os.fdopen(descriptor, "w", encoding="utf-8", errors="surrogateescape") as stream:
-            stream.write(content)
-        os.replace(temporary, path)
-    except BaseException:
-        os.unlink(temporary)
-        raise
+    write_file(path, content)
     limit = time.time() - CACHE_LIFETIME
     for old in directory.glob(f"*{path.suffix}"):
         if old != path and _cached(old) and old.stat().st_mtime < limit:
