@@ -32,7 +32,8 @@ Interpreter geht mit `PYTHON_BOOTSTRAP=…`. Einzige Laufzeitabhängigkeit ist
 rich.
 
 Die Prüfungen brauchen ProjectTools (`docs-check`, `repo-status`,
-`changelog`), Releases zusätzlich BashLib, beide über pipx. Die verlangten
+`changelog`), Releases zusätzlich `tag-version` aus ProjectTools und
+BashLib, beide über pipx. Die verlangten
 Release-Tags stehen in `.dev-tools.conf.sh` im Format von devtools.
 Geprüft wird über devtools selbst: Das Makefile startet es mit `pipx run` am
 Tag aus `DEVTOOLS_TAG`, eine eigene Installation ist nicht nötig. Ist ein
@@ -160,15 +161,22 @@ sich nur in den Farben und der Titelzeile; ein Test hält das fest. Eine
 Die Version steht nur in `pyproject.toml`; `clitheme --version` liest sie
 aus den Paketdaten, `make version` zeigt sie zusammen mit dem letzten Tag.
 
-Ein Release erhöht die Version, committet, setzt den Tag
-`v<version>+YYMMDD.HHMM.hash`, pusht und schreibt danach `CHANGELOG.md`:
+Ein Release läuft über `tag-version` aus ProjectTools: Es erhöht die
+Version, committet und setzt den annotierten Tag
+`v<version>+YYMMDD.HHMM.hash` mit `MSG` als Nachricht. Danach schreibt und
+committet `changelog --commit` die `CHANGELOG.md`, und
+`tag-version --fast-forward` spult die Stufe vor dem Release-Branch nach;
+ohne Stufe tut es nichts. Gestartet wird auf dem Release-Branch:
 
 ```bash
 make tag-patch MSG="Kurze Beschreibung des Releases"
 ```
 
-`MSG` kommt wörtlich in den Tag: Make und Shell werten darin nichts aus,
-auch kein `$HOME` oder `$(shell …)`.
+Gepusht wird nichts; `tag-version` nennt am Ende den Befehl dafür, etwa
+`git push --follow-tags origin master`. `MSG` kommt wörtlich in den Tag:
+Make und Shell werten darin nichts aus, auch kein `$HOME` oder `$(shell …)`.
+`CHANGELOG.md` entsteht auf Englisch, unabhängig von `LANG`;
+`CHANGELOG_LANGUAGE=de` ändert das.
 `tag-minor` und `tag-major` erhöhen die jeweilige Stelle. `make help` zeigt
 bei jedem der drei Targets, welche Version danach gilt, etwa
 `Patch-Release 0.2.0 → 0.2.1`; ohne BashLib steht dort „Version unbekannt“.

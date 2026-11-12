@@ -275,26 +275,25 @@ tags: ## Letzte 10 Tags mit Message anzeigen
 	  awk '{printf "    $(THEME_COLOR_TARGET)%-28s$(RESET) $(THEME_COLOR_DESC)%s$(RESET)\n", $$1, substr($$0, index($$0,$$2))}'
 	@echo
 
+# Sprache von CHANGELOG.md, unabhängig von LANG; sonst schriebe jeder Release den ganzen Changelog
+# in der Sprache dessen, der ihn auslöst. CHANGELOG_LANGUAGE=de überschreibt.
+CHANGELOG_LANGUAGE ?= en
+export CHANGELOG_LANGUAGE
+
 .PHONY: changelog
 changelog: require-tools ## Vorschau des Changelogs aus Tags und Commits
-	@changelog --dry-run
+	@LANGUAGE="$${CHANGELOG_LANGUAGE}" changelog --dry-run
 
-# $(call release,major|minor|patch): bumpen, taggen, pushen, dann CHANGELOG.md
-define release
-	source "$${BASH_LIBS}/version.lib.sh" && semVerBump $(1) auto "" "$${MSG:-}"
-	@changelog --publish
-endef
-
-# require-tools vor precheck: ohne ProjectTools bricht ein Release vor dem Bump ab, nicht erst
-# nach dem gepushten Tag.
-.PHONY: tag-major
+# Release mit ProjectTools: tag-version erhöht die Version, committet und setzt den annotierten
+# Tag mit MSG, changelog --commit schreibt CHANGELOG.md, tag-version --fast-forward spult die
+# Stufe vor dem Release-Branch nach (ohne Stufe nichts). Gepusht wird nie; tag-version nennt
+# den Befehl dafür. require-tools vor precheck: ohne ProjectTools bricht ein Release vor dem Bump
+# ab.
+.PHONY: tag-major tag-minor tag-patch
 tag-major: require-tools precheck ## Major-Release {major}, inkompatibel  [MSG="..."] — Maintainer
-	$(call release,major)
-
-.PHONY: tag-minor
 tag-minor: require-tools precheck ## Minor-Release {minor}, neue Funktion  [MSG="..."] — Maintainer
-	$(call release,minor)
-
-.PHONY: tag-patch
 tag-patch: require-tools precheck ## Patch-Release {patch}, Fehlerbehebung  [MSG="..."] — Maintainer
-	$(call release,patch)
+tag-major tag-minor tag-patch:
+	@tag-version "$(patsubst tag-%,%,$@)" --message "$${MSG:-}"
+	@LANGUAGE="$${CHANGELOG_LANGUAGE}" changelog --commit
+	@tag-version --fast-forward
