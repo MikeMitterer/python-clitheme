@@ -474,7 +474,7 @@ def test_pre_commit_hook_without_tools_warns_and_commits(tmp_path):
 
 def test_pre_commit_hook_starts_devtools_without_git_variables(tmp_path):
     """Im pre-commit-Hook bekommt devtools weder GIT_INDEX_FILE noch GIT_DIR oder
-    GIT_WORK_TREE, auch nicht im Snapshot von make docs-check: Ein Starter vor DevTools v0.4.1
+    GIT_WORK_TREE, auch nicht im Snapshot von make docs-check: Ein Starter vor DevTools v0.5.1
     gäbe sie an pipx weiter, und pip klonte in den Index des Repos (T-37, T-41). docs-check
     selbst behält sie, es prüft damit den vorgemerkten Stand."""
     record = tmp_path / "env"
