@@ -437,51 +437,61 @@ def test_msg_reaches_tag_unevaluated(tmp_path):
     assert subprocess.run(status, capture_output=True, text=True, check=True).stdout == ""
 
 
-def test_pre_commit_hook_starts_tools_without_git_variables(tmp_path):
-    """Der pre-commit-Hook ruft make require-tools ohne GIT_INDEX_FILE, GIT_DIR und
-    GIT_WORK_TREE auf: devtools holt sonst per pipx und git DevTools in den Index des Repos
-    (T-37). Ein make-Ersatz im PATH schreibt seine Umgebung auf und scheitert, der Hook warnt
-    dann und lässt den Commit durch."""
-    checkout = scratch_repo(tmp_path)
+def commit_with_hook(folder: Path, fakes: dict[str, str]) -> subprocess.CompletedProcess:
+    """Commit in einem Wegwerf-Repo mit dem pre-commit-Hook dieses Checkouts; fakes sind
+    Ersatzbefehle (Name → Shell-Skript) vorn im PATH."""
+    checkout = scratch_repo(folder)
     hooks = checkout / ".githooks"
     hooks.mkdir()
     shutil.copy(ROOT / ".githooks" / "pre-commit", hooks / "pre-commit")
     git(checkout, "config", "core.hooksPath", ".githooks")
-    record = tmp_path / "make-env"
-    bin_dir = tmp_path / "fake-make"
+    bin_dir = folder / "fakes"
     bin_dir.mkdir()
-    fake = bin_dir / "make"
-    fake.write_text(
-        "#!/bin/sh\n"
-        f"printf 'GIT_INDEX_FILE=%s GIT_DIR=%s GIT_WORK_TREE=%s\\n' "
-        f'"$GIT_INDEX_FILE" "$GIT_DIR" "$GIT_WORK_TREE" >> \'{record}\'\n'
-        "exit 1\n"
-    )
-    fake.chmod(0o755)
-    env = isolated_env(tmp_path)
+    for name, script in fakes.items():
+        (bin_dir / name).write_text(f"#!/bin/sh\n{script}\n")
+        (bin_dir / name).chmod(0o755)
+    env = isolated_env(folder)
     env["PATH"] = f"{bin_dir}{os.pathsep}{env['PATH']}"
     (checkout / "note.txt").write_text("x\n")
     git(checkout, "add", "note.txt")
-    result = subprocess.run(
-        [
-            "git",
-            "-C",
-            str(checkout),
-            "-c",
-            "user.name=Test",
-            "-c",
-            "user.email=t@example.invalid",
-            "commit",
-            "-qm",
-            "note",
-        ],
+    identity = ["-c", "user.name=Test", "-c", "user.email=t@example.invalid"]
+    return subprocess.run(
+        ["git", "-C", str(checkout), *identity, "commit", "-qm", "note"],
         capture_output=True,
         text=True,
         env=env,
         check=False,
     )
+
+
+def test_pre_commit_hook_without_tools_warns_and_commits(tmp_path):
+    """Fehlt ProjectTools (make require-tools scheitert), warnt der pre-commit-Hook und lässt
+    den Commit durch; make check bleibt die harte Grenze. Ein make-Ersatz im PATH scheitert."""
+    result = commit_with_hook(tmp_path, {"make": "exit 1"})
     assert result.returncode == 0, result.stderr
-    assert record.read_text() == "GIT_INDEX_FILE= GIT_DIR= GIT_WORK_TREE=\n"
+    assert "ProjectTools fehlt" in result.stdout + result.stderr
+
+
+def test_pre_commit_hook_starts_devtools_without_git_variables(tmp_path):
+    """Im pre-commit-Hook bekommt devtools weder GIT_INDEX_FILE noch GIT_DIR oder
+    GIT_WORK_TREE, auch nicht im Snapshot von make docs-check: Ein Starter vor DevTools v0.5.1
+    gäbe sie an pipx weiter, und pip klonte in den Index des Repos (T-37, T-41). docs-check
+    selbst behält sie, es prüft damit den vorgemerkten Stand."""
+    record = tmp_path / "env"
+    line = "printf '%s %s GIT_INDEX_FILE=%s GIT_DIR=%s GIT_WORK_TREE=%s\\n' "
+    values = '"$GIT_INDEX_FILE" "$GIT_DIR" "$GIT_WORK_TREE"'
+    result = commit_with_hook(
+        tmp_path,
+        {
+            "devtools": f"{line}devtools \"$1\" {values} >> '{record}'",
+            "docs-check": f"{line}docs-check \"$1\" {values} >> '{record}'; echo Ergebnis",
+        },
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    calls = record.read_text().splitlines()
+    assert [call.split()[0] for call in calls] == ["devtools", "devtools", "docs-check"], calls
+    assert all(call.endswith("GIT_INDEX_FILE= GIT_DIR= GIT_WORK_TREE=") for call in calls[:2])
+    assert "GIT_DIR= " not in calls[2], calls
 
 
 def test_missing_starter_names_install_command(tmp_path):
