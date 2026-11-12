@@ -15,9 +15,10 @@ PROJECTTOOLS_LABEL=ProjectTools
 PROJECTTOOLS_TAG=v0.7.0+261107.2039.6c4f8
 PROJECTTOOLS_SOURCE=git+https://github.com/MikeMitterer/bash-ProjectTools.git
 
-# BashLib (version und tag-* im Makefile; tag-version verlangt ab v0.3.0). Wer BashLib selbst
-# ändert, installiert die Arbeitskopie mit pipx install -e; dann gilt die Version dort.
+# BashLib (make.lib.sh für help, info, hints, version und tags ab v0.8.0; tag-version verlangt
+# ab v0.3.0). Wer BashLib selbst ändert, installiert die Arbeitskopie mit pipx install -e; dann
+# gilt die Version dort.
 BASHLIB_PACKAGE=mmit-bashlib
 BASHLIB_LABEL=BashLib
-BASHLIB_TAG=v0.3.0+261103.1253.f86e0
+BASHLIB_TAG=v0.8.0+261107.1105.c9a53
 BASHLIB_SOURCE=git+https://github.com/MikeMitterer/bash-lib.git

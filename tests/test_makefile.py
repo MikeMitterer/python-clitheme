@@ -1,4 +1,5 @@
-"""Makefile: help, hints, install und Werkzeugprüfung; Theme und Ausgabe über clitheme."""
+"""Makefile: help, hints, install und Werkzeugprüfung; Ausgabe über BashLib (make.lib.sh), Theme
+über clitheme."""
 
 import functools
 import os
@@ -14,6 +15,15 @@ ROOT = Path(__file__).resolve().parents[1]
 ANSI = re.compile(r"\x1b\[[0-9;]*m|\x1b\(B")
 # Der Befehl clitheme der Test-venv; ein Wegwerf-Checkout bekommt ihn als eigene .venv.
 THEME_COMMAND = Path(sys.executable).parent / "clitheme"
+
+
+@functools.cache
+def bash_libs() -> str:
+    """BashLib-Ordner von bashlib-path; BashLib ist Voraussetzung des Makefiles."""
+    command = shutil.which("bashlib-path")
+    if command is None:
+        pytest.skip("BashLib fehlt")
+    return subprocess.run([command], capture_output=True, text=True, check=True).stdout.strip()
 
 
 @functools.cache
@@ -42,6 +52,7 @@ def isolated_env(folder: Path) -> dict[str, str]:
     XDG_CONFIG_HOME bleibt: auch git liest dort seine Einstellungen. pipx sieht über den Link
     cache/pipx seinen echten Venv-Cache, sonst baute pipx run devtools in jedem Test neu."""
     env = dict(os.environ, CLI_THEME=NO_THEME, XDG_CACHE_HOME=str(folder / "cache"))
+    env.setdefault("BASH_LIBS", bash_libs())
     pipx_cache = folder / "cache" / "pipx"
     if pipx_venv_cache() and not os.path.lexists(pipx_cache):
         pipx_cache.parent.mkdir(parents=True, exist_ok=True)
@@ -52,44 +63,21 @@ def isolated_env(folder: Path) -> dict[str, str]:
 pytestmark = pytest.mark.skipif(shutil.which("make") is None, reason="make fehlt")
 
 
-def help_lines(bash_libs: Path) -> dict[str, str]:
-    """Hilfe ohne Farben, je Target die Beschreibung; BASH_LIBS zeigt auf bash_libs."""
-    env = isolated_env(bash_libs.parent)
-    env["BASH_LIBS"] = str(bash_libs)
+def test_release_targets_show_next_version_without_mark(tmp_path):
+    """help zeigt bei tag-major, tag-minor und tag-patch die Version vorher und nachher
+    (showMakeTargets aus BashLib) und keine Kennzeichnung „Maintainer“ mehr."""
     result = subprocess.run(
         ["make", "--no-print-directory", "-C", str(ROOT), "help"],
         capture_output=True,
         text=True,
-        env=env,
+        env=isolated_env(tmp_path),
         check=True,
     )
-    lines = {}
-    for line in ANSI.sub("", result.stdout).splitlines():
-        target, _, desc = line.strip().partition(" ")
-        lines[target] = desc.strip()
-    return lines
-
-
-def test_release_targets_show_next_version(tmp_path):
-    """Bei 1.4.9 zeigen tag-major, tag-minor und tag-patch, was BashLib (semVerNext) als
-    nächste Version nennt."""
-    (tmp_path / "version.lib.sh").write_text(
-        "readProjectVersion() { echo 1.4.9; }\n"
-        "semVerNext() { case $1 in major) echo 2.0.0;; minor) echo 1.5.0;; "
-        "*) echo 1.4.10;; esac; }\n"
-    )
-    lines = help_lines(tmp_path)
-    assert "1.4.9 → 2.0.0" in lines["tag-major"]
-    assert "1.4.9 → 1.5.0" in lines["tag-minor"]
-    assert "1.4.9 → 1.4.10" in lines["tag-patch"]
-
-
-def test_release_targets_without_bashlib(tmp_path):
-    """Ohne BashLib steht ein Hinweis statt der Versionen, und die Hilfe läuft durch."""
-    lines = help_lines(tmp_path / "missing")
+    output = ANSI.sub("", result.stdout)
     for target in ("tag-major", "tag-minor", "tag-patch"):
-        assert "Version unbekannt" in lines[target], lines[target]
-        assert "→" not in lines[target]
+        line = next(line for line in output.splitlines() if line.split()[:1] == [target])
+        assert re.search(r"\d+\.\d+\.\d+ → \d+\.\d+\.\d+", line), line
+    assert "Maintainer" not in output
 
 
 def fake_pipx(folder: Path) -> Path:
@@ -287,16 +275,17 @@ def test_hints_without_repo_info_point_to_require_tools(tmp_path):
     assert rows["Aus Git"] == rows["Repository"] == "nicht abrufbar: make require-tools"
 
 
-def test_makefile_without_makelib_and_own_layout():
-    """Kein DEV_MAKE, kein MakeLib-Include, keine THEME_*-Ersatzwerte, kein awk in help und kein
-    hint_row; Theme, help und hints laufen über clitheme export, make-help und rows."""
+def test_makefile_prints_only_through_bashlib():
+    """Nach der Makefile-Konvention: kein MakeLib, keine Farben oder THEME_*-Werte im Makefile,
+    kein eigenes Rezept für help und hints, keine Kennzeichnung „— Maintainer“; help, info,
+    hints, version und tags laden make.lib.sh über BASH_ENV."""
     text = (ROOT / "Makefile").read_text(encoding="utf-8")
-    for old in ("DEV_MAKE", "colours.mk", "hint_row", "MAINTAINER_MARK"):
+    for old in ("DEV_MAKE", "colours.mk", "hint_row", "THEME_COLOR", "RESET", "\\033", "awk"):
         assert old not in text, old
-    assert not re.search(r"^THEME_\w+ *\?=", text, re.M)
-    help_recipe = text.split("\nhelp:", 1)[1].split("\n\n", 1)[0]
-    assert "awk" not in help_recipe and "make-help" in text
-    assert "export --make" in text and "rows" in text
+    for old in ("make-help", "rows", "— Maintainer", "export --make"):
+        assert old not in text, old
+    assert "help info hints version tags: export BASH_ENV := $${BASH_LIBS}/make.lib.sh" in text
+    assert "@showMakeTargets $${HELP_FILES}" in text
 
 
 def plain_tools(folder: Path) -> str:
@@ -310,8 +299,8 @@ def plain_tools(folder: Path) -> str:
 
 
 def test_help_and_hints_without_cli_theme_stay_plain(tmp_path):
-    """Ohne clitheme (weder .venv noch PATH) enden help und hints mit Exit 0; help zeigt die
-    Targets als schlichte Liste, hints die Zeilen ohne Theme."""
+    """Ohne clitheme (weder .venv noch PATH) enden help und hints mit Exit 0, ohne Farben, mit
+    den Abständen von classic."""
     checkout = scratch_repo(tmp_path, own_theme=False)
     env = isolated_env(tmp_path)
     env["PATH"] = f"{fake_pipx(tmp_path)}{os.pathsep}{plain_tools(tmp_path)}"
@@ -327,16 +316,16 @@ def test_help_and_hints_without_cli_theme_stay_plain(tmp_path):
     }
     assert results["help"].returncode == 0, results["help"].stderr
     lines = results["help"].stdout.splitlines()
-    assert any(re.fullmatch(r"  help +Alle verfügbaren Befehle anzeigen", line) for line in lines)
-    assert "Setup" in lines and "##" not in results["help"].stdout
+    assert any(re.fullmatch(r" {7}help +Alle verfügbaren Befehle anzeigen", line) for line in lines)
+    assert "  Setup" in lines and "##" not in results["help"].stdout
     assert ANSI.search(results["help"].stdout) is None
     assert results["hints"].returncode == 0, results["hints"].stderr
     assert "Aus Git" in results["hints"].stdout and "Repository" in results["hints"].stdout
 
 
-def test_help_uses_make_help_of_the_own_venv(tmp_path):
+def test_help_uses_theme_of_the_own_venv(tmp_path):
     """Mit clitheme in der .venv des Checkouts zeigt help Gruppen als Überschrift und die
-    Targets in Spalten, mit [Maintainer]-Markierung, ohne Rohzeilen ##@."""
+    Targets in den Spalten des Themes, ohne Rohzeilen ##@."""
     checkout = scratch_repo(tmp_path)
     env = isolated_env(tmp_path)
     env["PATH"] = plain_tools(tmp_path)
@@ -352,21 +341,18 @@ def test_help_uses_make_help_of_the_own_venv(tmp_path):
     setup = next(line for line in lines if line.split()[:1] == ["setup"])
     # Ohne Theme-Datei (NO_THEME) gelten die classic-Abstände I_ROW=7, W_KEY=21, GAP=2.
     assert setup.startswith(" " * 7 + "setup") and setup.index("Bereit") == 7 + 21 + 2
-    assert any(line.endswith("[Maintainer]") for line in lines if "tag-major" in line)
 
 
-@pytest.mark.skipif(shutil.which("bashlib-path") is None, reason="BashLib fehlt")
 def test_help_header_follows_language_through_bashlib(tmp_path):
     """Der Kopf von help kommt aus showMakeHeader von BashLib: deutsch bei deutscher Sprache,
-    sonst englisch; ohne BashLib englisch als schlichter Text."""
+    sonst englisch."""
     checkout = scratch_repo(tmp_path)
-    bash_libs = subprocess.run(["bashlib-path"], capture_output=True, text=True).stdout.strip()
 
-    def header(lang: str, libs: str) -> list[str]:
+    def header(lang: str) -> list[str]:
         env = isolated_env(tmp_path)
         for name in ("LANGUAGE", "LC_ALL", "LC_MESSAGES"):
             env.pop(name, None)
-        env.update(LANG=lang, BASH_LIBS=libs)
+        env["LANG"] = lang
         output = subprocess.run(
             [shutil.which("make"), "--no-print-directory", "-C", str(checkout), "help"],
             capture_output=True,
@@ -377,17 +363,15 @@ def test_help_header_follows_language_through_bashlib(tmp_path):
         return output.splitlines()[:4]
 
     german = ["", "Verwende `make <target>', wobei <target> eines der folgenden ist", ""]
-    assert header("de_AT.UTF-8", bash_libs) == [*german, "Projekt: checkout"]
+    assert header("de_AT.UTF-8") == [*german, "Projekt: checkout"]
     english = ["", "Please use `make <target>' where <target> is one of", ""]
-    assert header("en_US.UTF-8", bash_libs) == [*english, "Project: checkout"]
-    assert header("de_AT.UTF-8", str(tmp_path / "no-bashlib")) == [*english, "Project: checkout"]
+    assert header("en_US.UTF-8") == [*english, "Project: checkout"]
 
 
 # Nachricht mit allem, was Make oder die Shell auswerten würden; sie muss wörtlich ankommen.
 HOSTILE_MSG = 'Ein "Zitat" & $HOME $$ $(shell touch PWNED)'
 
 
-@pytest.mark.skipif(shutil.which("bashlib-path") is None, reason="BashLib fehlt")
 def test_msg_reaches_tag_unevaluated(tmp_path):
     """MSG von der Kommandozeile wertet Make nie aus: make -n help führt nichts darin aus, und
     make tag-patch übernimmt die Nachricht wörtlich in den Tag (tag-version). Danach ist
@@ -397,9 +381,6 @@ def test_msg_reaches_tag_unevaluated(tmp_path):
     git(checkout, "add", "VERSION")
     git(checkout, "commit", "-qm", "version")
     env = isolated_env(tmp_path)
-    env["BASH_LIBS"] = subprocess.run(
-        ["bashlib-path"], capture_output=True, text=True
-    ).stdout.strip()
     for name in ("AUTHOR", "COMMITTER"):
         env.update({f"GIT_{name}_NAME": "Test", f"GIT_{name}_EMAIL": "test@example.invalid"})
     for name in ("LANGUAGE", "LC_ALL", "LC_MESSAGES"):

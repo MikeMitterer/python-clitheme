@@ -6,15 +6,14 @@ Diese Seite beschreibt die Arbeit **an** CLITheme: Einrichten aus dem
 Checkout, Tests, Übersetzungen, Aufbau und Release. Alle Befehle zeigt
 `make help`, Installationsbefehle und Links zum Kopieren `make hints`.
 
-Das Makefile nutzt CLITheme selbst, MakeLib braucht es nicht: Farben kommen
-von `clitheme export --make`, die Hilfe von `clitheme make-help`, die
-Hinweise von `clitheme rows`. Nach `make setup` gilt der eigene Code aus der
-`.venv`, sonst ein installiertes clitheme. Fehlt es oder kennt es diese
-Befehle noch nicht, bleiben Farben weg und `help` und `hints` zeigen
-schlichten Text; die übrigen Targets laufen unverändert. Den Kopf von
-`make help` („Verwende `make <target>' …“, „Projekt: …“) gibt
-`showMakeHeader` aus BashLib aus, bei deutscher Sprache deutsch, sonst
-englisch; ohne BashLib steht er englisch als schlichter Text da.
+Das Makefile gibt nur über BashLib aus, MakeLib braucht es nicht:
+`make.lib.sh` schreibt `help`, `info`, `hints`, `version` und `tags`,
+`cli.lib.sh` die Statuszeilen. BashLib ist deshalb Voraussetzung. Den Kopf von
+`make help` („Verwende `make <target>' …“, „Projekt: …“) gibt es bei
+deutscher Sprache deutsch aus, sonst englisch. Farben und Abstände kommen
+von `clitheme export`; nach `make setup` gilt der eigene Code aus der
+`.venv`, sonst ein installiertes clitheme. Fehlt es, bleibt die Ausgabe
+farblos.
 
 ## Übersicht
 
@@ -32,8 +31,8 @@ Interpreter geht mit `PYTHON_BOOTSTRAP=…`. Einzige Laufzeitabhängigkeit ist
 rich.
 
 Die Prüfungen brauchen ProjectTools (`docs-check`, `repo-status`,
-`changelog`), Releases zusätzlich `tag-version` aus ProjectTools und
-BashLib, beide über pipx. Die verlangten
+`changelog`), Releases zusätzlich `tag-version` daraus. BashLib braucht
+jede Ausgabe des Makefiles; beide kommen über pipx. Die verlangten
 Release-Tags stehen in `.dev-tools.conf.sh` im Format von devtools.
 Geprüft wird über devtools selbst: Das Makefile startet es mit `pipx run` am
 Tag aus `DEVTOOLS_TAG`, eine eigene Installation ist nicht nötig. Ist ein
@@ -179,7 +178,7 @@ Make und Shell werten darin nichts aus, auch kein `$HOME` oder `$(shell …)`.
 `CHANGELOG_LANGUAGE=de` ändert das.
 `tag-minor` und `tag-major` erhöhen die jeweilige Stelle. `make help` zeigt
 bei jedem der drei Targets, welche Version danach gilt, etwa
-`Patch-Release 0.2.0 → 0.2.1`; ohne BashLib steht dort „Version unbekannt“.
+`Patch-Release 0.2.0 → 0.2.1`.
 `make changelog` zeigt vorher eine Vorschau.
 
 [↑ Übersicht](#übersicht)

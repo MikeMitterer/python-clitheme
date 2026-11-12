@@ -71,12 +71,6 @@ fehlt sie oder der Ordner, bleiben die Texte englisch. Wer die Variable
 setzen kann, steuert ohnehin die Umgebung des Prozesses; mehr als die
 angezeigten Texte ändert ein fremder Katalog nicht.
 
-`clitheme make-help` liest die Dateien, die der Aufruf nennt, und
-`clitheme rows` liest stdin. Beide geben die Zeilen nur aus und werten
-nichts darin aus; `--set`-Werte erscheinen wörtlich. Ein Makefile gibt seine
-Dateinamen über die Umgebung weiter (`$${HELP_FILES}`), damit `$(…)` oder ein
-Apostroph im Pfad nicht in den Rezepttext gerät.
-
 Bash und Make binden die Theme-Datei mit `source` bzw. `include` ein und
 führen damit ihren Inhalt aus. Sie liegt im Konfigurationsordner des Nutzers
 und gilt wie dessen übrige Shell-Konfiguration als vertrauenswürdig.
