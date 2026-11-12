@@ -90,8 +90,8 @@ def fake_pipx(folder: Path) -> Path:
     return bin_dir
 
 
-def test_install_target_in_help_next_to_setup(tmp_path):
-    """install steht in der Gruppe Setup direkt nach setup; die Zeile bleibt unter 100 Zeichen."""
+def test_install_target_in_help_before_setup(tmp_path):
+    """install steht in der Gruppe Setup direkt vor setup; die Zeile bleibt unter 100 Zeichen."""
     env = isolated_env(tmp_path)
     result = subprocess.run(
         ["make", "--no-print-directory", "-C", str(ROOT), "help"],
@@ -102,8 +102,8 @@ def test_install_target_in_help_next_to_setup(tmp_path):
     )
     lines = ANSI.sub("", result.stdout).splitlines()
     setup = next(i for i, line in enumerate(lines) if line.split()[:1] == ["setup"])
-    assert lines[setup + 1].split()[0] == "install", lines[setup : setup + 2]
-    assert "Arbeitskopie" in lines[setup + 1]
+    assert lines[setup - 1].split()[0] == "install", lines[setup - 1 : setup + 1]
+    assert "Arbeitskopie" in lines[setup - 1]
     assert all(len(line) <= 100 for line in lines), max(lines, key=len)
 
 

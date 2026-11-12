@@ -158,6 +158,14 @@ require-tools:
 
 ##@ Setup
 
+# Editierbar: Änderungen im Checkout wirken ohne Neuinstallation; --force ersetzt eine
+# Release-Installation. Die deutschen Texte liest sie aus dem Quellbaum, deshalb vorher die .mo.
+.PHONY: install
+install: $(CATALOGS) ## clitheme systemweit aus dieser Arbeitskopie statt aus dem Release
+	@$(STATUS); command -v pipx >/dev/null || { \
+		status ✗ "pipx fehlt: https://pipx.pypa.io/" ERR >&2; exit 1; }
+	@pipx install --force -e "$${WORKSPACE}"
+
 # Der einzige Einrichtungsweg, auch für agent-lessons (worktree_setup). Wiederholbar: die .venv
 # gleicht er nur ab, wenn pyproject.toml neuer ist als die Stempeldatei.
 .PHONY: setup
@@ -180,14 +188,6 @@ $(VENV)/.installed: pyproject.toml
 %.mo: %.po $(VENV)/.installed
 	@$(VENV)/bin/pybabel -q compile -i "$<" -o "$@"
 	@$(STATUS); status ✓ "$@" OK
-
-# Editierbar: Änderungen im Checkout wirken ohne Neuinstallation; --force ersetzt eine
-# Release-Installation. Die deutschen Texte liest sie aus dem Quellbaum, deshalb vorher die .mo.
-.PHONY: install
-install: $(CATALOGS) ## clitheme systemweit aus dieser Arbeitskopie statt aus dem Release
-	@$(STATUS); command -v pipx >/dev/null || { \
-		status ✗ "pipx fehlt: https://pipx.pypa.io/" ERR >&2; exit 1; }
-	@pipx install --force -e "$${WORKSPACE}"
 
 # Ohne Hilfeeintrag: Prüf-Targets richten nichts ein, sie melden eine fehlende oder veraltete
 # Einrichtung.
