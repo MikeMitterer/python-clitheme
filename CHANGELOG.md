@@ -2,6 +2,18 @@
 
 Generated from release tags and Conventional Commits.
 
+## v0.8.0+261112.1159.513d5 — 2026-11-12
+
+make-help und rows entfernt, Makefile-Hilfe kommt aus BashLib (make.lib.sh); Makefile nach Konvention ohne eigene Farben und ohne Maintainer-Marke
+
+### Fixes
+
+- make info zeigt den Werkzeugstand in den Spalten des Themes (T-32, R1-F1) (`ba02dc9`)
+
+### Other changes
+
+- Ausgabe nur über BashLib, make-help und rows aus clitheme entfernt (T-32) (`134d18a`)
+
 ## v0.7.0+261112.1120.d0772 — 2026-11-12
 
 make help mit deutschem Kopf über BashLib, Release über tag-version mit englischem Changelog, MSG wird nicht mehr ausgewertet
