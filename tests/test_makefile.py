@@ -228,6 +228,28 @@ def test_uninstall_removes_package_or_says_not_installed(tmp_path):
             assert "nicht installiert" in result.stdout + result.stderr
 
 
+def test_clean_resets_checkout_only(tmp_path):
+    """make clean entfernt .venv, .tools, dist und build im Checkout; Quellen, die
+    Git-Konfiguration und alles außerhalb bleiben."""
+    checkout = scratch_repo(tmp_path, own_theme=False)
+    git(checkout, "config", "core.hooksPath", ".githooks")
+    for folder in (".venv/bin", ".tools/bin", "dist", "build"):
+        (checkout / folder).mkdir(parents=True)
+        (checkout / folder / "file").write_text("x\n")
+    outside = tmp_path / "outside.txt"
+    outside.write_text("x\n")
+    result = run_make(checkout, "clean", isolated_env(tmp_path))
+    assert result.returncode == 0, result.stderr
+    assert [
+        name for name in (".venv", ".tools", "dist", "build") if (checkout / name).exists()
+    ] == []
+    assert (checkout / "Makefile").exists() and outside.exists()
+    hooks = subprocess.run(
+        ["git", "-C", str(checkout), "config", "core.hooksPath"], capture_output=True, text=True
+    )
+    assert hooks.stdout.strip() == ".githooks"
+
+
 def test_install_without_pipx_names_installation(tmp_path):
     """Ohne pipx bricht make install ab und nennt den Installationsweg."""
     bin_dir = tmp_path / "bin"

@@ -67,7 +67,9 @@ Zuordnung von DevTools greift. Vor `make setup` gibt es kein BashLib:
 `make help`, `make info` und `make hints` nennen dann `make setup`. Ein zweiter Aufruf
 ist schnell; neu installiert wird nur, wenn `pyproject.toml` sich geändert
 hat, neu übersetzt nur eine geänderte `.po`. Danach steht `.venv/bin/clitheme` bereit. Die eigenen Theme-Dateien unter
-`~/.config/clitheme/` bleiben dabei unberührt.
+`~/.config/clitheme/` bleiben dabei unberührt. `make clean` setzt den
+Checkout zurück: Es entfernt `.venv`, `.tools/`, `dist/` und `build/`, nichts
+außerhalb; danach richtet `make setup` alles neu ein.
 
 Soll der Befehl `clitheme` auch außerhalb der `.venv` aus der Arbeitskopie
 kommen, etwa für andere Projekte auf dem Rechner:
