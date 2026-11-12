@@ -79,43 +79,6 @@ msgstr "{path} ist keine reguläre Datei"
 msgid "{source}:{line}: not valid UTF-8"
 msgstr "{source}:{line}: kein gültiges UTF-8"
 
-msgid "Makefile"
-msgstr "Makefile"
-
-msgid ""
-"Reads '##@ Group' and 'target: ... ## Description' from FILE. In a "
-"Makefile pass the files through the environment: export HELP_FILES = "
-"$(value MAKEFILE_LIST), then $${HELP_FILES} in the recipe. A description "
-"ending in ' — Maintainer' gets the mark [Maintainer]; {NAME} is replaced by"
-" the value from --set, unknown placeholders stay."
-msgstr ""
-"Liest '##@ Gruppe' und 'target: ... ## Beschreibung' aus DATEI. Im "
-"Makefile die Dateien über die Umgebung übergeben: export HELP_FILES = "
-"$(value MAKEFILE_LIST), dann $${HELP_FILES} im Rezept. Endet eine "
-"Beschreibung auf ' — Maintainer', steht dort die Markierung [Maintainer]; "
-"{NAME} wird durch den Wert aus --set ersetzt, unbekannte Platzhalter "
-"bleiben stehen."
-
-msgid ""
-"Reads lines from stdin: '## Title' becomes a heading, 'Label<TAB>Value' a "
-"row with the value never wrapped, for commands to copy."
-msgstr ""
-"Liest Zeilen von stdin: '## Titel' wird eine Überschrift, "
-"'Beschriftung<TAB>Wert' eine Zeile, deren Wert nie umbricht, für Befehle "
-"zum Kopieren."
-
-#, python-brace-format
-msgid "expected NAME=VALUE, got {text}"
-msgstr "NAME=WERT erwartet, nicht {text}"
-
-msgid "print heading and row lines from stdin in the theme"
-msgstr "Überschriften und Zeilen von stdin im Theme ausgeben"
-
-msgid "print the help of Makefiles in the theme"
-msgstr "Hilfe von Makefiles im Theme ausgeben"
-
-msgid "replace {NAME} in the descriptions with VALUE; repeatable"
-msgstr "{NAME} in den Beschreibungen durch WERT ersetzen; mehrfach möglich"
 msgid "default"
 msgstr "Standard"
 

@@ -65,16 +65,13 @@ damit der nächste Prompt nicht daran klebt.
 - **Hilfe in Theme-Farben:** `ArgumentParser` gestaltet seine Hilfe wie
   `Output`: Überschriften, Optionen und Beschreibungen in Farben und Spalten
   des Themes, dazu eigene Abschnitte wie eine Befehlsliste.
-- **Hilfe und Hinweise im Makefile:** `clitheme make-help` und
-  `clitheme rows` geben Hilfe und Zeilen zum Kopieren eines Makefiles in
-  denselben Spalten aus, ohne awk oder printf im Makefile.
 - **Abschließende Leerzeile:** `Output` und `ArgumentParser` beenden Ausgabe,
   Hilfe und Fehlermeldungen mit einer Leerzeile.
 - **Export für Bash, Make und andere Sprachen:** `clitheme export` löst das
   Theme in `THEME_*`-Variablen auf (Escape-Folgen, Einrückungen, Breiten), als
   Shell-Zuweisungen, `.mk`-Datei oder JSON, und legt sie im Cache ab.
-- **Befehl `clitheme`:** `install`, `list`, `use`, `path`, `show`, `export`,
-  `make-help` und `rows`, je nach Locale auf Englisch oder Deutsch.
+- **Befehl `clitheme`:** `install`, `list`, `use`, `path`, `show` und
+  `export`, je nach Locale auf Englisch oder Deutsch.
 
 [↑ Inhalt](#inhalt)
 
@@ -311,44 +308,10 @@ try {
 console.log(`${theme.THEME_INDENT_GROUP}${theme.THEME_COLOR_GROUP}Build\x1b[0m`);
 ```
 
-**Hilfe und Hinweise im Makefile:** `clitheme make-help FILE…` gibt die
-Hilfe von Makefiles im Theme aus, wie die Hilfe eines Skripts. Zeilen
-`##@ Group` werden Überschriften, Zeilen `target: … ## Description`
-Zeilen der Hilfe; ein Target länger als `W_KEY` steht in eigener Zeile. Eine
-Beschreibung, die auf ` — Maintainer` endet, bekommt die Markierung
-`[Maintainer]`, und `--set NAME=VALUE` füllt `{NAME}` in den Beschreibungen;
-unbekannte Platzhalter bleiben stehen. `clitheme rows` liest Zeilen von
-stdin: `## Title` wird eine Überschrift, `Label<TAB>Value` eine Zeile,
-deren Wert nie umbricht, für Befehle zum Kopieren. Beschriftungen mit Umlaut
-stehen in derselben Spalte wie die übrigen. Ohne Terminal oder mit
-`NO_COLOR` gibt es keine Escape-Folgen.
-
-Das Makefile gibt seine Dateinamen über die Umgebung weiter; ein Pfad mit
-`$(…)` oder Apostroph wird so nicht ausgewertet. Ohne clitheme, oder mit
-einem ohne `make-help`, geben `grep` und `expand` dieselben Zeilen als
-schlichten Text aus:
-
-```makefile
-# Help and hints in the theme of clitheme; without it, plain text.
-export HELP_FILES = $(value MAKEFILE_LIST)
-EMPTY :=
-TAB := $(EMPTY)	$(EMPTY)
-# make-help and rows only if this clitheme has them; otherwise, or without
-# clitheme, plain text. With = the check runs only when help or hints need it.
-HAS_MAKE_HELP = $(shell clitheme make-help /dev/null >/dev/null 2>&1 && echo yes)
-MAKE_HELP = $(if $(HAS_MAKE_HELP),clitheme make-help,$(PLAIN_HELP))
-ROWS = $(if $(HAS_MAKE_HELP),clitheme rows,expand -t 24)
-PLAIN_HELP := grep -h -e '^\#\#@' -e '^[a-zA-Z0-9_-]*:.*\#\# '
-
-##@ Help
-
-help: ## Show this help
-	@$(MAKE_HELP) $${HELP_FILES}
-
-hints: ## Commands and links to copy
-	@{ echo "## Install"; echo "From Git$(TAB)pipx install git+https://example.org/app.git"; \
-	   echo "## Links"; echo "Repository$(TAB)https://example.org/app"; } | $(ROWS)
-```
+**Hilfe und Hinweise im Makefile:** `make.lib.sh` aus BashLib gibt
+`make help`, `make info` und `make hints` im Theme von clitheme aus
+(`showMakeHeader`, `showMakeTargets`, `printMakeHeading`, `printMakeValue`);
+siehe [README von BashLib](https://github.com/MikeMitterer/bash-lib#help-and-hints-in-makefiles).
 
 [↑ Inhalt](#inhalt)
 

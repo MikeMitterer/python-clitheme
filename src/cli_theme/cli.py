@@ -1,19 +1,16 @@
 """Befehl clitheme (bis 0.5 cli-theme, als zweiter Name erhalten): Vorlagen anlegen, Themes
-auflisten und wählen, Ort nennen, Rollen und Abstände zeigen, für Bash und Make exportieren,
-Hilfe und Hinweiszeilen für Makefiles ausgeben."""
+auflisten und wählen, Ort nennen, Rollen und Abstände zeigen, für Bash und Make exportieren.
+Hilfe und Hinweise für Makefiles schreibt BashLib (make.lib.sh)."""
 
-import argparse
 import os
 import sys
 from importlib.metadata import version
-from pathlib import Path
 
 from rich.text import Text
 
 from cli_theme.arguments import ArgumentParser
 from cli_theme.export import RENDER, export, theme_values
 from cli_theme.i18n import N_, _
-from cli_theme.makefile import PLACEHOLDER, write_help, write_rows
 from cli_theme.output import Output, styles
 from cli_theme.theme import (
     PACKAGE,
@@ -155,16 +152,8 @@ def export_theme(form: str) -> int:
     return 0
 
 
-def setting(text: str) -> tuple[str, str]:
-    """--set NAME=WERT als (NAME, WERT); NAME wie ein Platzhalter {NAME}."""
-    name, sign, value = text.partition("=")
-    if not sign or not PLACEHOLDER.fullmatch(f"{{{name}}}"):
-        raise argparse.ArgumentTypeError(_("expected NAME=VALUE, got {text}").format(text=text))
-    return name, value
-
-
 def parser() -> ArgumentParser:
-    """Argumente: install, list, use, path, show, export, make-help, rows und --version."""
+    """Argumente: install, list, use, path, show, export und --version."""
     result = ArgumentParser(
         prog="clitheme",
         description=_("Shared CLI theme for Python, Bash and Make: colors and spacing."),
@@ -219,35 +208,6 @@ def parser() -> ArgumentParser:
         const="json",
         help=_("print one JSON object, numbers for widths and spacing, else strings"),
     )
-    make_help = commands.add_parser(
-        "make-help",
-        help=_("print the help of Makefiles in the theme"),
-        description=_(
-            "Reads '##@ Group' and 'target: ... ## Description' from FILE. In a Makefile pass"
-            " the files through the environment: export HELP_FILES = $(value MAKEFILE_LIST),"
-            " then $${HELP_FILES} in the recipe. A description ending in ' — Maintainer'"
-            " gets the mark [Maintainer]; {NAME} is replaced by the value from --set, unknown"
-            " placeholders stay."
-        ),
-    )
-    make_help.add_argument(
-        "--set",
-        dest="values",
-        action="append",
-        default=[],
-        type=setting,
-        metavar="NAME=VALUE",
-        help=_("replace {NAME} in the descriptions with VALUE; repeatable"),
-    )
-    make_help.add_argument("files", nargs="+", type=Path, metavar="FILE", help=_("Makefile"))
-    commands.add_parser(
-        "rows",
-        help=_("print heading and row lines from stdin in the theme"),
-        description=_(
-            "Reads lines from stdin: '## Title' becomes a heading, 'Label<TAB>Value' a row with"
-            " the value never wrapped, for commands to copy."
-        ),
-    )
     return result
 
 
@@ -268,12 +228,6 @@ def main(argv: list[str] | None = None) -> int:
             if arguments.command == "export":
                 # Zum Einlesen mit eval oder include: print, ohne Leerzeile am Ende.
                 return export_theme(arguments.form)
-            if arguments.command == "make-help":
-                write_help(out, arguments.files, dict(arguments.values))
-                return 0
-            if arguments.command == "rows":
-                write_rows(out, sys.stdin)
-                return 0
             if arguments.command == "list":
                 return list_themes(out)
             if arguments.command == "use":

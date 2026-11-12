@@ -184,3 +184,12 @@ def test_output_and_help_end_with_one_blank_line(sandbox):
     result = sandbox.run("show", code=1)
     assert result.stdout == "" and ends_with_one_blank_line(result.stderr), result
     assert sandbox.run("path").stdout == f"{sandbox.theme()}\n"
+
+
+def test_help_names_only_theme_commands(sandbox):
+    """clitheme kennt nur Befehle für das Theme; make-help und rows für Makefiles liefert
+    BashLib (make.lib.sh)."""
+    listed = re.findall(r"(?m)^ {9}(\S+) ", sandbox.run("--help").stdout)
+    assert listed == ["install", "list", "use", "path", "show", "export"], listed
+    for command in ("make-help", "rows"):
+        assert "invalid choice" in sandbox.run(command, code=2).stderr

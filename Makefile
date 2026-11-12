@@ -27,8 +27,9 @@ export DEVTOOLS_SPEC := git+https://github.com/MikeMitterer/python-devtools.git@
 DEV_TOOLS = pipx run --quiet --spec "$$DEVTOOLS_SPEC" devtools
 PROJECTTOOLS_MIN := $(patsubst v%,%,$(firstword $(subst +, ,$(PROJECTTOOLS_TAG))))
 
-# BashLib für version und tag-* (Maintainer): ein von außen gesetztes BASH_LIBS geht vor,
-# sonst bashlib-path aus der pipx-Installation; nur deren Version prüft devtools.
+# BashLib ist Voraussetzung (help, info, hints, version, Statuszeilen): ein von außen gesetztes
+# BASH_LIBS geht vor, sonst bashlib-path aus der pipx-Installation; nur deren Version prüft
+# devtools.
 ifndef BASH_LIBS
 BASH_LIBS := $(shell bashlib-path 2>/dev/null)
 BASHLIB_FROM_PIPX := yes
@@ -45,71 +46,57 @@ CATALOGS := $(patsubst %.po,%.mo,$(wildcard src/cli_theme/locales/*/LC_MESSAGES/
 SETUP_STAMPS := $(VENV)/.installed $(CATALOGS)
 SHELL_FILES := .githooks/pre-commit .dev-tools.conf.sh .docs-check.conf.sh .repo-status.conf.sh
 
-# ─── Theme ───────────────────────────────────────────────────────────────────
+# ─── Ausgabe ─────────────────────────────────────────────────────────────────
 
-# Farben und Abstände kommen von clitheme export (THEME_*), die Hilfe von make-help und die
-# Hinweise von rows. In diesem Checkout gilt der eigene Code aus der .venv, sonst das
-# installierte clitheme. Fehlt es oder kennt es export und make-help noch nicht, bleiben die
-# Farben leer und help und hints schlicht. Mit = läuft die Probe nur, wenn help oder hints sie
-# brauchen.
+# Ausgabe im CLI-Theme nur über BashLib: make.lib.sh für help, info, hints, version und tags,
+# cli.lib.sh für Statuszeilen. Das Makefile kennt keine Farben. Die THEME_*-Werte gibt es
+# einmal je make-Lauf als CLITHEME_EXPORT weiter, aus dem clitheme dieses Checkouts (.venv),
+# sonst dem installierten.
 THEME_CMD := $(firstword $(wildcard $(VENV)/bin/clitheme) clitheme)
--include $(shell $(THEME_CMD) export --make 2>/dev/null)
-HAS_MAKE_HELP = $(shell $(THEME_CMD) make-help /dev/null >/dev/null 2>&1 && echo yes)
-# Ersatz ohne make-help: Gruppen und „Target  Beschreibung“ als schlichter Text.
-PLAIN_HELP = sed -n -e '/^\#\#@/{s/^\#\#@ *//;x;p;x;p;}' -e 's/^\([a-zA-Z0-9_-]*\):.*\#\# \(.*\)/  \1$(TAB)\2/p' $${HELP_FILES} | expand -t 26
-ROWS = $(if $(HAS_MAKE_HELP),$(THEME_CMD) rows,{ expand -t 24; echo; })
-# Ende einer Farbe, nur wenn das Theme Farben liefert; ohne Theme bleibt die Ausgabe ohne
-# Escape-Folgen.
-RESET := $(if $(strip $(foreach role,$(filter THEME_COLOR_%,$(.VARIABLES)),$($(role)))),$(shell printf '\033[0m'))
-EMPTY :=
-TAB := $(EMPTY)	$(EMPTY)
+clitheme_export = $(eval clitheme_export := $$(shell $(THEME_CMD) export --bash 2>/dev/null))$(clitheme_export)
+
+# Statuszeile „✓ Text“ über printThemeStatus, ohne BashLib schlicht; so bleiben die Meldungen
+# vor make setup und das Fehlen von BashLib selbst lesbar. Wie im Makefile von ProjectTools.
+# Im Rezept: @$(STATUS); status ✓ "Text" OK   (Rolle OK, WARN oder ERR; Werte über die Umgebung)
+STATUS = status() { \
+	if [[ -r "$${BASH_LIBS}/cli.lib.sh" ]] && source "$${BASH_LIBS}/cli.lib.sh" 2>/dev/null; \
+	then printThemeStatus "$$@"; else printf '  %s %s\n' "$$1" "$$2"; fi; }
 
 # Liste der Makefiles unausgewertet über die Umgebung.
 export HELP_FILES = $(value MAKEFILE_LIST)
 
-# Version des Projekts über BashLib für help und version; leer ohne BashLib oder Version.
-READ_VERSION = source "$${BASH_LIBS}/version.lib.sh" 2>/dev/null && readProjectVersion 2>/dev/null
-
-# Setzt in der Shell die Argumente "$$@" auf --set major=…, minor=… und patch=… für make-help:
-# „<jetzt> → <danach>“, gerechnet von BashLib (semVerNext), sonst ein Hinweis.
-HELP_BUMPS = set --; VER=$$($(READ_VERSION)); \
-	for part in major minor patch; do \
-	  next=$$(source "$${BASH_LIBS}/version.lib.sh" 2>/dev/null && semVerNext $$part 2>/dev/null); \
-	  if [[ -n "$$VER" && -n "$$next" ]]; then set -- "$$@" --set "$$part=$$VER → $$next"; \
-	  else set -- "$$@" --set "$$part=(Version unbekannt: make version)"; fi; \
-	done
+# help, info, hints, version und tags laden make.lib.sh über BASH_ENV in jede Rezeptzeile; so
+# ergibt eine Rezeptzeile eine Ausgabezeile. Bash wertet BASH_ENV aus, darum der Verweis auf
+# BASH_LIBS statt des Pfads.
+help info hints version tags: export BASH_ENV := $${BASH_LIBS}/make.lib.sh
+help info hints version tags: export CLITHEME_EXPORT = $(clitheme_export)
 
 # ─── Hilfe ───────────────────────────────────────────────────────────────────
 
-# Kopf der Hilfe von BashLib (showMakeHeader, bei deutscher Sprache deutsch), Farben aus
-# THEME_CMD über CLITHEME_EXPORT. Ohne BashLib oder ohne showMakeHeader der englische Kopf als
-# schlichter Text, wie ohne make-help.
-help: export CLITHEME_EXPORT = $(shell $(THEME_CMD) export --bash 2>/dev/null)
-
+# Kopf (bei deutscher Sprache deutsch) und Targets; {major}, {minor} und {patch} füllt
+# showMakeTargets mit „<jetzt> → <danach>“.
 .PHONY: help
 help: ## Alle verfügbaren Befehle anzeigen
-	@if source "$${BASH_LIBS}/make.lib.sh" 2>/dev/null && declare -F showMakeHeader >/dev/null; then \
-	   showMakeHeader "$${PROJECT_NAME}"; \
-	 else printf "\nPlease use \`make <target>' where <target> is one of\n\nProject: %s\n" "$${PROJECT_NAME}"; fi
+	@showMakeHeader "$${PROJECT_NAME}"
 	@echo
-	@$(HELP_BUMPS); \
-	 $(if $(HAS_MAKE_HELP),$(THEME_CMD) make-help "$$@" $${HELP_FILES},$(PLAIN_HELP); echo)
+	@showMakeTargets $${HELP_FILES}
 
 .PHONY: info
 info: ## Umgebung, Pfade und Werkzeugversionen anzeigen
 	@echo
-	@printf "    $(THEME_COLOR_TARGET)%-16s$(RESET) = $(THEME_COLOR_VALUE)%s$(RESET)\n" \
-		PROJECT_NAME "$${PROJECT_NAME}" \
-		WORKSPACE "$${WORKSPACE}" \
-		PYTHON_BOOTSTRAP '$(PYTHON_BOOTSTRAP)' \
-		VENV '$(VENV)' \
-		BASH_LIBS "$${BASH_LIBS:-nicht gesetzt}" \
-		THEME_CMD '$(THEME_CMD)'
+	@printMakeValue PROJECT_NAME     "$${PROJECT_NAME}"
+	@printMakeValue WORKSPACE        "$${WORKSPACE}"
+	@printMakeValue PYTHON_BOOTSTRAP '$(PYTHON_BOOTSTRAP)'
+	@printMakeValue VENV             '$(VENV)'
+	@printMakeValue BASH_LIBS        "$${BASH_LIBS}"
+	@printMakeValue THEME_CMD        '$(THEME_CMD)'
+	@printMakeHeading "Werkzeuge"
+	@# devtools status gibt je Werkzeug „  Name  Stand“ aus, ohne Format für Maschinen; Name und
+	@# Stand gehen einzeln an printMakeValue, so stehen sie in den Spalten des Themes.
+	@set -o pipefail; $(DEV_TOOLS) status | while read -r name value; do \
+		[[ -z "$$name" ]] || printMakeValue "$$name" "$$value"; done || \
+		printMakeValue "Stand" "nicht abrufbar (pipx run devtools)"
 	@echo
-	@# devtools rückt um zwei Zeichen ein und schließt mit einer Leerzeile; zwei mehr stellen
-	@# die Zeilen unter die Variablen.
-	@set -o pipefail; $(DEV_TOOLS) status | sed 's/^./  &/' || \
-		printf '    Werkzeugstand nicht abrufbar (pipx run devtools)\n\n'
 
 # Repo-Adresse (https) und letzter Release-Tag (v[0-9]*) über repo-info aus ProjectTools; es
 # lässt nur erlaubte Zeichen durch (die Werte landen im Rezept) und gibt sonst einen lesbaren
@@ -129,22 +116,23 @@ tool_checkout = top=""; [[ -n "$${$(1):-}" ]] && top=$$(git -C "$${$(1)}" rev-pa
 		checkout="pipx install -e '$$(printf '%s' "$$top" | sed "s/'/'\\\\''/g")'"; \
 	else checkout="keine Arbeitskopie über $(1)"; fi
 
+# Installationsbefehle der Werkzeuge nennt devtools mit dem Tag aus .dev-tools.conf.sh.
+NO_DEV_TOOLS := nicht abrufbar: make info
+
 .PHONY: hints
 hints: ## Installationsbefehle, Werkzeuge und Links zum Kopieren anzeigen
+	@printMakeHeading "Installieren"
+	@printMakeValue   "Aus Git" "$(if $(filter http://% https://%,$(firstword $(REPO_URL))),pipx install 'git+$(REPO_URL).git@$(RELEASE_TAG)',$(or $(REPO_URL),$(NO_REPO_INFO)))"
+	@printMakeValue   "Arbeitskopie" "make -C $${WORKSPACE_SQ} install"
+	@printMakeHeading "Werkzeuge"
+	@printMakeValue   "$(PROJECTTOOLS_LABEL) ab $(PROJECTTOOLS_MIN)" "$$($(DEV_TOOLS) command projecttools 2>/dev/null || echo '$(NO_DEV_TOOLS)')"
+	@printMakeValue   "$(BASHLIB_LABEL)" "$$($(DEV_TOOLS) command bashlib 2>/dev/null || echo '$(NO_DEV_TOOLS)')"
+	@printMakeHeading "Werkzeuge selbst entwickeln"
+	@$(call tool_checkout,PROJECT_TOOLS,$(PROJECTTOOLS_PACKAGE)); printMakeValue "$(PROJECTTOOLS_LABEL)" "$$checkout"
+	@$(call tool_checkout,BASH_LIBS,$(BASHLIB_PACKAGE)); printMakeValue "$(BASHLIB_LABEL)" "$$checkout"
+	@printMakeHeading "Links"
+	@printMakeValue   "Repository" "$(or $(REPO_URL),$(NO_REPO_INFO))"
 	@echo
-	@{ echo "## Installieren"; \
-	  echo "Aus Git$(TAB)$(if $(filter http://% https://%,$(firstword $(REPO_URL))),pipx install 'git+$(REPO_URL).git@$(RELEASE_TAG)',$(or $(REPO_URL),$(NO_REPO_INFO)))"; \
-	  echo "Arbeitskopie$(TAB)make -C $${WORKSPACE_SQ} install"; \
-	  echo "## Werkzeuge"; \
-	  cmd=$$($(DEV_TOOLS) command projecttools 2>/dev/null) || cmd="nicht abrufbar: make info"; \
-	  echo "$(PROJECTTOOLS_LABEL) ab $(PROJECTTOOLS_MIN)$(TAB)$$cmd"; \
-	  cmd=$$($(DEV_TOOLS) command bashlib 2>/dev/null) || cmd="nicht abrufbar: make info"; \
-	  echo "$(BASHLIB_LABEL) (Maintainer)$(TAB)$$cmd"; \
-	  echo "## Werkzeuge selbst entwickeln"; \
-	  $(call tool_checkout,PROJECT_TOOLS,$(PROJECTTOOLS_PACKAGE)); echo "$(PROJECTTOOLS_LABEL)$(TAB)$$checkout"; \
-	  $(call tool_checkout,BASH_LIBS,$(BASHLIB_PACKAGE)); echo "$(BASHLIB_LABEL)$(TAB)$$checkout"; \
-	  echo "## Links"; \
-	  echo "Repository$(TAB)$(or $(REPO_URL),$(NO_REPO_INFO))"; } | $(ROWS)
 
 # ─── Precheck ────────────────────────────────────────────────────────────────
 
@@ -156,9 +144,8 @@ precheck:
 ifdef BASHLIB_FROM_PIPX
 	@$(DEV_TOOLS) check bashlib
 else
-	@test -r "$${BASH_LIBS}/version.lib.sh" || { \
-		echo -e "  $(THEME_COLOR_DANGER)✗$(RESET) BASH_LIBS enthält keine lesbare version.lib.sh: $(THEME_COLOR_VALUE)$${BASH_LIBS}$(RESET)" >&2; \
-		exit 1; }
+	@$(STATUS); [[ -r "$${BASH_LIBS}/version.lib.sh" ]] || { \
+		status ✗ "BASH_LIBS enthält keine lesbare version.lib.sh: $${BASH_LIBS}" ERR >&2; exit 1; }
 endif
 
 # Ohne Hilfeeintrag: verlangt ProjectTools in Mindestversion; devtools nennt sonst den
@@ -180,35 +167,34 @@ setup: $(SETUP_STAMPS) ## Bereit zum Entwickeln: .venv, Prüfwerkzeuge, Kataloge
 # Stempeldatei: nur setup legt sie an. Nicht .venv/bin/python als Ziel nehmen; es ist ein Link
 # aufs System-Python und hätte dessen Zeitstempel.
 $(VENV)/.installed: pyproject.toml
-	@command -v $(PYTHON_BOOTSTRAP) >/dev/null || { \
-		echo -e "  $(THEME_COLOR_DANGER)✗$(RESET) $(PYTHON_BOOTSTRAP) fehlt (PYTHON_BOOTSTRAP=… überschreibt)" >&2; exit 1; }
+	@$(STATUS); command -v $(PYTHON_BOOTSTRAP) >/dev/null || { \
+		status ✗ "$(PYTHON_BOOTSTRAP) fehlt (PYTHON_BOOTSTRAP=… überschreibt)" ERR >&2; exit 1; }
 	@test -x $(PYTHON) || $(PYTHON_BOOTSTRAP) -m venv $(VENV)
-	@$(PYTHON) -m pip install -q --disable-pip-version-check -e '.[dev]' || { \
-		echo -e "  $(THEME_COLOR_DANGER)✗$(RESET) Pakete nicht installiert: Netz und Paketindex prüfen" >&2; exit 1; }
+	@$(STATUS); $(PYTHON) -m pip install -q --disable-pip-version-check -e '.[dev]' || { \
+		status ✗ "Pakete nicht installiert: Netz und Paketindex prüfen" ERR >&2; exit 1; }
 	@touch "$@"
-	@echo -e "  $(THEME_COLOR_SUCCESS)✓$(RESET) .venv eingerichtet"
+	@$(STATUS); status ✓ ".venv eingerichtet" OK
 
 # Die .mo sind nicht im Git, damit parallele Tickets nicht an Binärdateien kollidieren; der
 # Paketbau übersetzt sie selbst (setup.py).
 %.mo: %.po $(VENV)/.installed
 	@$(VENV)/bin/pybabel -q compile -i "$<" -o "$@"
-	@echo -e "  $(THEME_COLOR_SUCCESS)✓$(RESET) $@"
+	@$(STATUS); status ✓ "$@" OK
 
 # Editierbar: Änderungen im Checkout wirken ohne Neuinstallation; --force ersetzt eine
 # Release-Installation. Die deutschen Texte liest sie aus dem Quellbaum, deshalb vorher die .mo.
 .PHONY: install
 install: $(CATALOGS) ## clitheme systemweit aus dieser Arbeitskopie statt aus dem Release
-	@command -v pipx >/dev/null || { \
-		echo -e "  $(THEME_COLOR_DANGER)✗$(RESET) pipx fehlt: $(THEME_COLOR_VALUE)https://pipx.pypa.io/$(RESET)" >&2; exit 1; }
+	@$(STATUS); command -v pipx >/dev/null || { \
+		status ✗ "pipx fehlt: https://pipx.pypa.io/" ERR >&2; exit 1; }
 	@pipx install --force -e "$${WORKSPACE}"
 
 # Ohne Hilfeeintrag: Prüf-Targets richten nichts ein, sie melden eine fehlende oder veraltete
 # Einrichtung.
 .PHONY: require-setup
 require-setup:
-	@$(MAKE) --no-print-directory -q $(SETUP_STAMPS) 2>/dev/null || { \
-		echo -e "  $(THEME_COLOR_DANGER)✗$(RESET) Nicht eingerichtet oder veraltet: $(THEME_COLOR_VALUE)make setup$(RESET)" >&2; \
-		exit 1; }
+	@$(STATUS); $(MAKE) --no-print-directory -q $(SETUP_STAMPS) 2>/dev/null || { \
+		status ✗ "Nicht eingerichtet oder veraltet: make setup" ERR >&2; exit 1; }
 
 # ─── Status ──────────────────────────────────────────────────────────────────
 
@@ -239,7 +225,7 @@ lint: require-setup ## Ruff (Lint und Format) und Shellcheck
 	@$(RUFF) check -q src tests
 	@$(RUFF) format -q --check src tests
 	@shellcheck $(SHELL_FILES)
-	@echo -e "  $(THEME_COLOR_SUCCESS)✓$(RESET) Lint sauber"
+	@$(STATUS); status ✓ "Lint sauber" OK
 
 .PHONY: format
 format: require-setup ## Python-Dateien mit Ruff formatieren
@@ -249,30 +235,25 @@ format: require-setup ## Python-Dateien mit Ruff formatieren
 messages: require-setup ## Markierte Texte (_ und N_) zum Vergleich in build/cli_theme.pot
 	@mkdir -p build
 	@$(VENV)/bin/pybabel -q extract -k N_ --no-location -o build/cli_theme.pot src/cli_theme
-	@echo -e "  $(THEME_COLOR_SUCCESS)✓$(RESET) build/cli_theme.pot"
+	@$(STATUS); status ✓ "build/cli_theme.pot" OK
 
 # ─── Versionierung ───────────────────────────────────────────────────────────
 
-# Nach versioning-conventions: Die Version steht nur in pyproject.toml; lesen und erhöhen über
-# BashLib (readProjectVersion, semVerBump).
+# Nach versioning-conventions: Die Version steht nur in pyproject.toml; anzeigen über BashLib
+# (showProjectVersion, showReleaseTags), erhöhen über tag-version (ProjectTools).
 
 ##@ Versionierung
 
 .PHONY: version
-version: precheck ## Aktuelle Version anzeigen (Versionsdatei + git tag) — Maintainer
+version: ## Version in pyproject.toml und letzter Release-Tag
 	@echo
-	@VER=$$($(READ_VERSION)); \
-	 [[ -z "$$VER" ]] && VER='nicht gesetzt'; \
-	 TAG=$$(git describe --tags --abbrev=0 2>/dev/null || echo 'kein Tag'); \
-	 echo "    $(THEME_COLOR_TARGET)version$(RESET)      = $(THEME_COLOR_VALUE)$$VER$(RESET)"; \
-	 echo "    $(THEME_COLOR_TARGET)git tag$(RESET)      = $(THEME_COLOR_VALUE)$$TAG$(RESET)"
+	@showProjectVersion
 	@echo
 
 .PHONY: tags
-tags: ## Letzte 10 Tags mit Message anzeigen
+tags: ## Die letzten 10 Release-Tags mit Nachricht
 	@echo
-	@git tag --sort=-version:refname -n1 | head -10 | \
-	  awk '{printf "    $(THEME_COLOR_TARGET)%-28s$(RESET) $(THEME_COLOR_DESC)%s$(RESET)\n", $$1, substr($$0, index($$0,$$2))}'
+	@showReleaseTags 10
 	@echo
 
 # Sprache von CHANGELOG.md, unabhängig von LANG; sonst schriebe jeder Release den ganzen Changelog
@@ -290,9 +271,9 @@ changelog: require-tools ## Vorschau des Changelogs aus Tags und Commits
 # den Befehl dafür. require-tools vor precheck: ohne ProjectTools bricht ein Release vor dem Bump
 # ab.
 .PHONY: tag-major tag-minor tag-patch
-tag-major: require-tools precheck ## Major-Release {major}, inkompatibel  [MSG="..."] — Maintainer
-tag-minor: require-tools precheck ## Minor-Release {minor}, neue Funktion  [MSG="..."] — Maintainer
-tag-patch: require-tools precheck ## Patch-Release {patch}, Fehlerbehebung  [MSG="..."] — Maintainer
+tag-major: require-tools precheck ## Major-Release {major}, inkompatibel  [MSG="..."]
+tag-minor: require-tools precheck ## Minor-Release {minor}, neue Funktion  [MSG="..."]
+tag-patch: require-tools precheck ## Patch-Release {patch}, Fehlerbehebung  [MSG="..."]
 tag-major tag-minor tag-patch:
 	@tag-version "$(patsubst tag-%,%,$@)" --message "$${MSG:-}"
 	@LANGUAGE="$${CHANGELOG_LANGUAGE}" changelog --commit
