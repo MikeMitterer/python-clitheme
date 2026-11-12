@@ -49,10 +49,13 @@ def test_use_saves_choice_for_new_processes(sandbox, cache):
 
 def test_cli_theme_wins_over_saved_choice(sandbox, cache):
     """CLI_THEME geht vor; use speichert trotzdem und weist darauf hin, dass die Wahl so nicht
-    wirkt. Ohne CLI_THEME gilt sie."""
+    wirkt, auch bei ungültigem CLI_THEME mit Exit 0. Ohne CLI_THEME gilt sie."""
+    sandbox.env["CLI_THEME"] = "../evil"
+    result = sandbox.run("use", "night")
+    assert "CLI_THEME=../evil" in result.stdout and "unset CLI_THEME" in result.stdout, result
     sandbox.env["CLI_THEME"] = "night"
     result = sandbox.run("use", "ocean")
-    assert "CLI_THEME" in result.stdout and "unset CLI_THEME" in result.stdout, result.stdout
+    assert "CLI_THEME=night" in result.stdout and "unset CLI_THEME" in result.stdout, result
     assert sandbox.run("path").stdout == f"{sandbox.theme('night')}\n"
     assert active(sandbox.run("list").stdout) == ["night"]
     del sandbox.env["CLI_THEME"]

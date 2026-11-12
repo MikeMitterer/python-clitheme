@@ -3,6 +3,7 @@ auflisten und wählen, Ort nennen, Rollen und Abstände zeigen, für Bash und Ma
 Hilfe und Hinweiszeilen für Makefiles ausgeben."""
 
 import argparse
+import os
 import sys
 from importlib.metadata import version
 from pathlib import Path
@@ -119,7 +120,8 @@ def list_themes(out: Output) -> int:
 
 def use(out: Output, name: str) -> int:
     """Speichert name als Wahl für neue Prozesse; weist darauf hin, wenn CLI_THEME sie
-    überdeckt."""
+    überdeckt. Der Hinweis nennt CLI_THEME wörtlich: auch ein ungültiger Wert überdeckt die
+    gespeicherte Wahl, und die ist dann schon geschrieben."""
     created = select_theme(name)
     out.head(_("Theme"))
     out.row(_("Chosen"), name)
@@ -128,7 +130,7 @@ def use(out: Output, name: str) -> int:
     if theme_origin() == "CLI_THEME":
         out.hint(
             _("CLI_THEME={name} is set and wins over this choice; it takes effect after:").format(
-                name=theme_name()
+                name=os.environ["CLI_THEME"]
             )
         )
         out.write(Text(out.indent("i_hint")) + Text("unset CLI_THEME", style=out.styles["val"]))
