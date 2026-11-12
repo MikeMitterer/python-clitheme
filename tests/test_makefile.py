@@ -265,16 +265,36 @@ def test_hints_without_remote_show_repo_info_replacement(tmp_path):
     assert rows["Aus Git"] == rows["Repository"] == replacement
 
 
+def minimal_path(folder: Path, *extra: str) -> str:
+    """PATH mit den Grundbefehlen für make hints und den Befehlen extra, ohne devtools."""
+    bin_dir = folder / "tools"
+    bin_dir.mkdir()
+    for tool in ("bash", "git", "sed", "tr", "wc", "grep", "basename", *extra):
+        (bin_dir / tool).symlink_to(shutil.which(tool))
+    return str(bin_dir)
+
+
 def test_hints_without_repo_info_point_to_require_tools(tmp_path):
     """Fehlt repo-info, verweist make hints auf require-tools, statt leere Zeilen zu zeigen."""
     checkout = scratch_repo(tmp_path)
     git(checkout, "remote", "add", "origin", "https://github.com/Example/scratch.git")
-    bin_dir = tmp_path / "tools"
-    bin_dir.mkdir()
-    for tool in ("bash", "git", "sed", "tr", "wc", "grep", "basename"):
-        (bin_dir / tool).symlink_to(shutil.which(tool))
-    rows = hint_rows(checkout, str(bin_dir))
+    rows = hint_rows(checkout, minimal_path(tmp_path))
     assert rows["Aus Git"] == rows["Repository"] == "nicht abrufbar: make require-tools"
+
+
+def test_hints_point_tools_to_setup(tmp_path):
+    """Die Werkzeuge richtet make setup ein; make hints nennt dafür keinen Installationsbefehl
+    und keinen Ersatz „nicht abrufbar“, auch nicht ohne devtools im PATH."""
+    for name in ("own", "without-devtools"):
+        folder = tmp_path / name
+        folder.mkdir()
+        checkout = scratch_repo(folder)
+        git(checkout, "remote", "add", "origin", "https://github.com/Example/scratch.git")
+        path = os.environ["PATH"] if name == "own" else minimal_path(folder, "repo-info")
+        rows = hint_rows(checkout, path)
+        tools = [label for label in rows if "ProjectTools" in label and "BashLib" in label]
+        assert len(tools) == 1 and rows[tools[0]] == "make setup", rows
+        assert not any(value.startswith("nicht abrufbar") for value in rows.values()), rows
 
 
 def test_makefile_prints_only_through_bashlib():
