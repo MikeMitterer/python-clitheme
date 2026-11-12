@@ -17,22 +17,20 @@ PROJECT_NAME := $(shell basename -- $(WORKSPACE_SQ))
 # oder Apostroph im Checkout-Pfad wertete die Shell sonst aus.
 export WORKSPACE WORKSPACE_SQ PROJECT_NAME MSG
 
-# Release-Tags der pipx-Werkzeuge stehen in .dev-tools.conf.sh; selbst entwickelt: make hints.
-# devtools (Paket mmit-devtools) liest sie, prüft die Mindestversion und nennt den
-# Installationsbefehl. pipx run holt devtools am Tag aus DEVTOOLS_TAG und hält die Umgebung
-# zwischen den Aufrufen; der Tag geht über die Umgebung in die Befehle, nicht als Text.
-# --quiet: ohne die Warnung, wenn devtools zusätzlich installiert ist; Fehler bleiben.
+# Release-Tags der Werkzeuge und von DevTools selbst stehen in .dev-tools.conf.sh; selbst
+# entwickelt: make hints. Aufgerufen wird das einmal je Rechner installierte devtools (Starter);
+# es gibt an DEVTOOLS_TAG weiter, wenn dieser abweicht (Konzept DevTools T-20). Mit --project
+# installiert und prüft es die Werkzeuge in .tools/ dieses Checkouts.
 include .dev-tools.conf.sh
-export DEVTOOLS_SPEC := git+https://github.com/MikeMitterer/python-devtools.git@$(DEVTOOLS_TAG)
-DEV_TOOLS = pipx run --quiet --spec "$$DEVTOOLS_SPEC" devtools
+DEV_TOOLS := devtools --project
 PROJECTTOOLS_MIN := $(patsubst v%,%,$(firstword $(subst +, ,$(PROJECTTOOLS_TAG))))
 
-# BashLib ist Voraussetzung (help, info, hints, version, Statuszeilen): ein von außen gesetztes
-# BASH_LIBS geht vor, sonst bashlib-path aus der pipx-Installation; nur deren Version prüft
-# devtools.
+# Werkzeuge aus .tools/ im Checkout (make setup): ProjectTools-Befehle vorn im PATH. BashLib ist
+# Voraussetzung (help, info, hints, version, Statuszeilen): ein von außen gesetztes BASH_LIBS geht
+# vor, sonst die aus .tools/; ein global installiertes zählt nicht (DevTools T-20, q-12).
+export PATH := $(WORKSPACE)/.tools/bin:$(PATH)
 ifndef BASH_LIBS
-BASH_LIBS := $(shell bashlib-path 2>/dev/null)
-BASHLIB_FROM_PIPX := yes
+BASH_LIBS := $(shell $(WORKSPACE_SQ)/.tools/bin/bashlib-path 2>/dev/null)
 endif
 export BASH_LIBS
 
@@ -44,7 +42,8 @@ RUFF   := $(VENV)/bin/ruff
 # Was setup herstellt und require-setup prüft: die .venv und die übersetzten Kataloge (.mo).
 CATALOGS := $(patsubst %.po,%.mo,$(wildcard src/cli_theme/locales/*/LC_MESSAGES/*.po))
 SETUP_STAMPS := $(VENV)/.installed $(CATALOGS)
-SHELL_FILES := .githooks/pre-commit .dev-tools.conf.sh .docs-check.conf.sh .repo-status.conf.sh
+SHELL_FILES := .githooks/pre-commit scripts/build-check.sh .dev-tools.conf.sh .docs-check.conf.sh \
+	.repo-status.conf.sh
 
 # ─── Ausgabe ─────────────────────────────────────────────────────────────────
 
@@ -62,6 +61,11 @@ STATUS = status() { \
 	if [[ -r "$${BASH_LIBS}/cli.lib.sh" ]] && source "$${BASH_LIBS}/cli.lib.sh" 2>/dev/null; \
 	then printThemeStatus "$$@"; else printf '  %s %s\n' "$$1" "$$2"; fi; }
 
+# Bricht ab, wenn make.lib.sh fehlt; vor make setup gibt es BashLib noch nicht. Wie im Makefile
+# von ProjectTools. Im Rezept als erste Zeile: @$(REQUIRE_MAKE_LIB)
+REQUIRE_MAKE_LIB = $(STATUS); [[ -r "$${BASH_LIBS}/make.lib.sh" ]] || { \
+	status ✗ "BashLib fehlt, erst einrichten: make setup" ERR >&2; exit 1; }
+
 # Liste der Makefiles unausgewertet über die Umgebung.
 export HELP_FILES = $(value MAKEFILE_LIST)
 
@@ -77,12 +81,14 @@ help info hints version tags: export CLITHEME_EXPORT = $(clitheme_export)
 # showMakeTargets mit „<jetzt> → <danach>“.
 .PHONY: help
 help: ## Alle verfügbaren Befehle anzeigen
+	@$(REQUIRE_MAKE_LIB)
 	@showMakeHeader "$${PROJECT_NAME}"
 	@echo
 	@showMakeTargets $${HELP_FILES}
 
 .PHONY: info
 info: ## Umgebung, Pfade und Werkzeugversionen anzeigen
+	@$(REQUIRE_MAKE_LIB)
 	@echo
 	@printMakeValue PROJECT_NAME     "$${PROJECT_NAME}"
 	@printMakeValue WORKSPACE        "$${WORKSPACE}"
@@ -95,7 +101,7 @@ info: ## Umgebung, Pfade und Werkzeugversionen anzeigen
 	@# Stand gehen einzeln an printMakeValue, so stehen sie in den Spalten des Themes.
 	@set -o pipefail; $(DEV_TOOLS) status | while read -r name value; do \
 		[[ -z "$$name" ]] || printMakeValue "$$name" "$$value"; done || \
-		printMakeValue "Stand" "nicht abrufbar (pipx run devtools)"
+		printMakeValue "Stand" "nicht abrufbar: devtools starter"
 	@echo
 
 # Repo-Adresse (https) und letzter Release-Tag (v[0-9]*) über repo-info aus ProjectTools; es
@@ -121,6 +127,7 @@ NO_DEV_TOOLS := nicht abrufbar: make info
 
 .PHONY: hints
 hints: ## Installationsbefehle, Werkzeuge und Links zum Kopieren anzeigen
+	@$(REQUIRE_MAKE_LIB)
 	@printMakeHeading "Installieren"
 	@printMakeValue   "Aus Git" "$(if $(filter http://% https://%,$(firstword $(REPO_URL))),pipx install 'git+$(REPO_URL).git@$(RELEASE_TAG)',$(or $(REPO_URL),$(NO_REPO_INFO)))"
 	@printMakeValue   "Arbeitskopie" "make -C $${WORKSPACE_SQ} install"
@@ -136,20 +143,16 @@ hints: ## Installationsbefehle, Werkzeuge und Links zum Kopieren anzeigen
 
 # ─── Precheck ────────────────────────────────────────────────────────────────
 
-# Ohne Hilfeeintrag: läuft vor version und tag-*. Verlangt BashLib in Mindestversion; devtools
-# nennt sonst den Installationsbefehl. Ein von außen gesetztes BASH_LIBS (etwa eine
-# Arbeitskopie) prüft es nur auf Lesbarkeit.
+# Ohne Hilfeeintrag: läuft vor tag-*. Verlangt eine lesbare BashLib und die Version aus
+# .dev-tools.conf.sh, auch bei BASH_LIBS von außen; nennt sonst den nächsten Schritt.
 .PHONY: precheck
 precheck:
-ifdef BASHLIB_FROM_PIPX
-	@$(DEV_TOOLS) check bashlib
-else
 	@$(STATUS); [[ -r "$${BASH_LIBS}/version.lib.sh" ]] || { \
-		status ✗ "BASH_LIBS enthält keine lesbare version.lib.sh: $${BASH_LIBS}" ERR >&2; exit 1; }
-endif
+		status ✗ "BASH_LIBS enthält keine lesbare version.lib.sh: make setup" ERR >&2; exit 1; }
+	@$(DEV_TOOLS) check bashlib
 
-# Ohne Hilfeeintrag: verlangt ProjectTools in Mindestversion; devtools nennt sonst den
-# Installationsbefehl.
+# Ohne Hilfeeintrag: verlangt ProjectTools in der Version aus .dev-tools.conf.sh; devtools nennt
+# sonst den Installationsbefehl.
 .PHONY: require-tools
 require-tools:
 	@$(DEV_TOOLS) check projecttools
@@ -167,10 +170,12 @@ install: $(CATALOGS) ## clitheme systemweit aus dieser Arbeitskopie statt aus de
 	@pipx install --force -e "$${WORKSPACE}"
 
 # Der einzige Einrichtungsweg, auch für agent-lessons (worktree_setup). Wiederholbar: die .venv
-# gleicht er nur ab, wenn pyproject.toml neuer ist als die Stempeldatei.
+# gleicht er nur ab, wenn pyproject.toml neuer ist als die Stempeldatei. Die Werkzeuge kommen
+# nach .tools/ im Checkout; außerhalb ändert setup nichts, auch nicht in parallelen Worktrees.
 .PHONY: setup
-setup: $(SETUP_STAMPS) ## Bereit zum Entwickeln: .venv, Prüfwerkzeuge, Kataloge, Git-Hooks
+setup: $(SETUP_STAMPS) ## Bereit zum Entwickeln: .venv, Werkzeuge in .tools/, Kataloge, Git-Hooks
 	@git config core.hooksPath .githooks   # pre-commit: make docs-check
+	@$(DEV_TOOLS) install
 
 # Stempeldatei: nur setup legt sie an. Nicht .venv/bin/python als Ziel nehmen; es ist ein Link
 # aufs System-Python und hätte dessen Zeitstempel.
@@ -178,7 +183,9 @@ $(VENV)/.installed: pyproject.toml
 	@$(STATUS); command -v $(PYTHON_BOOTSTRAP) >/dev/null || { \
 		status ✗ "$(PYTHON_BOOTSTRAP) fehlt (PYTHON_BOOTSTRAP=… überschreibt)" ERR >&2; exit 1; }
 	@test -x $(PYTHON) || $(PYTHON_BOOTSTRAP) -m venv $(VENV)
-	@$(STATUS); $(PYTHON) -m pip install -q --disable-pip-version-check -e '.[dev]' || { \
+	@# Über devtools exec: Mit rechnerlokaler Zuordnung kämen Git-Abhängigkeiten aus den lokalen
+	@# Repos, auch ungepusht.
+	@$(STATUS); devtools exec -- $(PYTHON) -m pip install -q --disable-pip-version-check -e '.[dev]' || { \
 		status ✗ "Pakete nicht installiert: Netz und Paketindex prüfen" ERR >&2; exit 1; }
 	@touch "$@"
 	@$(STATUS); status ✓ ".venv eingerichtet" OK
@@ -237,6 +244,24 @@ messages: require-setup ## Markierte Texte (_ und N_) zum Vergleich in build/cli
 	@$(VENV)/bin/pybabel -q extract -k N_ --no-location -o build/cli_theme.pot src/cli_theme
 	@$(STATUS); status ✓ "build/cli_theme.pot" OK
 
+# ─── Paket ───────────────────────────────────────────────────────────────────
+
+##@ Paket
+
+# Paket für externe User: Wheel und sdist unter dist/; devtools prüft danach die Metadaten auf
+# lokale Pfade (Fehler) und ungepushte Git-Tags (Hinweis), Konzept DevTools T-20.
+.PHONY: build
+build: require-setup ## Wheel und sdist für externe User unter dist/ bauen und prüfen
+	@rm -rf dist
+	@out=$$($(PYTHON) -m build --outdir dist . 2>&1) || { printf '%s\n' "$$out" >&2; \
+		$(STATUS); status ✗ "Paket nicht gebaut: Netz und Paketindex prüfen" ERR >&2; exit 1; }
+	@$(DEV_TOOLS) check-dist dist/*
+
+# Wie ein externer User oder CI: frische venv, ohne rechnerlokale Zuordnung.
+.PHONY: build-check
+build-check: ## Gebautes Paket in frischer Umgebung ohne lokale Repos installieren
+	@scripts/build-check.sh
+
 # ─── Versionierung ───────────────────────────────────────────────────────────
 
 # Nach versioning-conventions: Die Version steht nur in pyproject.toml; anzeigen über BashLib
@@ -246,12 +271,14 @@ messages: require-setup ## Markierte Texte (_ und N_) zum Vergleich in build/cli
 
 .PHONY: version
 version: ## Version in pyproject.toml und letzter Release-Tag
+	@$(REQUIRE_MAKE_LIB)
 	@echo
 	@showProjectVersion
 	@echo
 
 .PHONY: tags
 tags: ## Die letzten 10 Release-Tags mit Nachricht
+	@$(REQUIRE_MAKE_LIB)
 	@echo
 	@showReleaseTags 10
 	@echo
