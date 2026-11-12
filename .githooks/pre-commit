@@ -31,9 +31,17 @@ if [[ -n "${GIT_INDEX_FILE:-}" && "${GIT_INDEX_FILE}" != /* ]]; then
     export GIT_INDEX_FILE="${ROOT}/${GIT_INDEX_FILE}"
 fi
 
+# Werkzeuge (make, devtools, pipx, pip) laufen ohne die Git-Variablen des Hooks: git setzt
+# für ihn GIT_INDEX_FILE, und ein git-Aufruf, mit dem devtools ein Werkzeug holt, schriebe
+# sonst in den Index dieses Repositorys (T-37).
+without_git() {
+    env -u GIT_INDEX_FILE -u GIT_DIR -u GIT_WORK_TREE -u GIT_OBJECT_DIRECTORY \
+        -u GIT_COMMON_DIR "$@"
+}
+
 # Ohne ProjectTools nur warnen: make check bleibt die harte Grenze, ein Commit
 # auf einem Rechner ohne die Werkzeuge soll nicht daran scheitern.
-if ! make --no-print-directory -s require-tools 2>/dev/null; then
+if ! without_git make --no-print-directory -s require-tools 2>/dev/null; then
     echo "  ⚠ ProjectTools fehlt oder ist zu alt — Doku nicht geprüft (make hints)"
     exit 0
 fi

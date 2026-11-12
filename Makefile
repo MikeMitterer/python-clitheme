@@ -23,6 +23,10 @@ export WORKSPACE WORKSPACE_SQ PROJECT_NAME MSG
 # installiert und prüft es die Werkzeuge in .tools/ dieses Checkouts.
 include .dev-tools.conf.sh
 DEV_TOOLS := devtools --project
+# Bricht ab, wenn der Starter fehlt, und nennt seinen Installationsbefehl mit Quelle und Tag aus
+# .dev-tools.conf.sh. Im Rezept vor jedem Aufruf von devtools: @$(REQUIRE_STARTER); …
+REQUIRE_STARTER = $(STATUS); command -v devtools >/dev/null || { \
+	status ✗ "devtools fehlt: pipx install '$(DEVTOOLS_SOURCE)@$(DEVTOOLS_TAG)'" ERR >&2; exit 1; }
 PROJECTTOOLS_MIN := $(patsubst v%,%,$(firstword $(subst +, ,$(PROJECTTOOLS_TAG))))
 
 # Werkzeuge aus .tools/ im Checkout (make setup): ProjectTools-Befehle vorn im PATH. BashLib ist
@@ -149,13 +153,13 @@ hints: ## Installationsbefehle, Werkzeuge und Links zum Kopieren anzeigen
 precheck:
 	@$(STATUS); [[ -r "$${BASH_LIBS}/version.lib.sh" ]] || { \
 		status ✗ "BASH_LIBS enthält keine lesbare version.lib.sh: make setup" ERR >&2; exit 1; }
-	@$(DEV_TOOLS) check bashlib
+	@$(REQUIRE_STARTER); $(DEV_TOOLS) check bashlib
 
 # Ohne Hilfeeintrag: verlangt ProjectTools in der Version aus .dev-tools.conf.sh; devtools nennt
 # sonst den Installationsbefehl.
 .PHONY: require-tools
 require-tools:
-	@$(DEV_TOOLS) check projecttools
+	@$(REQUIRE_STARTER); $(DEV_TOOLS) check projecttools
 
 # ─── Setup ───────────────────────────────────────────────────────────────────
 
@@ -175,11 +179,12 @@ install: $(CATALOGS) ## clitheme systemweit aus dieser Arbeitskopie statt aus de
 .PHONY: setup
 setup: $(SETUP_STAMPS) ## Bereit zum Entwickeln: .venv, .tools/, Kataloge, Git-Hooks
 	@git config core.hooksPath .githooks   # pre-commit: make docs-check
-	@$(DEV_TOOLS) install
+	@$(REQUIRE_STARTER); $(DEV_TOOLS) install
 
 # Stempeldatei: nur setup legt sie an. Nicht .venv/bin/python als Ziel nehmen; es ist ein Link
 # aufs System-Python und hätte dessen Zeitstempel.
 $(VENV)/.installed: pyproject.toml
+	@$(REQUIRE_STARTER)
 	@$(STATUS); command -v $(PYTHON_BOOTSTRAP) >/dev/null || { \
 		status ✗ "$(PYTHON_BOOTSTRAP) fehlt (PYTHON_BOOTSTRAP=… überschreibt)" ERR >&2; exit 1; }
 	@test -x $(PYTHON) || $(PYTHON_BOOTSTRAP) -m venv $(VENV)
@@ -255,7 +260,7 @@ build: require-setup ## Wheel und sdist für externe User unter dist/ bauen und 
 	@rm -rf dist
 	@out=$$($(PYTHON) -m build --outdir dist . 2>&1) || { printf '%s\n' "$$out" >&2; \
 		$(STATUS); status ✗ "Paket nicht gebaut: Netz und Paketindex prüfen" ERR >&2; exit 1; }
-	@$(DEV_TOOLS) check-dist dist/*
+	@$(REQUIRE_STARTER); $(DEV_TOOLS) check-dist dist/*
 
 # Wie ein externer User oder CI: frische venv, ohne rechnerlokale Zuordnung.
 .PHONY: build-check
