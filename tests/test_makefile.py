@@ -109,24 +109,123 @@ def test_install_target_in_help_before_setup(tmp_path):
     assert all(len(line) <= 100 for line in lines), max(lines, key=len)
 
 
-def test_install_uses_pipx_force_editable_with_absolute_path(tmp_path):
-    """make install ruft pipx install --force -e mit dem absoluten Checkout-Pfad, auch wenn er
-    Leerzeichen, Apostroph und $(…) enthält."""
+def fake_commands(folder: Path, devtools: bool = True, installed: str = "") -> Path:
+    """pipx- und devtools-Ersatz in folder/fake-bin; jeder Aufruf hängt seine Argumente an
+    folder/<name>-calls an. devtools exec -- … führt den Befehl aus, pipx list --short gibt
+    installed aus, und pipx install git+…python-devtools… legt devtools an."""
+    bin_dir = folder / "fake-bin"
+    bin_dir.mkdir()
+    devtools_script = folder / "devtools-script"
+    devtools_script.write_text(
+        f"#!/bin/sh\nprintf '%s\\n' \"$@\" ::end >> '{folder / 'devtools-calls'}'\n"
+        'shift 2\nexec "$@"\n'
+    )
+    devtools_script.chmod(0o755)
+    (bin_dir / "pipx").write_text(
+        f"#!/bin/sh\nprintf '%s\\n' \"$@\" ::end >> '{folder / 'pipx-calls'}'\n"
+        f"[ \"$1 $2\" = \"list --short\" ] && printf '%s' '{installed}'\n"
+        f"case \"$*\" in *python-devtools*) cp '{devtools_script}' '{bin_dir}/devtools';; esac\n"
+    )
+    (bin_dir / "pipx").chmod(0o755)
+    if devtools:
+        shutil.copy(devtools_script, bin_dir / "devtools")
+    return bin_dir
+
+
+def calls(path: Path) -> list[list[str]]:
+    """Aufrufe eines Ersatzbefehls aus fake_commands, je Aufruf die Argumente."""
+    if not path.exists():
+        return []
+    result, current = [], []
+    for line in path.read_text().splitlines():
+        if line == "::end":
+            result.append(current)
+            current = []
+        else:
+            current.append(line)
+    return result
+
+
+def run_make(checkout: Path, target: str, env: dict[str, str]) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [shutil.which("make"), "--no-print-directory", "-C", str(checkout), target],
+        capture_output=True,
+        text=True,
+        env=env,
+        check=False,
+    )
+
+
+def test_install_runs_pipx_through_devtools_exec_with_absolute_path(tmp_path):
+    """make install ruft über devtools exec (Zuordnung der lokalen Repos) pipx install --force -e
+    mit dem absoluten Checkout-Pfad, auch wenn er Leerzeichen, Apostroph und $(…) enthält."""
     checkout = tmp_path / "it's $(uname) dir"
     checkout.mkdir()
     for name in ("Makefile", ".dev-tools.conf.sh"):
         shutil.copy(ROOT / name, checkout / name)
     env = isolated_env(tmp_path)
-    env["PATH"] = f"{fake_pipx(tmp_path)}{os.pathsep}{env['PATH']}"
-    subprocess.run(
-        ["make", "--no-print-directory", "-C", str(checkout), "install"],
-        capture_output=True,
-        text=True,
-        env=env,
-        check=True,
-    )
-    args = (tmp_path / "args").read_text().splitlines()
-    assert args == ["install", "--force", "-e", str(checkout)], args
+    env["PATH"] = f"{fake_commands(tmp_path)}{os.pathsep}{env['PATH']}"
+    result = run_make(checkout, "install", env)
+    assert result.returncode == 0, result.stderr
+    assert calls(tmp_path / "devtools-calls") == [
+        ["exec", "--", "pipx", "install", "--force", "-e", str(checkout)]
+    ]
+    assert calls(tmp_path / "pipx-calls") == [["install", "--force", "-e", str(checkout)]]
+
+
+def test_install_without_devtools_installs_starter_first(tmp_path):
+    """Fehlt devtools im PATH, installiert make install zuerst den Starter mit Quelle und Tag aus
+    .dev-tools.conf.sh und danach die Arbeitskopie."""
+    checkout = tmp_path / "checkout"
+    checkout.mkdir()
+    for name in ("Makefile", ".dev-tools.conf.sh"):
+        shutil.copy(ROOT / name, checkout / name)
+    config = (ROOT / ".dev-tools.conf.sh").read_text()
+    source = re.search(r"(?m)^DEVTOOLS_SOURCE=(.*)$", config).group(1)
+    tag = re.search(r"(?m)^DEVTOOLS_TAG=(.*)$", config).group(1)
+    env = isolated_env(tmp_path)
+    path = minimal_path(tmp_path, "cp", "dirname")
+    env["PATH"] = f"{fake_commands(tmp_path, devtools=False)}{os.pathsep}{path}"
+    result = run_make(checkout, "install", env)
+    assert result.returncode == 0, result.stderr
+    assert calls(tmp_path / "pipx-calls") == [
+        ["install", f"{source}@{tag}"],
+        ["install", "--force", "-e", str(checkout)],
+    ]
+
+
+def test_install_in_linked_worktree_names_main_checkout(tmp_path):
+    """Im verknüpften Worktree bricht make install vor jeder Installation ab und nennt den
+    Hauptcheckout; ein Worktree verschwindet beim Aufräumen."""
+    checkout = scratch_repo(tmp_path)
+    worktree = tmp_path / "worktree"
+    git(checkout, "worktree", "add", "-q", "--detach", str(worktree))
+    env = isolated_env(tmp_path)
+    env["PATH"] = f"{fake_commands(tmp_path)}{os.pathsep}{env['PATH']}"
+    result = run_make(worktree, "install", env)
+    assert result.returncode != 0
+    assert f"make -C '{checkout}' install" in result.stderr, result.stderr
+    assert calls(tmp_path / "pipx-calls") == []
+
+
+def test_uninstall_removes_package_or_says_not_installed(tmp_path):
+    """make uninstall entfernt mmit-clitheme über pipx; ist es nicht installiert, sagt es das und
+    endet mit Exit 0."""
+    for name, installed in (("installed", "mmit-clitheme 0.8.1\n"), ("missing", "other 1.0\n")):
+        folder = tmp_path / name
+        folder.mkdir()
+        checkout = folder / "checkout"
+        checkout.mkdir()
+        for file in ("Makefile", ".dev-tools.conf.sh", "pyproject.toml"):
+            shutil.copy(ROOT / file, checkout / file)
+        env = isolated_env(folder)
+        env["PATH"] = f"{fake_commands(folder, installed=installed)}{os.pathsep}{env['PATH']}"
+        result = run_make(checkout, "uninstall", env)
+        assert result.returncode == 0, result.stderr
+        removed = ["uninstall", "mmit-clitheme"] in calls(folder / "pipx-calls")
+        assert removed == (name == "installed"), calls(folder / "pipx-calls")
+        if name == "missing":
+            assert "nicht installiert" in result.stdout + result.stderr
 
 
 def test_install_without_pipx_names_installation(tmp_path):

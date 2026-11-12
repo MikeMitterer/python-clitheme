@@ -47,6 +47,8 @@ RUFF   := $(VENV)/bin/ruff
 # Was setup herstellt und require-setup prüft: die .venv und die übersetzten Kataloge (.mo).
 CATALOGS := $(patsubst %.po,%.mo,$(wildcard src/cli_theme/locales/*/LC_MESSAGES/*.po))
 SETUP_STAMPS := $(VENV)/.installed $(CATALOGS)
+# Paketname aus pyproject.toml, für pipx (uninstall).
+PACKAGE := $(shell sed -n 's/^name = "\(.*\)"$$/\1/p' pyproject.toml 2>/dev/null)
 SHELL_FILES := .githooks/pre-commit scripts/build-check.sh .dev-tools.conf.sh .docs-check.conf.sh \
 	.repo-status.conf.sh
 
@@ -163,13 +165,31 @@ require-tools:
 
 ##@ Setup
 
-# Editierbar: Änderungen im Checkout wirken ohne Neuinstallation; --force ersetzt eine
-# Release-Installation. Die deutschen Texte liest sie aus dem Quellbaum, deshalb vorher die .mo.
+# Nach Konzept DevTools T-43: editierbar, Änderungen im Checkout wirken ohne Neuinstallation;
+# --force ersetzt eine Release-Installation. Über devtools exec kommen Git-Abhängigkeiten mit
+# rechnerlokaler Zuordnung aus den lokalen Repos, sonst von GitHub. Die deutschen Texte liest
+# die Installation aus dem Quellbaum, deshalb vorher die .mo. Vor den Katalogen: Hauptcheckout
+# und Starter, denn die .mo verlangen die .venv und die wiederum devtools.
 .PHONY: install
-install: $(CATALOGS) ## clitheme systemweit aus dieser Arbeitskopie statt aus dem Release
+install: require-main-checkout install-starter $(CATALOGS) ## clitheme für den User aus dieser Arbeitskopie installieren
+	@devtools exec -- pipx install --force -e "$${WORKSPACE}"
+
+# Ohne Hilfeeintrag: install nur im Hauptcheckout; ein Worktree verschwindet beim Aufräumen und
+# hinterließe eine kaputte Installation. Ohne Git (Kopie des Makefiles) gibt es nichts zu prüfen.
+.PHONY: require-main-checkout
+require-main-checkout:
+	@$(STATUS); common=$$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0; \
+		[[ "$$(git rev-parse --path-format=absolute --git-dir)" == "$$common" ]] || { \
+		main=$$(dirname "$$common" | sed "s/'/'\\\\''/g"); \
+		status ✗ "make install nur im Hauptcheckout: make -C '$$main' install" ERR >&2; exit 1; }
+
+# Ohne Hilfeeintrag: Fehlt der Starter, installiert install ihn einmal je Rechner mit Quelle und
+# Tag aus .dev-tools.conf.sh (Konzept DevTools T-43); die übrigen Targets nennen nur den Befehl.
+.PHONY: install-starter
+install-starter:
 	@$(STATUS); command -v pipx >/dev/null || { \
 		status ✗ "pipx fehlt: https://pipx.pypa.io/" ERR >&2; exit 1; }
-	@pipx install --force -e "$${WORKSPACE}"
+	@command -v devtools >/dev/null || pipx install '$(DEVTOOLS_SOURCE)@$(DEVTOOLS_TAG)'
 
 # Der einzige Einrichtungsweg, auch für agent-lessons (worktree_setup). Wiederholbar: die .venv
 # gleicht er nur ab, wenn pyproject.toml neuer ist als die Stempeldatei. Die Werkzeuge kommen
@@ -178,6 +198,13 @@ install: $(CATALOGS) ## clitheme systemweit aus dieser Arbeitskopie statt aus de
 setup: $(SETUP_STAMPS) ## Bereit zum Entwickeln: .venv, .tools/, Kataloge, Git-Hooks
 	@git config core.hooksPath .githooks   # pre-commit: make docs-check
 	@$(REQUIRE_STARTER); $(DEV_TOOLS) install
+
+.PHONY: uninstall
+uninstall: ## clitheme für den User entfernen (Gegenstück zu install)
+	@$(STATUS); command -v pipx >/dev/null || { \
+		status ✗ "pipx fehlt: https://pipx.pypa.io/" ERR >&2; exit 1; }
+	@$(STATUS); if pipx list --short | grep -q '^$(PACKAGE) '; then pipx uninstall '$(PACKAGE)'; \
+		else status ✓ "$(PACKAGE) ist nicht installiert" OK; fi
 
 # Stempeldatei: nur setup legt sie an. Nicht .venv/bin/python als Ziel nehmen; es ist ein Link
 # aufs System-Python und hätte dessen Zeitstempel.
@@ -254,7 +281,7 @@ messages: require-setup ## Markierte Texte (_ und N_) zum Vergleich in build/cli
 # Paket für externe User: Wheel und sdist unter dist/; devtools prüft danach die Metadaten auf
 # lokale Pfade (Fehler) und ungepushte Git-Tags (Hinweis), Konzept DevTools T-20.
 .PHONY: build
-build: require-setup ## Wheel und sdist für externe User unter dist/ bauen und prüfen
+build: $(SETUP_STAMPS) ## Wheel und sdist für externe User unter dist/ bauen und prüfen
 	@rm -rf dist
 	@out=$$($(PYTHON) -m build --outdir dist . 2>&1) || { printf '%s\n' "$$out" >&2; \
 		$(STATUS); status ✗ "Paket nicht gebaut: Netz und Paketindex prüfen" ERR >&2; exit 1; }
