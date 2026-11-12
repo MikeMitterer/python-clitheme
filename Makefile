@@ -203,7 +203,7 @@ setup: $(SETUP_STAMPS) ## Bereit zum Entwickeln: .venv, .tools/, Kataloge, Git-H
 uninstall: ## clitheme für den User entfernen (Gegenstück zu install)
 	@$(STATUS); command -v pipx >/dev/null || { \
 		status ✗ "pipx fehlt: https://pipx.pypa.io/" ERR >&2; exit 1; }
-	@$(STATUS); if pipx list --short | grep -q '^$(PACKAGE) '; then pipx uninstall '$(PACKAGE)'; \
+	@$(STATUS); if pipx list --short 2>/dev/null | grep -q '^$(PACKAGE) '; then pipx uninstall '$(PACKAGE)'; \
 		else status ✓ "$(PACKAGE) ist nicht installiert" OK; fi
 
 # Stempeldatei: nur setup legt sie an. Nicht .venv/bin/python als Ziel nehmen; es ist ein Link

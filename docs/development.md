@@ -76,24 +76,29 @@ kommen, etwa für andere Projekte auf dem Rechner:
 make install
 ```
 
-`install` installiert den Checkout über pipx editierbar
-(`pipx install --force -e`); Änderungen wirken ohne Neuinstallation, und eine
-vorhandene Release-Installation wird ersetzt. Eine Installation von 0.5 und
-früher heißt noch `mmit-cli-theme` und bringt den Befehl `cli-theme` mit, den
-auch `mmit-clitheme` liefert; sie einmal mit `pipx uninstall mmit-cli-theme`
-entfernen. Zurück zum Release geht es mit
-dem Installationsbefehl aus dem README. Weil die editierbare Installation die
+`install` installiert den Checkout über pipx editierbar (`devtools exec --
+pipx install --force -e`); Änderungen wirken ohne Neuinstallation, und eine
+vorhandene Release-Installation wird ersetzt. Über `devtools exec` kommen
+Git-Abhängigkeiten mit rechnerlokaler Zuordnung aus den lokalen Repos, sonst
+von GitHub. Fehlt `devtools`, installiert `install` zuerst den Starter aus
+`.dev-tools.conf.sh`. Nur im Hauptcheckout: In einem verknüpften Worktree
+bricht `install` ab und nennt den Befehl für den Hauptcheckout. `make
+uninstall` entfernt die Installation wieder. Eine Installation von 0.5 und
+früher heißt noch `mmit-cli-theme` und bringt den Befehl `cli-theme` mit,
+den auch `mmit-clitheme` liefert; sie einmal mit `pipx uninstall
+mmit-cli-theme` entfernen. Zurück zum Release geht es mit dem
+Installationsbefehl aus dem README. Weil die editierbare Installation die
 deutschen Texte aus dem Quellbaum liest, übersetzt `install` vorher die
 Kataloge wie `setup`. Dafür braucht es Babel aus der `.venv`; auf einem
 frischen Checkout ohne `make setup` richtet `install` deshalb zuerst die
 `.venv` samt Prüfwerkzeugen ein, mit Netzzugriff und entsprechender Dauer.
 
-Ein Paket für externe User baut `make build`: Wheel und sdist unter
-`dist/`; `devtools check-dist` bricht ab, wenn eine Abhängigkeit einen
-lokalen Pfad nennt, und weist auf Tags hin, die es auf GitHub noch nicht
-gibt. `make build-check` installiert das Wheel aus `dist/` wie ein externer
-User in eine frische venv, ohne rechnerlokale Zuordnung, und ruft
-`clitheme --version` auf.
+Ein Paket für externe User baut `make build`: Wheel und sdist unter `dist/`,
+auf einem frischen Checkout richtet es vorher selbst ein; `devtools
+check-dist` bricht ab, wenn eine Abhängigkeit einen lokalen Pfad nennt, und
+weist auf Tags hin, die es auf GitHub noch nicht gibt. `make build-check`
+installiert das Wheel aus `dist/` wie ein externer User in eine frische
+venv, ohne rechnerlokale Zuordnung, und ruft `clitheme --version` auf.
 
 ```bash
 make build
