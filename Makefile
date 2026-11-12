@@ -22,12 +22,13 @@ export WORKSPACE WORKSPACE_SQ PROJECT_NAME MSG
 # es gibt an DEVTOOLS_TAG weiter, wenn dieser abweicht (Konzept DevTools T-20). Mit --project
 # installiert und prüft es die Werkzeuge in .tools/ dieses Checkouts.
 include .dev-tools.conf.sh
-DEV_TOOLS := devtools --project
+# Ohne die Git-Variablen eines Hooks (make docs-check im pre-commit): Ein Starter vor DevTools
+# v0.5.1 gäbe sie an pipx weiter, und pip klonte in den Index dieses Repositorys (T-37, T-41).
+DEV_TOOLS := env -u GIT_INDEX_FILE -u GIT_DIR -u GIT_WORK_TREE devtools --project
 # Bricht ab, wenn der Starter fehlt, und nennt seinen Installationsbefehl mit Quelle und Tag aus
 # .dev-tools.conf.sh. Im Rezept vor jedem Aufruf von devtools: @$(REQUIRE_STARTER); …
 REQUIRE_STARTER = $(STATUS); command -v devtools >/dev/null || { \
 	status ✗ "devtools fehlt: pipx install '$(DEVTOOLS_SOURCE)@$(DEVTOOLS_TAG)'" ERR >&2; exit 1; }
-PROJECTTOOLS_MIN := $(patsubst v%,%,$(firstword $(subst +, ,$(PROJECTTOOLS_TAG))))
 
 # Werkzeuge aus .tools/ im Checkout (make setup): ProjectTools-Befehle vorn im PATH. BashLib ist
 # Voraussetzung (help, info, hints, version, Statuszeilen): ein von außen gesetztes BASH_LIBS geht
@@ -126,9 +127,6 @@ tool_checkout = top=""; [[ -n "$${$(1):-}" ]] && top=$$(git -C "$${$(1)}" rev-pa
 		checkout="pipx install -e '$$(printf '%s' "$$top" | sed "s/'/'\\\\''/g")'"; \
 	else checkout="keine Arbeitskopie über $(1)"; fi
 
-# Installationsbefehle der Werkzeuge nennt devtools mit dem Tag aus .dev-tools.conf.sh.
-NO_DEV_TOOLS := nicht abrufbar: make info
-
 .PHONY: hints
 hints: ## Installationsbefehle, Werkzeuge und Links zum Kopieren anzeigen
 	@$(REQUIRE_MAKE_LIB)
@@ -136,8 +134,8 @@ hints: ## Installationsbefehle, Werkzeuge und Links zum Kopieren anzeigen
 	@printMakeValue   "Aus Git" "$(if $(filter http://% https://%,$(firstword $(REPO_URL))),pipx install 'git+$(REPO_URL).git@$(RELEASE_TAG)',$(or $(REPO_URL),$(NO_REPO_INFO)))"
 	@printMakeValue   "Arbeitskopie" "make -C $${WORKSPACE_SQ} install"
 	@printMakeHeading "Werkzeuge"
-	@printMakeValue   "$(PROJECTTOOLS_LABEL) ab $(PROJECTTOOLS_MIN)" "$$($(DEV_TOOLS) command projecttools 2>/dev/null || echo '$(NO_DEV_TOOLS)')"
-	@printMakeValue   "$(BASHLIB_LABEL)" "$$($(DEV_TOOLS) command bashlib 2>/dev/null || echo '$(NO_DEV_TOOLS)')"
+	@# Die Werkzeuge kommen mit den Tags aus .dev-tools.conf.sh über make setup nach .tools/.
+	@printMakeValue   "$(PROJECTTOOLS_LABEL), $(BASHLIB_LABEL)" "make setup"
 	@printMakeHeading "Werkzeuge selbst entwickeln"
 	@$(call tool_checkout,PROJECT_TOOLS,$(PROJECTTOOLS_PACKAGE)); printMakeValue "$(PROJECTTOOLS_LABEL)" "$$checkout"
 	@$(call tool_checkout,BASH_LIBS,$(BASHLIB_PACKAGE)); printMakeValue "$(BASHLIB_LABEL)" "$$checkout"

@@ -265,16 +265,36 @@ def test_hints_without_remote_show_repo_info_replacement(tmp_path):
     assert rows["Aus Git"] == rows["Repository"] == replacement
 
 
+def minimal_path(folder: Path, *extra: str) -> str:
+    """PATH mit den Grundbefehlen für make hints und den Befehlen extra, ohne devtools."""
+    bin_dir = folder / "tools"
+    bin_dir.mkdir()
+    for tool in ("bash", "git", "sed", "tr", "wc", "grep", "basename", *extra):
+        (bin_dir / tool).symlink_to(shutil.which(tool))
+    return str(bin_dir)
+
+
 def test_hints_without_repo_info_point_to_require_tools(tmp_path):
     """Fehlt repo-info, verweist make hints auf require-tools, statt leere Zeilen zu zeigen."""
     checkout = scratch_repo(tmp_path)
     git(checkout, "remote", "add", "origin", "https://github.com/Example/scratch.git")
-    bin_dir = tmp_path / "tools"
-    bin_dir.mkdir()
-    for tool in ("bash", "git", "sed", "tr", "wc", "grep", "basename"):
-        (bin_dir / tool).symlink_to(shutil.which(tool))
-    rows = hint_rows(checkout, str(bin_dir))
+    rows = hint_rows(checkout, minimal_path(tmp_path))
     assert rows["Aus Git"] == rows["Repository"] == "nicht abrufbar: make require-tools"
+
+
+def test_hints_point_tools_to_setup(tmp_path):
+    """Die Werkzeuge richtet make setup ein; make hints nennt dafür keinen Installationsbefehl
+    und keinen Ersatz „nicht abrufbar“, auch nicht ohne devtools im PATH."""
+    for name in ("own", "without-devtools"):
+        folder = tmp_path / name
+        folder.mkdir()
+        checkout = scratch_repo(folder)
+        git(checkout, "remote", "add", "origin", "https://github.com/Example/scratch.git")
+        path = os.environ["PATH"] if name == "own" else minimal_path(folder, "repo-info")
+        rows = hint_rows(checkout, path)
+        tools = [label for label in rows if "ProjectTools" in label and "BashLib" in label]
+        assert len(tools) == 1 and rows[tools[0]] == "make setup", rows
+        assert not any(value.startswith("nicht abrufbar") for value in rows.values()), rows
 
 
 def test_makefile_prints_only_through_bashlib():
@@ -417,51 +437,61 @@ def test_msg_reaches_tag_unevaluated(tmp_path):
     assert subprocess.run(status, capture_output=True, text=True, check=True).stdout == ""
 
 
-def test_pre_commit_hook_starts_tools_without_git_variables(tmp_path):
-    """Der pre-commit-Hook ruft make require-tools ohne GIT_INDEX_FILE, GIT_DIR und
-    GIT_WORK_TREE auf: devtools holt sonst per pipx und git DevTools in den Index des Repos
-    (T-37). Ein make-Ersatz im PATH schreibt seine Umgebung auf und scheitert, der Hook warnt
-    dann und lässt den Commit durch."""
-    checkout = scratch_repo(tmp_path)
+def commit_with_hook(folder: Path, fakes: dict[str, str]) -> subprocess.CompletedProcess:
+    """Commit in einem Wegwerf-Repo mit dem pre-commit-Hook dieses Checkouts; fakes sind
+    Ersatzbefehle (Name → Shell-Skript) vorn im PATH."""
+    checkout = scratch_repo(folder)
     hooks = checkout / ".githooks"
     hooks.mkdir()
     shutil.copy(ROOT / ".githooks" / "pre-commit", hooks / "pre-commit")
     git(checkout, "config", "core.hooksPath", ".githooks")
-    record = tmp_path / "make-env"
-    bin_dir = tmp_path / "fake-make"
+    bin_dir = folder / "fakes"
     bin_dir.mkdir()
-    fake = bin_dir / "make"
-    fake.write_text(
-        "#!/bin/sh\n"
-        f"printf 'GIT_INDEX_FILE=%s GIT_DIR=%s GIT_WORK_TREE=%s\\n' "
-        f'"$GIT_INDEX_FILE" "$GIT_DIR" "$GIT_WORK_TREE" >> \'{record}\'\n'
-        "exit 1\n"
-    )
-    fake.chmod(0o755)
-    env = isolated_env(tmp_path)
+    for name, script in fakes.items():
+        (bin_dir / name).write_text(f"#!/bin/sh\n{script}\n")
+        (bin_dir / name).chmod(0o755)
+    env = isolated_env(folder)
     env["PATH"] = f"{bin_dir}{os.pathsep}{env['PATH']}"
     (checkout / "note.txt").write_text("x\n")
     git(checkout, "add", "note.txt")
-    result = subprocess.run(
-        [
-            "git",
-            "-C",
-            str(checkout),
-            "-c",
-            "user.name=Test",
-            "-c",
-            "user.email=t@example.invalid",
-            "commit",
-            "-qm",
-            "note",
-        ],
+    identity = ["-c", "user.name=Test", "-c", "user.email=t@example.invalid"]
+    return subprocess.run(
+        ["git", "-C", str(checkout), *identity, "commit", "-qm", "note"],
         capture_output=True,
         text=True,
         env=env,
         check=False,
     )
+
+
+def test_pre_commit_hook_without_tools_warns_and_commits(tmp_path):
+    """Fehlt ProjectTools (make require-tools scheitert), warnt der pre-commit-Hook und lässt
+    den Commit durch; make check bleibt die harte Grenze. Ein make-Ersatz im PATH scheitert."""
+    result = commit_with_hook(tmp_path, {"make": "exit 1"})
     assert result.returncode == 0, result.stderr
-    assert record.read_text() == "GIT_INDEX_FILE= GIT_DIR= GIT_WORK_TREE=\n"
+    assert "ProjectTools fehlt" in result.stdout + result.stderr
+
+
+def test_pre_commit_hook_starts_devtools_without_git_variables(tmp_path):
+    """Im pre-commit-Hook bekommt devtools weder GIT_INDEX_FILE noch GIT_DIR oder
+    GIT_WORK_TREE, auch nicht im Snapshot von make docs-check: Ein Starter vor DevTools v0.5.1
+    gäbe sie an pipx weiter, und pip klonte in den Index des Repos (T-37, T-41). docs-check
+    selbst behält sie, es prüft damit den vorgemerkten Stand."""
+    record = tmp_path / "env"
+    line = "printf '%s %s GIT_INDEX_FILE=%s GIT_DIR=%s GIT_WORK_TREE=%s\\n' "
+    values = '"$GIT_INDEX_FILE" "$GIT_DIR" "$GIT_WORK_TREE"'
+    result = commit_with_hook(
+        tmp_path,
+        {
+            "devtools": f"{line}devtools \"$1\" {values} >> '{record}'",
+            "docs-check": f"{line}docs-check \"$1\" {values} >> '{record}'; echo Ergebnis",
+        },
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    calls = record.read_text().splitlines()
+    assert [call.split()[0] for call in calls] == ["devtools", "devtools", "docs-check"], calls
+    assert all(call.endswith("GIT_INDEX_FILE= GIT_DIR= GIT_WORK_TREE=") for call in calls[:2])
+    assert "GIT_DIR= " not in calls[2], calls
 
 
 def test_missing_starter_names_install_command(tmp_path):
