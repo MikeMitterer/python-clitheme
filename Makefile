@@ -47,17 +47,20 @@ SHELL_FILES := .githooks/pre-commit .dev-tools.conf.sh .docs-check.conf.sh .repo
 
 # ─── Theme ───────────────────────────────────────────────────────────────────
 
-# Farben und Abstände kommen von clitheme export (THEME_*), die Hilfe von make-help und die
-# Hinweise von rows. In diesem Checkout gilt der eigene Code aus der .venv, sonst das
-# installierte clitheme. Fehlt es oder kennt es export und make-help noch nicht, bleiben die
-# Farben leer und help und hints schlicht. Mit = läuft die Probe nur, wenn help oder hints sie
-# brauchen.
+# Farben und Abstände kommen von clitheme export (THEME_*). In diesem Checkout gilt der eigene
+# Code aus der .venv, sonst das installierte clitheme; fehlt es, bleiben die Farben leer.
 THEME_CMD := $(firstword $(wildcard $(VENV)/bin/clitheme) clitheme)
 -include $(shell $(THEME_CMD) export --make 2>/dev/null)
-HAS_MAKE_HELP = $(shell $(THEME_CMD) make-help /dev/null >/dev/null 2>&1 && echo yes)
-# Ersatz ohne make-help: Gruppen und „Target  Beschreibung“ als schlichter Text.
-PLAIN_HELP = sed -n -e '/^\#\#@/{s/^\#\#@ *//;x;p;x;p;}' -e 's/^\([a-zA-Z0-9_-]*\):.*\#\# \(.*\)/  \1$(TAB)\2/p' $${HELP_FILES} | expand -t 26
-ROWS = $(if $(HAS_MAKE_HELP),$(THEME_CMD) rows,{ expand -t 24; echo; })
+
+# help und hints schreibt make.lib.sh aus BashLib (ab v0.8.0: showMakeHeader, showMakeTargets,
+# printMakeHeading, printMakeValue) im selben Theme, über CLITHEME_EXPORT mit THEME_CMD. Die
+# Probe läuft im Rezept: Fehlt BashLib oder eine der Funktionen, bleiben help und hints
+# schlichter Text.
+help hints: export CLITHEME_EXPORT = $(shell $(THEME_CMD) export --bash 2>/dev/null)
+MAKE_LIB = source "$${BASH_LIBS}/make.lib.sh" 2>/dev/null && declare -F $(1) >/dev/null
+# Ersatz ohne make.lib.sh: Gruppen und „Target  Beschreibung“ als schlichter Text; statt der
+# Versionen aus BashLib ein Hinweis.
+PLAIN_HELP = sed -n -e 's/{[a-z]*}/(Version unbekannt: make version)/g' -e '/^\#\#@/{s/^\#\#@ *//;x;p;x;p;}' -e 's/^\([a-zA-Z0-9_-]*\):.*\#\# \(.*\)/  \1$(TAB)\2/p' $${HELP_FILES} | expand -t 26
 # Ende einer Farbe, nur wenn das Theme Farben liefert; ohne Theme bleibt die Ausgabe ohne
 # Escape-Folgen.
 RESET := $(if $(strip $(foreach role,$(filter THEME_COLOR_%,$(.VARIABLES)),$($(role)))),$(shell printf '\033[0m'))
@@ -70,30 +73,17 @@ export HELP_FILES = $(value MAKEFILE_LIST)
 # Version des Projekts über BashLib für help und version; leer ohne BashLib oder Version.
 READ_VERSION = source "$${BASH_LIBS}/version.lib.sh" 2>/dev/null && readProjectVersion 2>/dev/null
 
-# Setzt in der Shell die Argumente "$$@" auf --set major=…, minor=… und patch=… für make-help:
-# „<jetzt> → <danach>“, gerechnet von BashLib (semVerNext), sonst ein Hinweis.
-HELP_BUMPS = set --; VER=$$($(READ_VERSION)); \
-	for part in major minor patch; do \
-	  next=$$(source "$${BASH_LIBS}/version.lib.sh" 2>/dev/null && semVerNext $$part 2>/dev/null); \
-	  if [[ -n "$$VER" && -n "$$next" ]]; then set -- "$$@" --set "$$part=$$VER → $$next"; \
-	  else set -- "$$@" --set "$$part=(Version unbekannt: make version)"; fi; \
-	done
-
 # ─── Hilfe ───────────────────────────────────────────────────────────────────
 
-# Kopf der Hilfe von BashLib (showMakeHeader, bei deutscher Sprache deutsch), Farben aus
-# THEME_CMD über CLITHEME_EXPORT. Ohne BashLib oder ohne showMakeHeader der englische Kopf als
-# schlichter Text, wie ohne make-help.
-help: export CLITHEME_EXPORT = $(shell $(THEME_CMD) export --bash 2>/dev/null)
-
+# Kopf (bei deutscher Sprache deutsch) und Targets; {major}, {minor} und {patch} füllt
+# showMakeTargets mit „<jetzt> → <danach>“. Ohne make.lib.sh der englische Kopf und die Targets
+# als schlichter Text.
 .PHONY: help
 help: ## Alle verfügbaren Befehle anzeigen
-	@if source "$${BASH_LIBS}/make.lib.sh" 2>/dev/null && declare -F showMakeHeader >/dev/null; then \
-	   showMakeHeader "$${PROJECT_NAME}"; \
-	 else printf "\nPlease use \`make <target>' where <target> is one of\n\nProject: %s\n" "$${PROJECT_NAME}"; fi
-	@echo
-	@$(HELP_BUMPS); \
-	 $(if $(HAS_MAKE_HELP),$(THEME_CMD) make-help "$$@" $${HELP_FILES},$(PLAIN_HELP); echo)
+	@if $(call MAKE_LIB,showMakeHeader showMakeTargets); then \
+	   showMakeHeader "$${PROJECT_NAME}"; echo; showMakeTargets $${HELP_FILES}; \
+	 else printf "\nPlease use \`make <target>' where <target> is one of\n\nProject: %s\n\n" "$${PROJECT_NAME}"; \
+	   $(PLAIN_HELP); echo; fi
 
 .PHONY: info
 info: ## Umgebung, Pfade und Werkzeugversionen anzeigen
@@ -129,22 +119,27 @@ tool_checkout = top=""; [[ -n "$${$(1):-}" ]] && top=$$(git -C "$${$(1)}" rev-pa
 		checkout="pipx install -e '$$(printf '%s' "$$top" | sed "s/'/'\\\\''/g")'"; \
 	else checkout="keine Arbeitskopie über $(1)"; fi
 
+# Ohne make.lib.sh: Überschrift und „Bezeichnung  Wert“ als schlichter Text.
 .PHONY: hints
 hints: ## Installationsbefehle, Werkzeuge und Links zum Kopieren anzeigen
+	@if ! { $(call MAKE_LIB,printMakeHeading printMakeValue); }; then \
+	   printMakeHeading() { printf '\n%s\n' "$$1"; }; \
+	   printMakeValue() { printf '%-24s%s\n' "$$1" "$${2-}"; }; \
+	 fi; \
+	 printMakeHeading "Installieren"; \
+	 printMakeValue "Aus Git" "$(if $(filter http://% https://%,$(firstword $(REPO_URL))),pipx install 'git+$(REPO_URL).git@$(RELEASE_TAG)',$(or $(REPO_URL),$(NO_REPO_INFO)))"; \
+	 printMakeValue "Arbeitskopie" "make -C $${WORKSPACE_SQ} install"; \
+	 printMakeHeading "Werkzeuge"; \
+	 cmd=$$($(DEV_TOOLS) command projecttools 2>/dev/null) || cmd="nicht abrufbar: make info"; \
+	 printMakeValue "$(PROJECTTOOLS_LABEL) ab $(PROJECTTOOLS_MIN)" "$$cmd"; \
+	 cmd=$$($(DEV_TOOLS) command bashlib 2>/dev/null) || cmd="nicht abrufbar: make info"; \
+	 printMakeValue "$(BASHLIB_LABEL) (Maintainer)" "$$cmd"; \
+	 printMakeHeading "Werkzeuge selbst entwickeln"; \
+	 $(call tool_checkout,PROJECT_TOOLS,$(PROJECTTOOLS_PACKAGE)); printMakeValue "$(PROJECTTOOLS_LABEL)" "$$checkout"; \
+	 $(call tool_checkout,BASH_LIBS,$(BASHLIB_PACKAGE)); printMakeValue "$(BASHLIB_LABEL)" "$$checkout"; \
+	 printMakeHeading "Links"; \
+	 printMakeValue "Repository" "$(or $(REPO_URL),$(NO_REPO_INFO))"
 	@echo
-	@{ echo "## Installieren"; \
-	  echo "Aus Git$(TAB)$(if $(filter http://% https://%,$(firstword $(REPO_URL))),pipx install 'git+$(REPO_URL).git@$(RELEASE_TAG)',$(or $(REPO_URL),$(NO_REPO_INFO)))"; \
-	  echo "Arbeitskopie$(TAB)make -C $${WORKSPACE_SQ} install"; \
-	  echo "## Werkzeuge"; \
-	  cmd=$$($(DEV_TOOLS) command projecttools 2>/dev/null) || cmd="nicht abrufbar: make info"; \
-	  echo "$(PROJECTTOOLS_LABEL) ab $(PROJECTTOOLS_MIN)$(TAB)$$cmd"; \
-	  cmd=$$($(DEV_TOOLS) command bashlib 2>/dev/null) || cmd="nicht abrufbar: make info"; \
-	  echo "$(BASHLIB_LABEL) (Maintainer)$(TAB)$$cmd"; \
-	  echo "## Werkzeuge selbst entwickeln"; \
-	  $(call tool_checkout,PROJECT_TOOLS,$(PROJECTTOOLS_PACKAGE)); echo "$(PROJECTTOOLS_LABEL)$(TAB)$$checkout"; \
-	  $(call tool_checkout,BASH_LIBS,$(BASHLIB_PACKAGE)); echo "$(BASHLIB_LABEL)$(TAB)$$checkout"; \
-	  echo "## Links"; \
-	  echo "Repository$(TAB)$(or $(REPO_URL),$(NO_REPO_INFO))"; } | $(ROWS)
 
 # ─── Precheck ────────────────────────────────────────────────────────────────
 
