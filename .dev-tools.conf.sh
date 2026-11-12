@@ -7,7 +7,7 @@
 
 # DevTools selbst: Das Makefile ruft das einmal je Rechner installierte devtools auf (Starter);
 # weicht dessen Version von DEVTOOLS_TAG ab, gibt es an diesen Tag aus DEVTOOLS_SOURCE weiter.
-DEVTOOLS_TAG=v0.4.1+261112.1232.a75f6
+DEVTOOLS_TAG=v0.5.0+261112.1607.6d9ba
 DEVTOOLS_SOURCE=git+https://github.com/MikeMitterer/python-devtools.git
 
 # ProjectTools (docs-check, repo-status, changelog, repo-info; tag-version ab v0.7.0). pipx braucht
