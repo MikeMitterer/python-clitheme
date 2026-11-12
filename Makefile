@@ -76,12 +76,16 @@ HELP_BUMPS = set --; VER=$$($(READ_VERSION)); \
 
 # ─── Hilfe ───────────────────────────────────────────────────────────────────
 
+# Kopf der Hilfe von BashLib (showMakeHeader, bei deutscher Sprache deutsch), Farben aus
+# THEME_CMD über CLITHEME_EXPORT. Ohne BashLib oder ohne showMakeHeader der englische Kopf als
+# schlichter Text, wie ohne make-help.
+help: export CLITHEME_EXPORT = $(shell $(THEME_CMD) export --bash 2>/dev/null)
+
 .PHONY: help
 help: ## Alle verfügbaren Befehle anzeigen
-	@echo
-	@echo "Please use \`make <$(THEME_COLOR_GROUP)target$(RESET)>' where <target> is one of"
-	@echo
-	@echo "Project: $(THEME_COLOR_GROUP)$${PROJECT_NAME}$(RESET)"
+	@if source "$${BASH_LIBS}/make.lib.sh" 2>/dev/null && declare -F showMakeHeader >/dev/null; then \
+	   showMakeHeader "$${PROJECT_NAME}"; \
+	 else printf "\nPlease use \`make <target>' where <target> is one of\n\nProject: %s\n" "$${PROJECT_NAME}"; fi
 	@echo
 	@$(HELP_BUMPS); \
 	 $(if $(HAS_MAKE_HELP),$(THEME_CMD) make-help "$$@" $${HELP_FILES},$(PLAIN_HELP); echo)

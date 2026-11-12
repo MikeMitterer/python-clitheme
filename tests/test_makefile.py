@@ -353,3 +353,31 @@ def test_help_uses_make_help_of_the_own_venv(tmp_path):
     # Ohne Theme-Datei (NO_THEME) gelten die classic-Abstände I_ROW=7, W_KEY=21, GAP=2.
     assert setup.startswith(" " * 7 + "setup") and setup.index("Bereit") == 7 + 21 + 2
     assert any(line.endswith("[Maintainer]") for line in lines if "tag-major" in line)
+
+
+@pytest.mark.skipif(shutil.which("bashlib-path") is None, reason="BashLib fehlt")
+def test_help_header_follows_language_through_bashlib(tmp_path):
+    """Der Kopf von help kommt aus showMakeHeader von BashLib: deutsch bei deutscher Sprache,
+    sonst englisch; ohne BashLib englisch als schlichter Text."""
+    checkout = scratch_repo(tmp_path)
+    bash_libs = subprocess.run(["bashlib-path"], capture_output=True, text=True).stdout.strip()
+
+    def header(lang: str, libs: str) -> list[str]:
+        env = isolated_env(tmp_path)
+        for name in ("LANGUAGE", "LC_ALL", "LC_MESSAGES"):
+            env.pop(name, None)
+        env.update(LANG=lang, BASH_LIBS=libs)
+        output = subprocess.run(
+            [shutil.which("make"), "--no-print-directory", "-C", str(checkout), "help"],
+            capture_output=True,
+            text=True,
+            env=env,
+            check=True,
+        ).stdout
+        return output.splitlines()[:4]
+
+    german = ["", "Verwende `make <target>', wobei <target> eines der folgenden ist", ""]
+    assert header("de_AT.UTF-8", bash_libs) == [*german, "Projekt: checkout"]
+    english = ["", "Please use `make <target>' where <target> is one of", ""]
+    assert header("en_US.UTF-8", bash_libs) == [*english, "Project: checkout"]
+    assert header("de_AT.UTF-8", str(tmp_path / "no-bashlib")) == [*english, "Project: checkout"]
