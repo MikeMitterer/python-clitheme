@@ -19,8 +19,9 @@ dependencies = ["rich>=15"]
 Homepage = "https://github.com/MikeMitterer/python-clitheme"
 
 [project.optional-dependencies]
-# Entwicklung: Tests, Lint und Kataloge (make setup); setuptools baut im Test ein Wheel
-dev = ["pytest", "ruff", "babel", "setuptools>=77"]
+# Entwicklung: Tests, Lint und Kataloge (make setup); setuptools baut im Test ein Wheel, build
+# das Paket in make build
+dev = ["pytest", "ruff", "babel", "setuptools>=77", "build"]
 
 [project.scripts]
 clitheme = "cli_theme.cli:main"

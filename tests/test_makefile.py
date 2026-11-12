@@ -19,10 +19,12 @@ THEME_COMMAND = Path(sys.executable).parent / "clitheme"
 
 @functools.cache
 def bash_libs() -> str:
-    """BashLib-Ordner von bashlib-path; BashLib ist Voraussetzung des Makefiles."""
-    command = shutil.which("bashlib-path")
+    """BashLib-Ordner wie im Makefile: aus .tools/ dieses Checkouts (make setup), sonst von einem
+    bashlib-path im PATH; BashLib ist Voraussetzung des Makefiles."""
+    local = ROOT / ".tools" / "bin" / "bashlib-path"
+    command = str(local) if local.exists() else shutil.which("bashlib-path")
     if command is None:
-        pytest.skip("BashLib fehlt")
+        pytest.skip("BashLib fehlt: make setup")
     return subprocess.run([command], capture_output=True, text=True, check=True).stdout.strip()
 
 
@@ -165,11 +167,11 @@ def checkout_with_tags(folder: Path, tag: str) -> Path:
     ("target", "tool"), [("require-tools", "bash-ProjectTools"), ("precheck", "bash-lib")]
 )
 def test_too_old_tool_names_install_command(tmp_path, target, tool):
-    """require-tools und precheck (BashLib aus pipx) prüfen über devtools check: ist das
-    Werkzeug älter als der Tag verlangt, Abbruch mit dem Installationsbefehl samt Tag."""
+    """require-tools und precheck prüfen über devtools check: fehlt das Werkzeug in .tools/ des
+    Checkouts in der Version des Tags, Abbruch mit dem Installationsbefehl samt Tag."""
     tag = "v99.0.0+991231.0000.aaaaa"
     checkout = checkout_with_tags(tmp_path, tag)
-    env = {key: value for key, value in isolated_env(tmp_path).items() if key != "BASH_LIBS"}
+    env = isolated_env(tmp_path)
     env["NO_COLOR"] = "1"
     result = subprocess.run(
         ["make", "--no-print-directory", "-C", str(checkout), target],
@@ -377,6 +379,8 @@ def test_msg_reaches_tag_unevaluated(tmp_path):
     make tag-patch übernimmt die Nachricht wörtlich in den Tag (tag-version). Danach ist
     CHANGELOG.md committet, englisch auch unter deutscher Sprache."""
     checkout = scratch_repo(tmp_path)
+    # Die Werkzeuge dieses Checkouts (make setup), wie in einem eingerichteten Wegwerf-Repo.
+    (checkout / ".tools").symlink_to(ROOT / ".tools")
     (checkout / "VERSION").write_text("1.2.3\n")
     git(checkout, "add", "VERSION")
     git(checkout, "commit", "-qm", "version")
@@ -411,3 +415,74 @@ def test_msg_reaches_tag_unevaluated(tmp_path):
     assert "Generated from release tags" in changelog and HOSTILE_MSG in changelog
     status = ["git", "-C", str(checkout), "status", "--porcelain", "--", "CHANGELOG.md"]
     assert subprocess.run(status, capture_output=True, text=True, check=True).stdout == ""
+
+
+def test_pre_commit_hook_starts_tools_without_git_variables(tmp_path):
+    """Der pre-commit-Hook ruft make require-tools ohne GIT_INDEX_FILE, GIT_DIR und
+    GIT_WORK_TREE auf: devtools holt sonst per pipx und git DevTools in den Index des Repos
+    (T-37). Ein make-Ersatz im PATH schreibt seine Umgebung auf und scheitert, der Hook warnt
+    dann und lässt den Commit durch."""
+    checkout = scratch_repo(tmp_path)
+    hooks = checkout / ".githooks"
+    hooks.mkdir()
+    shutil.copy(ROOT / ".githooks" / "pre-commit", hooks / "pre-commit")
+    git(checkout, "config", "core.hooksPath", ".githooks")
+    record = tmp_path / "make-env"
+    bin_dir = tmp_path / "fake-make"
+    bin_dir.mkdir()
+    fake = bin_dir / "make"
+    fake.write_text(
+        "#!/bin/sh\n"
+        f"printf 'GIT_INDEX_FILE=%s GIT_DIR=%s GIT_WORK_TREE=%s\\n' "
+        f'"$GIT_INDEX_FILE" "$GIT_DIR" "$GIT_WORK_TREE" >> \'{record}\'\n'
+        "exit 1\n"
+    )
+    fake.chmod(0o755)
+    env = isolated_env(tmp_path)
+    env["PATH"] = f"{bin_dir}{os.pathsep}{env['PATH']}"
+    (checkout / "note.txt").write_text("x\n")
+    git(checkout, "add", "note.txt")
+    result = subprocess.run(
+        [
+            "git",
+            "-C",
+            str(checkout),
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=t@example.invalid",
+            "commit",
+            "-qm",
+            "note",
+        ],
+        capture_output=True,
+        text=True,
+        env=env,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert record.read_text() == "GIT_INDEX_FILE= GIT_DIR= GIT_WORK_TREE=\n"
+
+
+def test_missing_starter_names_install_command(tmp_path):
+    """Ohne den Starter devtools im PATH nennen require-tools und setup ihn samt
+    Installationsbefehl mit Quelle und Tag aus .dev-tools.conf.sh, statt auf Netz oder
+    Paketindex zu verweisen."""
+    checkout = scratch_repo(tmp_path, own_theme=False)
+    shutil.copy(ROOT / "pyproject.toml", checkout / "pyproject.toml")
+    env = isolated_env(tmp_path)
+    env["PATH"] = plain_tools(tmp_path)
+    config = (ROOT / ".dev-tools.conf.sh").read_text()
+    source = re.search(r"(?m)^DEVTOOLS_SOURCE=(.*)$", config)[1]
+    tag = re.search(r"(?m)^DEVTOOLS_TAG=(.*)$", config)[1]
+    for target in ("require-tools", "setup"):
+        result = subprocess.run(
+            [shutil.which("make"), "--no-print-directory", "-C", str(checkout), target],
+            capture_output=True,
+            text=True,
+            env=env,
+            check=False,
+        )
+        assert result.returncode != 0, (target, result.stdout)
+        assert f"devtools fehlt: pipx install '{source}@{tag}'" in result.stderr, result.stderr
+        assert "Paketindex" not in result.stderr, result.stderr

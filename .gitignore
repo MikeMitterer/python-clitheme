@@ -8,6 +8,8 @@ __pycache__/
 
 # Entwicklungs-venv (make setup)
 .venv/
+# Werkzeuge im Checkout (make setup: ProjectTools, BashLib)
+.tools/
 
 # Übersetzte Kataloge: make setup und der Paketbau erzeugen sie aus der .po
 *.mo
