@@ -2,6 +2,30 @@
 
 Generated from release tags and Conventional Commits.
 
+## v0.9.0+261112.1907.4ea6d — 2026-11-12
+
+install, uninstall, clean und build nach Konzept DevTools T-43; setup bringt die Werkzeuge nach .tools/
+
+### Features
+
+- make setup nach Konzept Herkunft der Abhängigkeiten, make build und build-check (T-37) (`a2751bc`)
+- install über devtools exec, uninstall, build ohne setup (T-43) (`3a7eddf`)
+- make clean setzt den Checkout zurück (T-44) (`840bdba`)
+
+### Fixes
+
+- DevTools auf den Starter-Stand v0.4.1, Tests und Doku zu setup, install und build (T-37) (`ca35345`)
+- Hook startet Werkzeuge ohne Git-Variablen, fehlender Starter mit Installationsbefehl (T-37, R1-F1, R1-F2) (`b65968f`)
+- make hints verweist für die Werkzeuge auf make setup statt devtools command (T-40) (`dafb546`)
+- pre-commit-Hook ruft make docs-check auf wie die Vorlage (T-41) (`aa0a830`)
+- devtools ohne die Git-Variablen eines Hooks aufrufen (T-41, R1-F1) (`fd1d104`)
+- Behebung im DevTools-Starter erst ab v0.5.1 (T-41, R2-F1) (`ba7926a`)
+- Hook-Warnung nennt den Grund von devtools und make setup (T-42) (`a5b1961`)
+
+### Documentation
+
+- install, uninstall und build nach Konzept DevTools T-43 beschreiben (T-43) (`08fa109`)
+
 ## v0.8.1+261112.1206.8b165 — 2026-11-12
 
 make help: install steht vor setup in der Gruppe Setup
