@@ -11,7 +11,10 @@ von `clitheme export --make`, die Hilfe von `clitheme make-help`, die
 Hinweise von `clitheme rows`. Nach `make setup` gilt der eigene Code aus der
 `.venv`, sonst ein installiertes clitheme. Fehlt es oder kennt es diese
 Befehle noch nicht, bleiben Farben weg und `help` und `hints` zeigen
-schlichten Text; die übrigen Targets laufen unverändert.
+schlichten Text; die übrigen Targets laufen unverändert. Den Kopf von
+`make help` („Verwende `make <target>' …“, „Projekt: …“) gibt
+`showMakeHeader` aus BashLib aus, bei deutscher Sprache deutsch, sonst
+englisch; ohne BashLib steht er englisch als schlichter Text da.
 
 ## Übersicht
 
