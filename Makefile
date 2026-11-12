@@ -206,6 +206,13 @@ uninstall: ## clitheme für den User entfernen (Gegenstück zu install)
 	@$(STATUS); if pipx list --short 2>/dev/null | grep -q '^$(PACKAGE) '; then pipx uninstall '$(PACKAGE)'; \
 		else status ✓ "$(PACKAGE) ist nicht installiert" OK; fi
 
+# Nach Konzept DevTools T-43: setzt den Checkout zurück; make setup richtet ihn wieder ein. Die
+# Installation beim User (uninstall) und die Git-Konfiguration bleiben.
+.PHONY: clean
+clean: ## Checkout zurücksetzen: .venv, .tools/, dist/ und build/ entfernen
+	@rm -rf -- "$${WORKSPACE}/$(VENV)" "$${WORKSPACE}/.tools" "$${WORKSPACE}/dist" "$${WORKSPACE}/build"
+	@$(STATUS); status ✓ "Checkout zurückgesetzt, neu einrichten: make setup" OK
+
 # Stempeldatei: nur setup legt sie an. Nicht .venv/bin/python als Ziel nehmen; es ist ein Link
 # aufs System-Python und hätte dessen Zeitstempel.
 $(VENV)/.installed: pyproject.toml
