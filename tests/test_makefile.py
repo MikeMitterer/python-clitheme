@@ -437,26 +437,18 @@ def test_msg_reaches_tag_unevaluated(tmp_path):
     assert subprocess.run(status, capture_output=True, text=True, check=True).stdout == ""
 
 
-def test_pre_commit_hook_starts_tools_without_git_variables(tmp_path):
-    """Der pre-commit-Hook ruft make require-tools ohne GIT_INDEX_FILE, GIT_DIR und
-    GIT_WORK_TREE auf: devtools holt sonst per pipx und git DevTools in den Index des Repos
-    (T-37). Ein make-Ersatz im PATH schreibt seine Umgebung auf und scheitert, der Hook warnt
-    dann und lässt den Commit durch."""
+def test_pre_commit_hook_without_tools_warns_and_commits(tmp_path):
+    """Fehlt ProjectTools (make require-tools scheitert), warnt der pre-commit-Hook und lässt
+    den Commit durch; make check bleibt die harte Grenze. Ein make-Ersatz im PATH scheitert."""
     checkout = scratch_repo(tmp_path)
     hooks = checkout / ".githooks"
     hooks.mkdir()
     shutil.copy(ROOT / ".githooks" / "pre-commit", hooks / "pre-commit")
     git(checkout, "config", "core.hooksPath", ".githooks")
-    record = tmp_path / "make-env"
     bin_dir = tmp_path / "fake-make"
     bin_dir.mkdir()
     fake = bin_dir / "make"
-    fake.write_text(
-        "#!/bin/sh\n"
-        f"printf 'GIT_INDEX_FILE=%s GIT_DIR=%s GIT_WORK_TREE=%s\\n' "
-        f'"$GIT_INDEX_FILE" "$GIT_DIR" "$GIT_WORK_TREE" >> \'{record}\'\n'
-        "exit 1\n"
-    )
+    fake.write_text("#!/bin/sh\nexit 1\n")
     fake.chmod(0o755)
     env = isolated_env(tmp_path)
     env["PATH"] = f"{bin_dir}{os.pathsep}{env['PATH']}"
@@ -481,7 +473,7 @@ def test_pre_commit_hook_starts_tools_without_git_variables(tmp_path):
         check=False,
     )
     assert result.returncode == 0, result.stderr
-    assert record.read_text() == "GIT_INDEX_FILE= GIT_DIR= GIT_WORK_TREE=\n"
+    assert "ProjectTools fehlt" in result.stdout + result.stderr
 
 
 def test_missing_starter_names_install_command(tmp_path):
