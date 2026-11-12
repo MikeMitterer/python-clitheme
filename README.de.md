@@ -52,7 +52,8 @@ damit der nächste Prompt nicht daran klebt.
 - **Theme-Datei:** Farben für zehn Rollen und sieben Abstände als
   `NAME=value`-Zeilen, lesbar für Python, Bash und Make.
 - **Neun Themes:** classic, ocean, earth, night, mono, sunset, forest, neon
-  und shell; `CLI_THEME` wählt eines.
+  und shell; `clitheme use` schaltet zwischen ihnen um, `CLI_THEME`
+  übersteuert die Wahl.
 - **Geprüftes Lesen:** ungültige oder fehlende Einträge werden mit Datei und
   Zeile gemeldet; ohne Datei gibt es keine Farben und die Abstände von
   classic.
@@ -72,8 +73,8 @@ damit der nächste Prompt nicht daran klebt.
 - **Export für Bash, Make und andere Sprachen:** `clitheme export` löst das
   Theme in `THEME_*`-Variablen auf (Escape-Folgen, Einrückungen, Breiten), als
   Shell-Zuweisungen, `.mk`-Datei oder JSON, und legt sie im Cache ab.
-- **Befehl `clitheme`:** `install`, `path`, `show`, `export`, `make-help` und
-  `rows`, je nach Locale auf Englisch oder Deutsch.
+- **Befehl `clitheme`:** `install`, `list`, `use`, `path`, `show`, `export`,
+  `make-help` und `rows`, je nach Locale auf Englisch oder Deutsch.
 
 [↑ Inhalt](#inhalt)
 
@@ -132,10 +133,27 @@ dependencies = [
 
 ## Theme-Datei
 
-**Ort:** `${XDG_CONFIG_HOME:-~/.config}/clitheme/<name>.theme`. Die
-Umgebungsvariable `CLI_THEME` wählt den Namen, Standard ist `classic`; er
-darf Buchstaben, Ziffern, `-` und `_` enthalten. `clitheme path` gibt den
-Ort aus.
+**Ort:** `${XDG_CONFIG_HOME:-~/.config}/clitheme/<name>.theme`.
+`clitheme path` gibt den Ort des gewählten Themes aus.
+
+**Theme wählen:** `clitheme list` zeigt die Vorlagen und eigenen
+Theme-Dateien und markiert das wirksame; `clitheme use NAME` schaltet für
+jeden neuen Prozess darauf um, ohne die Shell anzufassen:
+
+```bash
+clitheme list
+clitheme use ocean
+```
+
+`use` speichert den Namen in `${XDG_CONFIG_HOME:-~/.config}/clitheme/selected`
+und legt die Datei einer noch fehlenden Vorlage an. Der Name kommt zuerst
+aus der Umgebungsvariable `CLI_THEME`, dann aus dieser gespeicherten Wahl,
+sonst gilt `classic`. Ist `CLI_THEME` gesetzt, speichert `use` die Wahl
+trotzdem und weist darauf hin, dass sie erst nach `unset CLI_THEME` wirkt.
+Ein Name darf Buchstaben, Ziffern, `-` und `_` enthalten; ein unbekannter
+oder ungültiger Name endet mit einem Fehler, die bisherige Wahl bleibt. Ist
+die gespeicherte Wahl beschädigt, melden `show`, `list` und `THEME_NOTICE`
+das, und es gilt `classic`.
 
 **Format:** ein `NAME=value` je Zeile, ohne Anführungszeichen und ohne
 Leerzeichen um das `=`, damit Make und Bash die Datei direkt einbinden.
@@ -255,8 +273,10 @@ HINT, ACCENT, SUCCESS, WARNING, DANGER, SERVER) als Escape-Folgen,
 leer, die Abstände sind die von classic, und `THEME_NOTICE` nennt in zwei
 Zeilen Befund und nächsten Schritt; der Exit-Code bleibt 0. Das Ergebnis
 liegt im Cache unter `${XDG_CACHE_HOME:-~/.cache}/clitheme/` und entsteht
-neu, wenn sich Theme-Datei, `CLI_THEME`, Sprache oder die Version von
-clitheme ändern.
+neu, wenn sich Theme-Datei, `CLI_THEME`, die Wahl von `clitheme use`,
+Sprache oder die Version von clitheme ändern; das nächste `eval` oder
+`make` zeigt ein neues Theme also sofort. `THEME_ORIGIN` ist `CLI_THEME`,
+`clitheme use` oder `default`, auf Deutsch „Standard“.
 
 Bash: `--bash` gibt gequotete Zuweisungen aus; `eval` führt nichts aus der
 Theme-Datei aus, auch nicht `$(…)` oder einen Backtick darin.

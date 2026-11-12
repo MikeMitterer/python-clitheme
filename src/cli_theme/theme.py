@@ -1,7 +1,8 @@
 """Theme-Datei finden, lesen, prüfen und aus den Vorlagen anlegen.
 
-Die Datei liegt unter ${XDG_CONFIG_HOME:-~/.config}/clitheme/<name>.theme, CLI_THEME wählt
-den Namen (Standard classic). Sie enthält Farbrollen (C_*) und Abstände als NAME=wert; Bash
+Die Datei liegt unter ${XDG_CONFIG_HOME:-~/.config}/clitheme/<name>.theme. Den Namen wählt
+CLI_THEME, sonst die mit clitheme use gespeicherte Wahl (Datei selected daneben), sonst gilt
+classic. Sie enthält Farbrollen (C_*) und Abstände als NAME=wert; Bash
 und Make binden dieselbe Datei direkt ein. Ohne Datei gibt es keine Farben, die Abstände
 kommen aus der classic-Vorlage. Bis 0.5 hieß der Ordner cli-theme; fehlt der neue, liest
 clitheme den alten weiter, und install übernimmt die Dateien daraus.
@@ -24,6 +25,8 @@ THEME_DIR = "clitheme"
 LEGACY_DIR = "cli-theme"
 DEFAULT_THEME = "classic"
 SUFFIX = ".theme"
+# Mit clitheme use gespeicherte Wahl: eine Zeile mit dem Namen, im Konfigurationsordner.
+SELECTION = "selected"
 # Farbrollen; in Python ohne Präfix und klein (C_HEAD → head).
 ROLES = ("head", "key", "text", "val", "hint", "acc", "ok", "warn", "err", "mark")
 # Abstände; in Python klein (I_ROW → i_row).
@@ -62,11 +65,64 @@ class Theme:
 
 
 def theme_name() -> str:
-    """Name aus CLI_THEME, sonst classic; nur Buchstaben, Ziffern, - und _ (kein Pfad)."""
-    name = os.environ.get("CLI_THEME") or DEFAULT_THEME
+    """Name aus CLI_THEME, sonst die gespeicherte Wahl, sonst classic; nur Buchstaben,
+    Ziffern, - und _ (kein Pfad). Ein ungültiger CLI_THEME ist ein ThemeError, eine
+    unbrauchbare gespeicherte Wahl gilt als nicht gesetzt (Befund: selection_error)."""
+    name = os.environ.get("CLI_THEME")
+    if name:
+        if not NAME.fullmatch(name):
+            raise ThemeError("theme_name_invalid", N_("Invalid CLI_THEME {name}"), name=repr(name))
+        return name
+    try:
+        return stored_theme() or DEFAULT_THEME
+    except ThemeError:
+        return DEFAULT_THEME
+
+
+def theme_origin() -> str:
+    """Woher theme_name den Namen nimmt, als Anzeigetext: CLI_THEME, clitheme use oder default;
+    nur default wird übersetzt (_(theme_origin()))."""
+    if os.environ.get("CLI_THEME"):
+        return "CLI_THEME"
+    try:
+        return "clitheme use" if stored_theme() else N_("default")
+    except ThemeError:
+        return N_("default")
+
+
+def selection_path() -> Path:
+    """Ort der mit clitheme use gespeicherten Wahl, im neuen Ordner."""
+    return config_dir() / SELECTION
+
+
+def stored_theme() -> str | None:
+    """Mit clitheme use gespeicherter Name; ohne Datei None. Gelesen wird wie eine
+    Theme-Datei; ein Lesefehler oder ein ungültiger Name ist ein ThemeError mit Pfad."""
+    path = selection_path()
+    text = read_theme_file(path)
+    if text is None:
+        return None
+    name = text.strip()
     if not NAME.fullmatch(name):
-        raise ThemeError("theme_name_invalid", N_("Invalid CLI_THEME {name}"), name=repr(name))
+        raise ThemeError(
+            "selection_invalid",
+            N_("{path}: invalid theme name {name}"),
+            path=path,
+            name=repr(name[:40]),
+        )
     return name
+
+
+def selection_error() -> ThemeError | None:
+    """Befund der gespeicherten Wahl, wenn sie gelten soll (kein CLI_THEME) und unbrauchbar
+    ist; sonst None."""
+    if os.environ.get("CLI_THEME"):
+        return None
+    try:
+        stored_theme()
+    except ThemeError as error:
+        return error
+    return None
 
 
 def config_dir() -> Path:
@@ -110,6 +166,21 @@ def template_names() -> tuple[str, ...]:
         if entry.name.endswith(SUFFIX)
     )
     return (DEFAULT_THEME, *(name for name in names if name != DEFAULT_THEME))
+
+
+def theme_names() -> tuple[str, ...]:
+    """Verfügbare Themes: die Vorlagen, dahinter eigene Dateien im Ordner (read_dir), sortiert.
+    Links, Nicht-Dateien und Namen mit anderen Zeichen zählen nicht."""
+    names = list(template_names())
+    directory = read_dir()
+    if directory.is_dir() and not directory.is_symlink():
+        own = sorted(
+            path.stem
+            for path in directory.glob(f"*{SUFFIX}")
+            if NAME.fullmatch(path.stem) and not path.is_symlink() and path.is_file()
+        )
+        names += [name for name in own if name not in names]
+    return tuple(names)
 
 
 def template_text(name: str = DEFAULT_THEME) -> str:
@@ -245,6 +316,48 @@ def _create(path: Path, content: str) -> bool:
         return True
     finally:
         os.unlink(temporary)
+
+
+def write_file(path: Path, content: str) -> None:
+    """Schreibt content in eine Hilfsdatei daneben und setzt sie mit os.replace ein; so liest
+    niemand eine halbe Datei. Ein Link am Ort von path wird ersetzt, nicht verfolgt."""
+    descriptor, temporary = tempfile.mkstemp(prefix=".clitheme-", dir=path.parent)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8", errors="surrogateescape") as stream:
+            stream.write(content)
+        os.replace(temporary, path)
+    except BaseException:
+        os.unlink(temporary)
+        raise
+
+
+def select_theme(name: str) -> bool:
+    """Speichert name als Wahl für neue Prozesse (clitheme use); fehlt die Datei einer
+    Vorlage, entsteht sie daraus. Ein ungültiger oder unbekannter Name ist ein ThemeError,
+    ebenso Dateien noch im alten Ordner; die bisherige Wahl bleibt dann. True, wenn die
+    Theme-Datei neu angelegt wurde."""
+    if not NAME.fullmatch(name):
+        raise ThemeError("theme_name_invalid", N_("Invalid theme name {name}"), name=repr(name))
+    if read_dir() != config_dir():
+        raise ThemeError(
+            "theme_legacy",
+            N_("Theme files still in the old folder {folder}; move them first: clitheme install"),
+            folder=legacy_dir(),
+        )
+    available = theme_names()
+    if name not in available:
+        raise ThemeError(
+            "theme_unknown",
+            N_("Unknown theme {name}; available: {names}"),
+            name=repr(name),
+            names=", ".join(available),
+        )
+    directory = config_dir()
+    _refuse_link(directory)
+    directory.mkdir(parents=True, exist_ok=True)
+    created = name in template_names() and _create(theme_path(name), template_text(name))
+    write_file(selection_path(), f"{name}\n")
+    return created
 
 
 def adopt_legacy_themes() -> tuple[list[Path], list[tuple[Path, ThemeError]]]:

@@ -1,8 +1,9 @@
-"""Befehl clitheme (bis 0.5 cli-theme, als zweiter Name erhalten): Vorlagen anlegen, Ort
-nennen, Rollen und Abstände zeigen, für Bash und Make exportieren, Hilfe und Hinweiszeilen
-für Makefiles ausgeben."""
+"""Befehl clitheme (bis 0.5 cli-theme, als zweiter Name erhalten): Vorlagen anlegen, Themes
+auflisten und wählen, Ort nennen, Rollen und Abstände zeigen, für Bash und Make exportieren,
+Hilfe und Hinweiszeilen für Makefiles ausgeben."""
 
 import argparse
+import os
 import sys
 from importlib.metadata import version
 from pathlib import Path
@@ -23,13 +24,19 @@ from cli_theme.theme import (
     install_themes,
     load_theme,
     read_theme_file,
+    select_theme,
+    selection_error,
+    source_path,
     theme_name,
+    theme_names,
+    theme_origin,
     theme_path,
 )
 
 SAMPLE = N_("Sample")
 EXPORT_HELP = N_(
-    "Resolved THEME_* values of the chosen theme (CLI_THEME, file under XDG_CONFIG_HOME)."
+    "Resolved THEME_* values of the chosen theme (CLI_THEME or clitheme use, file under"
+    " XDG_CONFIG_HOME)."
     " Without a valid file: no colors, classic spacing and THEME_NOTICE with the finding;"
     " exit 0. The result is cached under ${XDG_CACHE_HOME:-~/.cache}/clitheme/."
     ' Bash: eval "$(clitheme export --bash)".'
@@ -61,8 +68,10 @@ def show(out: Output) -> int:
     """Zeigt Ort, Farbrollen mit Muster und Abstände des gewählten Themes."""
     theme = load_theme()
     out.head(_("Theme"))
-    out.row("CLI_THEME", theme_name())
+    out.row(_("Name"), theme_name())
+    out.row(_("Chosen by"), _(theme_origin()))
     out.row(_("File"), str(theme.path))
+    damaged_selection(out)
     if not theme.found:
         out.hint(_("File missing: no colors, spacing from the classic template."))
         out.hint(_("Create it with: clitheme install"))
@@ -79,6 +88,52 @@ def show(out: Output) -> int:
     out.head(_("Spacing"))
     for name in SPACING:
         out.row(name.upper(), theme.spacing[name])
+    return 0
+
+
+def damaged_selection(out: Output) -> None:
+    """Hinweis, wenn die gespeicherte Wahl gelten soll, aber unbrauchbar ist; es gilt classic."""
+    error = selection_error()
+    if error is not None:
+        out.hint(str(error))
+        out.hint(_("Using {name}; choose again with: clitheme use NAME").format(name=theme_name()))
+
+
+def list_themes(out: Output) -> int:
+    """Listet die Vorlagen und eigenen Theme-Dateien mit Ort und markiert das wirksame, auch wenn
+    CLI_THEME ein Theme ohne Datei nennt."""
+    chosen = theme_name()
+    names = theme_names()
+    out.head(_("Themes"))
+    for name in names if chosen in names else (*names, chosen):
+        path = source_path(name)
+        place = str(path) if path.exists() else _("not installed")
+        value = Text(place, style=out.styles["val"])
+        if name == chosen:
+            mark = _("active, {origin}").format(origin=_(theme_origin()))
+            value += Text(f"  ({mark})", style=out.styles["mark"])
+        out.row(name, value)
+    damaged_selection(out)
+    out.hint(_("Switch with: clitheme use NAME"))
+    return 0
+
+
+def use(out: Output, name: str) -> int:
+    """Speichert name als Wahl für neue Prozesse; weist darauf hin, wenn CLI_THEME sie
+    überdeckt. Der Hinweis nennt CLI_THEME wörtlich: auch ein ungültiger Wert überdeckt die
+    gespeicherte Wahl, und die ist dann schon geschrieben."""
+    created = select_theme(name)
+    out.head(_("Theme"))
+    out.row(_("Chosen"), name)
+    if created:
+        out.row(_("created"), str(theme_path(name)))
+    if theme_origin() == "CLI_THEME":
+        out.hint(
+            _("CLI_THEME={name} is set and wins over this choice; it takes effect after:").format(
+                name=os.environ["CLI_THEME"]
+            )
+        )
+        out.write(Text(out.indent("i_hint")) + Text("unset CLI_THEME", style=out.styles["val"]))
     return 0
 
 
@@ -109,7 +164,7 @@ def setting(text: str) -> tuple[str, str]:
 
 
 def parser() -> ArgumentParser:
-    """Argumente: install, path, show, export, make-help, rows und --version."""
+    """Argumente: install, list, use, path, show, export, make-help, rows und --version."""
     result = ArgumentParser(
         prog="clitheme",
         description=_("Shared CLI theme for Python, Bash and Make: colors and spacing."),
@@ -117,6 +172,24 @@ def parser() -> ArgumentParser:
     result.add_argument("--version", action="version", version=f"%(prog)s {version(PACKAGE)}")
     commands = result.add_subparsers(dest="command", metavar="COMMAND")
     commands.add_parser("install", help=_("create missing theme files, keep existing ones"))
+    commands.add_parser(
+        "list",
+        help=_("list the available themes and mark the active one"),
+        description=_(
+            "Lists the templates and own theme files with their location. The active theme"
+            " comes from CLI_THEME, else from clitheme use, else classic."
+        ),
+    )
+    choosing = commands.add_parser(
+        "use",
+        help=_("choose the theme for new processes"),
+        description=_(
+            "Saves NAME as the theme for new processes in"
+            " ${XDG_CONFIG_HOME:-~/.config}/clitheme/selected; a missing template file is"
+            " created. CLI_THEME wins over this choice."
+        ),
+    )
+    choosing.add_argument("name", metavar="NAME", help=_("name from clitheme list"))
     commands.add_parser("path", help=_("print the path of the chosen theme file"))
     commands.add_parser("show", help=_("show roles and spacing of the chosen theme"))
     exporting = commands.add_parser(
@@ -201,6 +274,10 @@ def main(argv: list[str] | None = None) -> int:
             if arguments.command == "rows":
                 write_rows(out, sys.stdin)
                 return 0
+            if arguments.command == "list":
+                return list_themes(out)
+            if arguments.command == "use":
+                return use(out, arguments.name)
             return install(out) if arguments.command == "install" else show(out)
         except (ThemeError, OSError) as error:
             out.error(f"✗ {error}")
