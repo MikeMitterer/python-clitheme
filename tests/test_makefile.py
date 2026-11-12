@@ -568,11 +568,9 @@ def test_pre_commit_hook_without_tools_warns_and_commits(tmp_path):
     Grund von devtools und make setup in eigener Zeile und lässt den Commit durch; make check
     bleibt die harte Grenze. Ein make-Ersatz im PATH scheitert wie require-tools."""
     reason = "✗ ProjectTools fehlt (verlangt ab 0.8.0)"
+    failure = "make: *** [Makefile:1: require-tools] Error 1"
     result = commit_with_hook(
-        tmp_path,
-        {
-            "make": f"echo '  {reason}' >&2; echo 'make: *** [Makefile:1: require-tools] Error 1' >&2; exit 2"
-        },
+        tmp_path, {"make": f"echo '  {reason}' >&2; echo '{failure}' >&2; exit 2"}
     )
     assert result.returncode == 0, result.stderr
     lines = [line.strip() for line in (result.stdout + result.stderr).splitlines()]
