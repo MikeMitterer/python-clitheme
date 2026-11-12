@@ -2,6 +2,14 @@
 
 Generated from release tags and Conventional Commits.
 
+## v0.8.1+261112.1206.8b165 — 2026-11-12
+
+make help: install steht vor setup in der Gruppe Setup
+
+### Other changes
+
+- install vor setup in der Gruppe Setup (T-39) (`1a04555`)
+
 ## v0.8.0+261112.1159.513d5 — 2026-11-12
 
 make-help und rows entfernt, Makefile-Hilfe kommt aus BashLib (make.lib.sh); Makefile nach Konvention ohne eigene Farben und ohne Maintainer-Marke
