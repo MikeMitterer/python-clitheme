@@ -90,11 +90,13 @@ info: ## Umgebung, Pfade und Werkzeugversionen anzeigen
 	@printMakeValue VENV             '$(VENV)'
 	@printMakeValue BASH_LIBS        "$${BASH_LIBS}"
 	@printMakeValue THEME_CMD        '$(THEME_CMD)'
+	@printMakeHeading "Werkzeuge"
+	@# devtools status gibt je Werkzeug „  Name  Stand“ aus, ohne Format für Maschinen; Name und
+	@# Stand gehen einzeln an printMakeValue, so stehen sie in den Spalten des Themes.
+	@set -o pipefail; $(DEV_TOOLS) status | while read -r name value; do \
+		[[ -z "$$name" ]] || printMakeValue "$$name" "$$value"; done || \
+		printMakeValue "Stand" "nicht abrufbar (pipx run devtools)"
 	@echo
-	@# devtools rückt um zwei Zeichen ein und schließt mit einer Leerzeile; zwei mehr stellen
-	@# die Zeilen unter die Variablen.
-	@set -o pipefail; $(DEV_TOOLS) status | sed 's/^./  &/' || \
-		printf '    Werkzeugstand nicht abrufbar (pipx run devtools)\n\n'
 
 # Repo-Adresse (https) und letzter Release-Tag (v[0-9]*) über repo-info aus ProjectTools; es
 # lässt nur erlaubte Zeichen durch (die Werte landen im Rezept) und gibt sonst einen lesbaren
