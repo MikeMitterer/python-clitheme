@@ -31,10 +31,21 @@ if [[ -n "${GIT_INDEX_FILE:-}" && "${GIT_INDEX_FILE}" != /* ]]; then
     export GIT_INDEX_FILE="${ROOT}/${GIT_INDEX_FILE}"
 fi
 
-# Ohne ProjectTools nur warnen: make check bleibt die harte Grenze, ein Commit
-# auf einem Rechner ohne die Werkzeuge soll nicht daran scheitern.
-if ! make --no-print-directory -s require-tools 2>/dev/null; then
-    echo "  ⚠ ProjectTools fehlt oder ist zu alt — Doku nicht geprüft (make hints)"
+# Werkzeuge (make, devtools, pipx, pip) laufen ohne die Git-Variablen des Hooks: git setzt
+# für ihn GIT_INDEX_FILE, und ein git-Aufruf, mit dem devtools ein Werkzeug holt, schriebe
+# sonst in den Index dieses Repositorys (DevTools T-37, CLITheme T-37).
+without_git() {
+    env -u GIT_INDEX_FILE -u GIT_DIR -u GIT_WORK_TREE -u GIT_OBJECT_DIRECTORY \
+        -u GIT_COMMON_DIR "$@"
+}
+
+# Ohne ProjectTools in .tools/ nur warnen, mit dem Grund von devtools und dem nächsten
+# Schritt: make check bleibt die harte Grenze, ein Commit soll nicht daran scheitern.
+if ! REASON="$(without_git make --no-print-directory -s require-tools 2>&1)"; then
+    echo "  ⚠ Doku nicht geprüft: ProjectTools fehlt oder ist zu alt"
+    # Die Meldung von devtools ohne die Abschlusszeile von make („make: *** …“).
+    printf '%s\n' "${REASON}" | grep -v '^make: \*\*\*' || true
+    echo "    make setup"
     exit 0
 fi
 
@@ -53,6 +64,8 @@ GIT_DIR="$(git rev-parse --absolute-git-dir)"
 export GIT_DIR
 export GIT_WORK_TREE="${SNAPSHOT}"
 
+# make docs-check braucht GIT_DIR und GIT_WORK_TREE für den vorgemerkten Stand; das Makefile
+# startet devtools ohne sie (DEV_TOOLS mit env -u, CLITheme T-41).
 if make --no-print-directory -C "${SNAPSHOT}" docs-check >"${OUTPUT}" 2>&1; then
     # Ergebniszeile und Warnungen; vor dem ⚠ kann ein Farbcode stehen.
     grep -E '^Ergebnis|⚠' "${OUTPUT}" || true

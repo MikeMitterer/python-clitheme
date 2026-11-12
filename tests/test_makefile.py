@@ -564,11 +564,20 @@ def commit_with_hook(folder: Path, fakes: dict[str, str]) -> subprocess.Complete
 
 
 def test_pre_commit_hook_without_tools_warns_and_commits(tmp_path):
-    """Fehlt ProjectTools (make require-tools scheitert), warnt der pre-commit-Hook und lässt
-    den Commit durch; make check bleibt die harte Grenze. Ein make-Ersatz im PATH scheitert."""
-    result = commit_with_hook(tmp_path, {"make": "exit 1"})
+    """Fehlt ProjectTools (make require-tools scheitert), warnt der pre-commit-Hook mit dem
+    Grund von devtools und make setup in eigener Zeile und lässt den Commit durch; make check
+    bleibt die harte Grenze. Ein make-Ersatz im PATH scheitert wie require-tools."""
+    reason = "✗ ProjectTools fehlt (verlangt ab 0.8.0)"
+    failure = "make: *** [Makefile:1: require-tools] Error 1"
+    result = commit_with_hook(
+        tmp_path, {"make": f"echo '  {reason}' >&2; echo '{failure}' >&2; exit 2"}
+    )
     assert result.returncode == 0, result.stderr
-    assert "ProjectTools fehlt" in result.stdout + result.stderr
+    lines = [line.strip() for line in (result.stdout + result.stderr).splitlines()]
+    assert "ProjectTools fehlt oder ist zu alt" in lines[0], lines
+    assert reason in lines and "make setup" in lines, lines
+    assert not any(line.startswith("make: ***") for line in lines), lines
+    assert not any("make hints" in line for line in lines), lines
 
 
 def test_pre_commit_hook_starts_devtools_without_git_variables(tmp_path):
