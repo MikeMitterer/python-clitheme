@@ -57,6 +57,7 @@ INDENTS = (
 )
 NUMBERS = (
     ("THEME_WIDTH_TARGET", "w_key"),
+    ("THEME_WIDTH_COLUMN", "w_col"),
     ("THEME_COLUMN_GAP", "gap"),
     ("THEME_WIDTH_HELP", "width"),
     ("THEME_GROUP_SPACING", "space"),

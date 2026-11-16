@@ -30,7 +30,11 @@ SELECTION = "selected"
 # Farbrollen; in Python ohne Präfix und klein (C_HEAD → head).
 ROLES = ("head", "key", "text", "val", "hint", "acc", "ok", "warn", "err", "mark")
 # Abstände; in Python klein (I_ROW → i_row).
-SPACING = ("i_head", "i_row", "i_hint", "w_key", "gap", "width", "space")
+SPACING = ("i_head", "i_row", "i_hint", "w_key", "w_col", "gap", "width", "space")
+# Später hinzugekommene Abstände mit Startwert; eine ältere Theme-Datei ohne sie gilt weiter.
+OPTIONAL = {"w_col": 12}
+# Kleinster zulässiger Wert; W_COL ist ein Rasterschritt und darf nicht 0 sein.
+MINIMUM = {"w_col": 1}
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 LINE = re.compile(r"([A-Z][A-Z_]*)=(.*)")
 COLOR = re.compile(r"(?:(bold|dim)\+)?(\d{1,3})|bold|dim|")
@@ -191,7 +195,8 @@ def template_text(name: str = DEFAULT_THEME) -> str:
 
 def parse_theme(text: str, source: Path) -> Theme:
     """Liest NAME=wert-Zeilen; Kommentare und Leerzeilen zählen nicht. Unbekannte Namen,
-    ungültige Farben oder Zahlen und fehlende Einträge sind Fehler mit Datei und Zeile."""
+    ungültige Farben oder Zahlen und fehlende Einträge sind Fehler mit Datei und Zeile; ein
+    fehlender Eintrag aus OPTIONAL bekommt seinen Startwert."""
     colors: dict[str, str] = {}
     spacing: dict[str, int] = {}
     for number, raw in enumerate(text.splitlines(), 1):
@@ -204,7 +209,12 @@ def parse_theme(text: str, source: Path) -> Theme:
         color = COLOR.fullmatch(value)
         if key.startswith("c_") and key[2:] in ROLES and color and int(color[2] or 0) < 256:
             colors[key[2:]] = value
-        elif key in SPACING and value.isascii() and value.isdigit():
+        elif (
+            key in SPACING
+            and value.isascii()
+            and value.isdigit()
+            and int(value) >= MINIMUM.get(key, 0)
+        ):
             spacing[key] = int(value)
         else:
             raise ThemeError(
@@ -214,6 +224,7 @@ def parse_theme(text: str, source: Path) -> Theme:
                 line=number,
                 entry=repr(raw.strip()),
             )
+    spacing = OPTIONAL | spacing
     missing = [f"C_{role.upper()}" for role in ROLES if role not in colors] + [
         name.upper() for name in SPACING if name not in spacing
     ]

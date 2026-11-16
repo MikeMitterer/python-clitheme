@@ -50,6 +50,35 @@ def test_layout_in_pipe_follows_spacing_without_colors():
     )
 
 
+def test_rows_widen_first_column_to_multiple_of_w_col():
+    """rows: Ist eine Bezeichnung länger als W_KEY, wird die erste Spalte das kleinste Vielfache
+    von W_COL, in das sie samt GAP passt (W_KEY 21, W_COL 12, 31 Zeichen → 36); jeder Wert steht
+    in seiner Zeile. Ohne lange Bezeichnung bleibt die Spalte wie bei row."""
+    stream = io.StringIO()
+    out = Output(stream, theme=theme())
+    out.rows([("x" * 31, "a"), ("short", "b")])
+    out.rows([("key", "c")])
+    assert stream.getvalue().splitlines() == [
+        " " * 7 + "x" * 31 + " " * 5 + "a",
+        " " * 7 + "short" + " " * 31 + "b",
+        " " * 7 + "key" + " " * 20 + "c",
+    ]
+
+
+def test_rows_fall_back_to_w_key_without_room_for_the_value(monkeypatch):
+    """Bleibt neben der Rasterspalte zu wenig Platz für den Wert, setzt rows wie row: W_KEY,
+    die lange Bezeichnung in eigener Zeile."""
+    monkeypatch.setenv("COLUMNS", "60")
+    monkeypatch.setenv("NO_COLOR", "")
+    stream = Terminal()
+    Output(stream, theme=theme()).rows([("x" * 31, "a"), ("short", "b")])
+    assert stream.getvalue().splitlines() == [
+        " " * 7 + "x" * 31,
+        " " * 30 + "a",
+        " " * 7 + "short" + " " * 18 + "b",
+    ]
+
+
 def test_pipe_never_wraps():
     """In Pipes bleibt jede Zeile ganz, egal wie lang."""
     stream = io.StringIO()

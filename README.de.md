@@ -158,7 +158,8 @@ das, und es gilt `classic`.
 Leerzeichen um das `=`, damit Make und Bash die Datei direkt einbinden.
 Zeilen mit `#` sind Kommentare. Eine Farbe ist eine Nummer von 0 bis 255,
 davor optional `bold+` oder `dim+`; `bold` oder `dim` allein sind erlaubt,
-leer heißt Terminalfarbe. Die Datei muss alle 17 Einträge enthalten.
+leer heißt Terminalfarbe. Die Datei muss alle Einträge außer `W_COL`
+enthalten; ohne ihn gilt 12, ältere Theme-Dateien laden also weiter.
 
 | Rolle | Wofür | classic |
 |---|---|---|
@@ -179,6 +180,7 @@ leer heißt Terminalfarbe. Die Datei muss alle 17 Einträge enthalten.
 | `I_ROW` | Einrückung einer Zeile oder eines Parameters | `7` |
 | `I_HINT` | Einrückung von Hinweistext | `7` |
 | `W_KEY` | Breite der Bezeichnung; eine längere steht in eigener Zeile | `21` |
+| `W_COL` | Rasterschritt: Listen (`rows`) machen die erste Spalte ein Vielfaches davon breit, wenn eine Bezeichnung länger als `W_KEY` ist | `12` |
 | `GAP` | Mindestabstand zwischen Bezeichnung und Text | `2` |
 | `WIDTH` | Höchste Zeilenbreite im Terminal; `0` = ganze Breite | `120` |
 | `SPACE` | Leerzeilen vor einer Gruppe | `1` |
@@ -216,6 +218,16 @@ sie breiter ist als das Terminal, und lässt sich so in einem Stück kopieren;
 mit `NO_COLOR` ist sie reiner Text. Sie zählt als Ausgabe, `finish()` schließt
 also wie gewohnt mit der Leerzeile ab. `out.row(label, value, wrap=False)` tut
 dasselbe für den Wert einer Zeile.
+
+**Listen:** `out.rows(entries)` schreibt mehrere Zeilen aus Bezeichnung und
+Wert, alle Werte in einer Spalte. Es kennt alle Bezeichnungen vorher: Ist
+eine länger als `W_KEY`, wird die erste Spalte samt `GAP` das kleinste
+Vielfache von `W_COL`, in das sie passt. So bleibt jeder Wert in seiner
+Zeile, und Listen fluchten untereinander. Beispiel: `W_KEY` 21, `W_COL` 12
+und eine längste Bezeichnung von 31 Zeichen ergeben die Spalte 36. Bleiben
+dann innerhalb von `WIDTH` bzw. der Terminalbreite weniger als 20 Zeichen
+für den Wert, setzt `rows` wie `row` mit `W_KEY`. Ein einzelnes `row` nutzt
+immer `W_KEY`.
 
 ```python
 from cli_theme import ArgumentParser, Output
@@ -266,7 +278,8 @@ style = styles(theme)["warn"]
 Regeln wie Python und setzt `THEME_COLOR_*` (GROUP, TARGET, DESC, VALUE,
 HINT, ACCENT, SUCCESS, WARNING, DANGER, SERVER) als Escape-Folgen,
 `THEME_INDENT_*` (GROUP, TARGET, HINT) als Leerzeichen,
-`THEME_WIDTH_TARGET`, `THEME_COLUMN_GAP`, `THEME_WIDTH_HELP` und
+`THEME_WIDTH_TARGET`, `THEME_WIDTH_COLUMN` (`W_COL`), `THEME_COLUMN_GAP`,
+`THEME_WIDTH_HELP` und
 `THEME_GROUP_SPACING` als Zahlen sowie `THEME_NAME`, `THEME_SOURCE`,
 `THEME_ORIGIN` und `THEME_NOTICE`. Ohne gültige Datei bleiben die Farben
 leer, die Abstände sind die von classic, und `THEME_NOTICE` nennt in zwei

@@ -61,6 +61,7 @@ def test_templates_differ_from_classic_only_in_colors_and_title():
         "C_HEAD=italic",
         "I_ROW=-1",
         "I_ROW=x",
+        "W_COL=0",
         "C_NONE=1",
         "WIDTH = 80",
         'C_KEY="33"',
@@ -104,6 +105,12 @@ def test_missing_entries_are_listed():
         parse_theme(text, SOURCE)
     assert caught.value.code == "theme_incomplete"
     assert caught.value.params["names"] == "C_MARK, SPACE"
+
+
+def test_theme_without_w_col_uses_twelve():
+    """W_COL kam nach den übrigen Einträgen; eine ältere Datei ohne ihn lädt mit 12."""
+    text = "\n".join(line for line in template_text().splitlines() if not line.startswith("W_COL"))
+    assert parse_theme(text, SOURCE).spacing["w_col"] == 12
 
 
 def test_load_without_file_has_no_colors_and_classic_spacing(sandbox):
