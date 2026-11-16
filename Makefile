@@ -54,7 +54,7 @@ SETUP_STAMPS := $(VENV)/.installed $(CATALOGS)
 # Paketname aus pyproject.toml, für pipx (uninstall).
 PACKAGE := $(shell sed -n 's/^name = "\(.*\)"$$/\1/p' pyproject.toml 2>/dev/null)
 SHELL_FILES := .githooks/pre-commit scripts/build-check.sh .dev-tools.conf.sh .docs-check.conf.sh \
-	.repo-status.conf.sh
+	.repo-status.conf.sh examples/report.sh
 
 # ─── Ausgabe ─────────────────────────────────────────────────────────────────
 

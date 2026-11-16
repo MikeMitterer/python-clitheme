@@ -328,6 +328,10 @@ console.log(`${theme.THEME_INDENT_GROUP}${theme.THEME_COLOR_GROUP}Build\x1b[0m`)
 (`showMakeHeader`, `showMakeTargets`, `printMakeHeading`, `printMakeValue`);
 siehe [README von BashLib](https://github.com/MikeMitterer/bash-lib#help-and-hints-in-makefiles).
 
+**Beispiele:** In [examples](examples/README.md) liegt je ein kleiner,
+lauffähiger Bericht für Bash, Make, TypeScript (Node.js), Deno und Python
+(englisch).
+
 [↑ Inhalt](#inhalt)
 
 ## Entwicklung

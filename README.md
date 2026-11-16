@@ -319,6 +319,9 @@ console.log(`${theme.THEME_INDENT_GROUP}${theme.THEME_COLOR_GROUP}Build\x1b[0m`)
 `showMakeTargets`, `printMakeHeading`, `printMakeValue`); see the
 [BashLib README](https://github.com/MikeMitterer/bash-lib#help-and-hints-in-makefiles).
 
+**Examples:** [examples](examples/README.md) holds a small, runnable report
+for Bash, Make, TypeScript (Node.js), Deno and Python.
+
 [↑ Contents](#contents)
 
 ## Development
