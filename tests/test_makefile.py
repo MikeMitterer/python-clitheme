@@ -360,10 +360,10 @@ def scratch_repo(folder: Path, own_theme: bool = True) -> Path:
     return checkout
 
 
-def hint_rows(checkout: Path, path: str) -> dict[str, str]:
+def hint_rows(checkout: Path, path: str, **extra: str) -> dict[str, str]:
     """make hints ohne Farben, je Beschriftung der Wert; PATH ist path mit einem pipx-Ersatz
-    ohne Netz davor."""
-    env = isolated_env(checkout.parent)
+    ohne Netz davor, extra weitere Umgebungsvariablen."""
+    env = isolated_env(checkout.parent) | extra
     env["PATH"] = f"{fake_pipx(checkout.parent)}{os.pathsep}{path}"
     result = subprocess.run(
         [shutil.which("make"), "--no-print-directory", "-C", str(checkout), "hints"],
@@ -398,6 +398,31 @@ def test_hints_without_remote_show_repo_info_replacement(tmp_path):
     assert replacement and not replacement.startswith("http"), replacement
     rows = hint_rows(checkout, os.environ["PATH"])
     assert rows["Aus Git"] == rows["Repository"] == replacement
+
+
+def test_hints_commands_stay_copyable_with_apostrophe_in_path(tmp_path):
+    """Die Befehle für die Arbeitskopie und für die Arbeitskopie eines Werkzeugs bleiben bei
+    Apostroph und Leerzeichen im Pfad kopierbar, ohne Backslash: BashLib gibt mit printf %b aus."""
+    main = tmp_path / "it's main"
+    main.mkdir()
+    checkout = scratch_repo(main)
+    tools = tmp_path / "it's tools"
+    tools.mkdir()
+    (tools / "pyproject.toml").write_text('[project]\nname = "mmit-projecttools"\n')
+    git(tools, "init", "-q")
+    rows = hint_rows(checkout, os.environ["PATH"], PROJECT_TOOLS=str(tools))
+    for label, path, word in (("Arbeitskopie", checkout, 3), ("ProjectTools", tools, 4)):
+        command = rows[label]
+        assert "\\" not in command, command
+        syntax = subprocess.run(["bash", "-n", "-c", command], capture_output=True, text=True)
+        assert syntax.returncode == 0, syntax.stderr
+        words = subprocess.run(
+            ["bash", "-c", f'eval "set -- $1"; printf %s "${word}"', "-", command],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        assert words.stdout == str(path)
 
 
 def minimal_path(folder: Path, *extra: str) -> str:

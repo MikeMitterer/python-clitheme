@@ -10,12 +10,16 @@ override MSG := $(value MSG)
 # CURDIR statt $(realpath $(shell pwd)): Make-Funktionen wie realpath und notdir zerlegen einen
 # Pfad mit Leerzeichen in Wörter.
 WORKSPACE    := $(CURDIR)
+# Ein Apostroph innerhalb eines Pfads in '…', für alle gequoteten Pfade: '"'"' statt '\'', denn
+# BashLib bis v0.10 gibt mit printf %b aus, und ein \ ginge dabei verloren (T-45, T-48). In der
+# Shell über die Umgebung: sed "s/'/$${SQ_APOS}/g".
+SQ_APOS      := '"'"'
 # Der Checkout-Pfad gequotet, zum Kopieren in einen angezeigten Befehl und für $(shell …).
-WORKSPACE_SQ := '$(subst ','\'',$(WORKSPACE))'
+WORKSPACE_SQ := '$(subst ',$(SQ_APOS),$(WORKSPACE))'
 PROJECT_NAME := $(shell basename -- $(WORKSPACE_SQ))
 # Werte von außen nur über die Umgebung in Rezepte geben ("$${WORKSPACE}"): ein $(…), Backtick
 # oder Apostroph im Checkout-Pfad wertete die Shell sonst aus.
-export WORKSPACE WORKSPACE_SQ PROJECT_NAME MSG
+export WORKSPACE WORKSPACE_SQ PROJECT_NAME MSG SQ_APOS
 
 # Release-Tags der Werkzeuge und von DevTools selbst stehen in .dev-tools.conf.sh; selbst
 # entwickelt: make hints. Aufgerufen wird das einmal je Rechner installierte devtools (Starter);
@@ -126,7 +130,7 @@ NO_REPO_INFO := nicht abrufbar: make require-tools
 # Leer gelassen fiele git -C auf den aktuellen Ordner zurück.
 tool_checkout = top=""; [[ -n "$${$(1):-}" ]] && top=$$(git -C "$${$(1)}" rev-parse --show-toplevel 2>/dev/null); \
 	if [[ -n "$$top" ]] && grep -qx 'name = "$(2)"' "$$top/pyproject.toml" 2>/dev/null; then \
-		checkout="pipx install -e '$$(printf '%s' "$$top" | sed "s/'/'\\\\''/g")'"; \
+		checkout="pipx install -e '$$(printf '%s' "$$top" | sed "s/'/$${SQ_APOS}/g")'"; \
 	else checkout="keine Arbeitskopie über $(1)"; fi
 
 .PHONY: hints
@@ -176,13 +180,12 @@ install: require-main-checkout install-starter $(CATALOGS) ## clitheme für den 
 
 # Ohne Hilfeeintrag: install nur im Hauptcheckout; ein Worktree verschwindet beim Aufräumen und
 # hinterließe eine kaputte Installation. Ohne Git (Kopie des Makefiles) gibt es nichts zu prüfen.
-# Ein Apostroph im Pfad wird zu '"'"', ohne Backslash: BashLib bis v0.10 gibt mit printf %b aus,
-# und ein \ ginge dabei verloren.
+# Den Apostroph im Pfad quotet SQ_APOS.
 .PHONY: require-main-checkout
 require-main-checkout:
 	@$(STATUS); common=$$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0; \
 		[[ "$$(git rev-parse --path-format=absolute --git-dir)" == "$$common" ]] || { \
-		main=$$(dirname "$$common" | sed "s/'/'\"'\"'/g"); \
+		main=$$(dirname "$$common" | sed "s/'/$${SQ_APOS}/g"); \
 		status ✗ "make install nur im Hauptcheckout: make -C '$$main' install" ERR >&2; exit 1; }
 
 # Ohne Hilfeeintrag: Fehlt der Starter, installiert install ihn einmal je Rechner mit Quelle und
