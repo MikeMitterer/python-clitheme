@@ -99,8 +99,13 @@ Ein Paket für externe User baut `make build`: Wheel und sdist unter `dist/`,
 auf einem frischen Checkout richtet es vorher selbst ein; `devtools
 check-dist` bricht ab, wenn eine Abhängigkeit einen lokalen Pfad nennt, und
 weist auf Tags hin, die es auf GitHub noch nicht gibt. `make build-check`
-installiert das Wheel aus `dist/` wie ein externer User in eine frische
-venv, ohne rechnerlokale Zuordnung, und ruft `clitheme --version` auf.
+prüft das Wheel aus `dist/` so, wie PyPI und ein externer User es sehen: Es
+bricht bei einer direkten URL-Abhängigkeit (`name @ git+…`) ab, die PyPI
+ablehnt, installiert das Wheel mit pipx in ein leeres `PIPX_HOME`, ohne
+rechnerlokale Zuordnung und ohne Zugriff auf GitHub, und importiert dann
+`cli_theme` und ruft `clitheme --version` auf. `PYTHON_BOOTSTRAP` wählt das
+Python, etwa `PYTHON_BOOTSTRAP=python3.11` für die Mindestfassung.
+Hochladen auf PyPI gehört nicht dazu; das löst der Maintainer aus.
 
 ```bash
 make build

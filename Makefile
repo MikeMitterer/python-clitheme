@@ -294,9 +294,10 @@ build: $(SETUP_STAMPS) ## Wheel und sdist für externe User unter dist/ bauen un
 		$(STATUS); status ✗ "Paket nicht gebaut: Netz und Paketindex prüfen" ERR >&2; exit 1; }
 	@$(REQUIRE_STARTER); $(DEV_TOOLS) check-dist dist/*
 
-# Wie ein externer User oder CI: frische venv, ohne rechnerlokale Zuordnung.
+# Wie ein externer User oder CI: pipx in leerem PIPX_HOME, ohne rechnerlokale Zuordnung und GitHub;
+# bricht bei einer direkten URL-Abhängigkeit ab, die PyPI ablehnt.
 .PHONY: build-check
-build-check: ## Gebautes Paket in frischer Umgebung ohne lokale Repos installieren
+build-check: ## Gebautes Paket wie von PyPI prüfen: pipx, ohne lokale Repos und GitHub
 	@scripts/build-check.sh
 
 # ─── Versionierung ───────────────────────────────────────────────────────────
