@@ -3,6 +3,7 @@
 import os
 import shutil
 import sys
+from collections.abc import Iterable
 from types import TracebackType
 from typing import Self, TextIO
 
@@ -175,15 +176,41 @@ class Output:
         Ist die Bezeichnung länger als W_KEY, steht der Wert in der nächsten Zeile.
         wrap=False: den Wert nie umbrechen, wie bei write; für Befehle zum Kopieren.
         """
+        self._row(label, value, self.spacing("w_key"), wrap)
+
+    def rows(self, entries: Iterable[tuple[str | Text, object]], wrap: bool = True) -> None:
+        """Liste aus Bezeichnung und Wert wie row, alle Werte in einer Spalte.
+
+        Ist eine Bezeichnung länger als W_KEY, wird die erste Spalte samt GAP das kleinste
+        Vielfache von W_COL, in das sie passt (W_KEY 21, W_COL 12, 31 Zeichen → 36); so steht
+        jeder Wert in seiner Zeile, und Listen fluchten untereinander. Bleiben daneben weniger
+        als MIN_VALUE_WIDTH Zeichen, gilt W_KEY wie bei row.
+        """
+        entries = [
+            (label if isinstance(label, Text) else Text(label, style=self.styles["key"]), value)
+            for label, value in entries
+        ]
+        key, gap, step = self.spacing("w_key"), self.spacing("gap"), self.spacing("w_col")
+        longest = max((label.cell_len for label, _ in entries), default=0)
+        if longest > key:
+            grid = -(-(longest + gap) // step) * step - gap
+            width = output_width(self.stream, self.theme)
+            if width is None or width - self.spacing("i_row") - grid - gap >= MIN_VALUE_WIDTH:
+                key = grid
+        for label, value in entries:
+            self._row(label, value, key, wrap)
+
+    def _row(self, label: str | Text, value: object, key: int, wrap: bool) -> None:
+        """row mit der Breite key für die Bezeichnung statt W_KEY."""
         self.started = True
         indent = self.indent("i_row")
         label_text = label if isinstance(label, Text) else Text(label, style=self.styles["key"])
         value_text = (
             value if isinstance(value, Text) else Text(str(value), style=self.styles["val"])
         )
-        width = self.spacing("w_key") + self.spacing("gap")
+        width = key + self.spacing("gap")
         column = len(indent) + width
-        if label_text.cell_len <= self.spacing("w_key"):
+        if label_text.cell_len <= key:
             padding = Text(" " * (width - label_text.cell_len))
             self.write(Text(indent) + label_text + padding + value_text, hang=column, wrap=wrap)
         else:

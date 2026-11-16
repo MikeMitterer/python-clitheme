@@ -31,6 +31,7 @@ NAMES = (
     "THEME_INDENT_TARGET",
     "THEME_INDENT_HINT",
     "THEME_WIDTH_TARGET",
+    "THEME_WIDTH_COLUMN",
     "THEME_COLUMN_GAP",
     "THEME_WIDTH_HELP",
     "THEME_GROUP_SPACING",
@@ -54,6 +55,7 @@ CLASSIC = {
     "THEME_INDENT_TARGET": " " * 7,
     "THEME_INDENT_HINT": " " * 7,
     "THEME_WIDTH_TARGET": "21",
+    "THEME_WIDTH_COLUMN": "12",
     "THEME_COLUMN_GAP": "2",
     "THEME_WIDTH_HELP": "120",
     "THEME_GROUP_SPACING": "1",
@@ -294,7 +296,13 @@ def test_json_has_the_names_of_ak1_numbers_and_strings(sandbox, cache):
     sandbox.run("install")
     data = json_values(sandbox)
     assert set(data) == set(NAMES)
-    numbers = {"THEME_WIDTH_TARGET", "THEME_COLUMN_GAP", "THEME_WIDTH_HELP", "THEME_GROUP_SPACING"}
+    numbers = {
+        "THEME_WIDTH_TARGET",
+        "THEME_WIDTH_COLUMN",
+        "THEME_COLUMN_GAP",
+        "THEME_WIDTH_HELP",
+        "THEME_GROUP_SPACING",
+    }
     assert {name for name, value in data.items() if type(value) is int} == numbers
     assert all(isinstance(data[name], str) for name in set(NAMES) - numbers)
     assert data["THEME_WIDTH_TARGET"] == 21 and data["THEME_COLOR_GROUP"] == "\x1b[1;38;5;11m"

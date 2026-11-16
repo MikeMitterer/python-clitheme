@@ -35,6 +35,9 @@ I_ROW=7
 I_HINT=7
 # Breite der Bezeichnung; längere stehen in eigener Zeile
 W_KEY=21
+# Rasterbreite: Listen machen die erste Spalte ein Vielfaches davon breit, wenn eine
+# Bezeichnung länger als W_KEY ist; ohne Eintrag 12
+W_COL=12
 # Mindestabstand zwischen Bezeichnung und Text
 GAP=2
 # Höchste Zeilenbreite im Terminal; 0 = ganze Terminalbreite

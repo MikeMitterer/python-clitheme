@@ -153,7 +153,8 @@ applies.
 around `=`, so that Make and Bash can include the file directly. Lines
 starting with `#` are comments. A color is a number from 0 to 255, optionally
 prefixed with `bold+` or `dim+`; `bold` or `dim` alone are allowed, and an
-empty value means the terminal color. The file must contain all 17 entries.
+empty value means the terminal color. The file must contain all entries
+except `W_COL`; without it, 12 applies, so older theme files keep working.
 
 | Role | Used for | classic |
 |---|---|---|
@@ -174,6 +175,7 @@ empty value means the terminal color. The file must contain all 17 entries.
 | `I_ROW` | Indent of a row or parameter | `7` |
 | `I_HINT` | Indent of hint text | `7` |
 | `W_KEY` | Width of the label; a longer label gets its own line | `21` |
+| `W_COL` | Grid step: lists (`rows`) widen their first column to a multiple of it when a label is longer than `W_KEY` | `12` |
 | `GAP` | Minimum space between label and text | `2` |
 | `WIDTH` | Maximum line width in a terminal; `0` = full width | `120` |
 | `SPACE` | Blank lines before a group | `1` |
@@ -210,6 +212,15 @@ never broken, not even when it is wider than the terminal, so it can be
 copied in one piece; with `NO_COLOR` it is plain text. It counts as output,
 so `finish()` closes with the blank line as usual. `out.row(label, value,
 wrap=False)` does the same for the value of a row.
+
+**Lists:** `out.rows(entries)` writes several rows of label and value, all
+values in one column. It knows every label beforehand: if one is longer
+than `W_KEY`, the first column including `GAP` becomes the smallest multiple
+of `W_COL` that fits it, so each value stays on its row and lists line up
+with each other. Example: `W_KEY` 21, `W_COL` 12 and a longest label of 31
+characters give a column of 36. If that leaves fewer than 20 characters for
+the value within `WIDTH` or the terminal width, `rows` uses `W_KEY` like
+`row`. A single `row` always uses `W_KEY`.
 
 ```python
 from cli_theme import ArgumentParser, Output
@@ -257,7 +268,7 @@ style = styles(theme)["warn"]
 rules as Python and sets `THEME_COLOR_*` (GROUP, TARGET, DESC, VALUE, HINT,
 ACCENT, SUCCESS, WARNING, DANGER, SERVER) as escape sequences,
 `THEME_INDENT_*` (GROUP, TARGET, HINT) as spaces, `THEME_WIDTH_TARGET`,
-`THEME_COLUMN_GAP`, `THEME_WIDTH_HELP` and `THEME_GROUP_SPACING` as numbers,
+`THEME_WIDTH_COLUMN` (`W_COL`), `THEME_COLUMN_GAP`, `THEME_WIDTH_HELP` and `THEME_GROUP_SPACING` as numbers,
 and `THEME_NAME`, `THEME_SOURCE`, `THEME_ORIGIN` and `THEME_NOTICE`. Without
 a valid file the colors stay empty, the spacing is that of classic, and
 `THEME_NOTICE` holds the finding and the next step in two lines; the exit
