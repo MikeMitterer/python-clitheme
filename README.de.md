@@ -79,29 +79,30 @@ damit der nächste Prompt nicht daran klebt.
 
 Voraussetzungen: Python 3.11 oder neuer und [pipx](https://pipx.pypa.io/).
 
-**Installieren** mit einem festen Release-Tag. Tags folgen dem Schema
-`vX.Y.Z+YYMMDD.HHMM.hash`, und pipx braucht den vollen Tag. Dieser Befehl
-zeigt den neuesten:
+**Installieren** aus PyPI, dann die Theme-Dateien anlegen:
 
 ```bash
-git ls-remote --tags --refs --sort=-v:refname https://github.com/MikeMitterer/python-clitheme.git | head -1
-```
-
-Damit installieren, `<release-tag>` durch den Tag ersetzen, dann die
-Theme-Dateien anlegen:
-
-```bash
-pipx install 'git+https://github.com/MikeMitterer/python-clitheme.git@<release-tag>'
+pipx install mmit-clitheme
 clitheme install
 clitheme show
 ```
 
 `install` legt jede fehlende Theme-Datei an und lässt vorhandene unverändert;
-eigene Änderungen bleiben also erhalten. **Aktualisieren:**
-`pipx install --force` mit dem neuen vollen Tag. Wer an CLITheme selbst
-arbeitet, installiert die Arbeitskopie wie in der
-[Entwicklerdoku](docs/development.md#einrichten) beschrieben; Änderungen
-wirken dann ohne Neuinstallation.
+eigene Änderungen bleiben also erhalten. **Aktualisieren:** `pipx upgrade
+mmit-clitheme`. Wer an CLITheme selbst arbeitet, installiert die Arbeitskopie
+wie in der [Entwicklerdoku](docs/development.md#einrichten) beschrieben;
+Änderungen wirken dann ohne Neuinstallation.
+
+**Ein bestimmtes Release aus Git:** Tags folgen dem Schema
+`vX.Y.Z+YYMMDD.HHMM.hash`, und pipx braucht den vollen Tag. Dieser Befehl
+zeigt den neuesten; `<release-tag>` durch ihn ersetzen:
+
+```bash
+git ls-remote --tags --refs --sort=-v:refname https://github.com/MikeMitterer/python-clitheme.git | head -1
+pipx install 'git+https://github.com/MikeMitterer/python-clitheme.git@<release-tag>'
+```
+
+Aktualisieren: dasselbe `pipx install` mit `--force` und dem neuen vollen Tag.
 
 **Von 0.5 und früher (`cli-theme`):** Das Paket hieß `mmit-cli-theme`, der
 Befehl `cli-theme` und der Ordner `~/.config/cli-theme/`. Das alte Paket
@@ -117,12 +118,13 @@ liest clitheme das Theme aus dem alten Ordner und sagt das in `show` und in
 `THEME_NOTICE`; `clitheme install` kopiert die eigenen Dateien in den neuen
 Ordner und lässt den alten, wie er ist.
 
-Ein Python-Projekt nimmt das Paket in seine Abhängigkeiten auf, ebenfalls mit
-dem vollen Tag:
+Ein Python-Projekt nimmt das Paket aus PyPI in seine Abhängigkeiten auf.
+Ein Paket, das selbst auf PyPI erscheinen soll, darf nur Abhängigkeiten aus
+PyPI nennen, keine Git-Adresse:
 
 ```toml
 dependencies = [
-    "mmit-clitheme @ git+https://github.com/MikeMitterer/python-clitheme.git@<release-tag>",
+    "mmit-clitheme>=0.9",
 ]
 ```
 

@@ -11,9 +11,26 @@ description = "Shared CLI theme for Python, Bash and Make: read the theme file, 
 readme = "README.md"
 license = "EUPL-1.2"
 license-files = ["LICENSE", "LICENSE.de.txt", "LICENSING.md"]
+authors = [{ name = "Michael Mitterer", email = "office@MangoLila.at" }]
 # 3.11 wie der erste Verbraucher agent-lessons
 requires-python = ">=3.11"
+# Nur Pakete aus PyPI: PyPI nimmt kein Paket mit direkter URL-Abhängigkeit an (make build-check)
 dependencies = ["rich>=15"]
+# Kein License-Classifier: neben dem SPDX-Ausdruck in license lehnt setuptools ihn ab.
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Terminals",
+]
 
 [project.urls]
 Homepage = "https://github.com/MikeMitterer/python-clitheme"

@@ -77,28 +77,30 @@ prompt does not stick to it.
 
 Requirements: Python 3.11 or later and [pipx](https://pipx.pypa.io/).
 
-**Install** with a fixed release tag. Tags follow the scheme
-`vX.Y.Z+YYMMDD.HHMM.hash`, and pipx needs the full tag. This command shows
-the latest one:
+**Install** from PyPI, then create the theme files:
 
 ```bash
-git ls-remote --tags --refs --sort=-v:refname https://github.com/MikeMitterer/python-clitheme.git | head -1
-```
-
-Install with it, replacing `<release-tag>` with the tag, then create the
-theme files:
-
-```bash
-pipx install 'git+https://github.com/MikeMitterer/python-clitheme.git@<release-tag>'
+pipx install mmit-clitheme
 clitheme install
 clitheme show
 ```
 
 `install` creates every missing theme file and leaves existing ones
-unchanged, so your own changes stay. **Update:** run `pipx install --force`
-with the new full tag. If you work on CLITheme itself, install the working
-copy as described in the [developer documentation](docs/development.md#einrichten);
+unchanged, so your own changes stay. **Update:** `pipx upgrade
+mmit-clitheme`. If you work on CLITheme itself, install the working copy as
+described in the [developer documentation](docs/development.md#einrichten);
 changes then take effect without reinstalling.
+
+**A specific release from Git:** tags follow the scheme
+`vX.Y.Z+YYMMDD.HHMM.hash`, and pipx needs the full tag. This command shows
+the latest one; replace `<release-tag>` with it:
+
+```bash
+git ls-remote --tags --refs --sort=-v:refname https://github.com/MikeMitterer/python-clitheme.git | head -1
+pipx install 'git+https://github.com/MikeMitterer/python-clitheme.git@<release-tag>'
+```
+
+To update, run the same `pipx install` with `--force` and the new full tag.
 
 **From 0.5 and earlier (`cli-theme`):** the package was called
 `mmit-cli-theme`, the command `cli-theme` and the folder
@@ -114,12 +116,13 @@ clitheme reads the theme from the old folder and says so in `show` and in
 `THEME_NOTICE`; `clitheme install` copies your files into the new folder and
 leaves the old one as it is.
 
-A Python project adds the package to its dependencies, again with the full
-tag:
+A Python project adds the package from PyPI to its dependencies. A package
+that is to be published on PyPI itself may only name dependencies from PyPI,
+not a Git address:
 
 ```toml
 dependencies = [
-    "mmit-clitheme @ git+https://github.com/MikeMitterer/python-clitheme.git@<release-tag>",
+    "mmit-clitheme>=0.9",
 ]
 ```
 
