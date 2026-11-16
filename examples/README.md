@@ -6,9 +6,32 @@ of the chosen [clitheme](../README.md) theme:
 ```text
   Build
        Project                demo
-       Version                1.0.0
+       Theme                  ocean
+       Server                 build-01
        Finished in 2 seconds.
+
+  Checks
+       ✓ Tests passed
+       ! 2 options are deprecated
+       ✗ Upload failed: no network
+
+  Files
+       dist/demo-1.0.0.tar.gz              Source archive
+       dist/demo-1.0.0-py3-none-any.whl    Wheel for every platform
 ```
+
+It uses every part of a theme:
+
+- **Colors:** headings, labels and values, the theme name as an accent,
+  the server in its own color, a hint, status lines for success, warning
+  and error, and descriptions in the list.
+- **Spacing:** the indents of headings, rows and hints, the label width,
+  the gap and the blank lines between groups.
+- **Lists:** a label longer than the label width makes the first column of
+  the list a multiple of the column width (`W_COL`), so lists line up with
+  each other.
+- **End:** the output ends with one blank line, so the next prompt does
+  not stick to it.
 
 All examples need the command `clitheme` (`pipx install mmit-clitheme`),
 the Python example the package `mmit-clitheme` itself. Pick a theme with
