@@ -2,6 +2,25 @@
 
 Generated from release tags and Conventional Commits.
 
+## v0.10.0+261116.1212.3d5da — 2026-11-16
+
+Listen im Raster W\_COL (Output.rows), PyPI-fähig, Beispiele in examples/; Befehle bei Apostroph im Pfad kopierbar
+
+### Features
+
+- CLITheme für PyPI veröffentlichungsfähig machen (T-46) (`3a5e45b`)
+- Rasterbreite W\_COL und Output.rows für Listen (T-47) (`e190b73`)
+
+### Fixes
+
+- Hinweis auf den Hauptcheckout bei Apostroph im Pfad kopierbar (T-45) (`85f74c8`)
+- Befehle in make hints bei Apostroph im Pfad kopierbar (T-48) (`f73a83c`)
+
+### Documentation
+
+- Beispiele für Bash, Make, TypeScript, Deno und Python (T-49) (`d8f9ec6`)
+- Beispiele zeigen alle Rollen, Gruppen und eine Liste (T-49) (`3e072e0`)
+
 ## v0.9.0+261112.1907.4ea6d — 2026-11-12
 
 install, uninstall, clean und build nach Konzept DevTools T-43; setup bringt die Werkzeuge nach .tools/
