@@ -196,15 +196,29 @@ def test_install_without_devtools_installs_starter_first(tmp_path):
 
 def test_install_in_linked_worktree_names_main_checkout(tmp_path):
     """Im verknüpften Worktree bricht make install vor jeder Installation ab und nennt den
-    Hauptcheckout; ein Worktree verschwindet beim Aufräumen."""
-    checkout = scratch_repo(tmp_path)
+    Hauptcheckout; ein Worktree verschwindet beim Aufräumen. Der genannte Befehl bleibt bei
+    Apostroph und Leerzeichen im Pfad kopierbar, ohne Backslash: BashLib gibt mit printf %b aus."""
+    main = tmp_path / "it's main"
+    main.mkdir()
+    checkout = scratch_repo(main)
     worktree = tmp_path / "worktree"
     git(checkout, "worktree", "add", "-q", "--detach", str(worktree))
     env = isolated_env(tmp_path)
     env["PATH"] = f"{fake_commands(tmp_path)}{os.pathsep}{env['PATH']}"
     result = run_make(worktree, "install", env)
     assert result.returncode != 0
-    assert f"make -C '{checkout}' install" in result.stderr, result.stderr
+    command = re.search(r"make -C .* install", ANSI.sub("", result.stderr))
+    assert command, result.stderr
+    assert "\\" not in command.group(0)
+    syntax = subprocess.run(["bash", "-n", "-c", command.group(0)], capture_output=True, text=True)
+    assert syntax.returncode == 0, syntax.stderr
+    words = subprocess.run(
+        ["bash", "-c", 'eval "set -- $1"; printf %s "$3"', "-", command.group(0)],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert words.stdout == str(checkout)
     assert calls(tmp_path / "pipx-calls") == []
 
 
