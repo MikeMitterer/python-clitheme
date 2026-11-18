@@ -17,6 +17,9 @@ from babel.messages.pofile import read_po
 
 # Der installierte Befehl aus der venv der Tests, nicht ein Modulaufruf.
 COMMAND = Path(sys.executable).parent / "clitheme"
+# Orte, die ein Lauf von außen auf echte Ordner des Users lenken würde; clitheme liest
+# XDG_CONFIG_HOME und XDG_CACHE_HOME.
+XDG_LOCATIONS = ("XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME")
 # Umgebungsvariablen, die Sprache, Farben oder Theme-Wahl verändern würden.
 NEUTRAL = ("CLI_THEME", "NO_COLOR", "TERM", "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG", "COLUMNS")
 # Katalogordner ohne Kataloge, gesetzt vor dem ersten Import von cli_theme: Bibliothek und
@@ -125,14 +128,27 @@ class Sandbox:
         return process.returncode, b"".join(chunks).decode("utf-8", "replace")
 
 
-@pytest.fixture
-def sandbox(tmp_path, monkeypatch) -> Sandbox:
-    """Leere Heimat und XDG-Ort für Prozess und Bibliothek; nie die echte Konfiguration."""
-    home = tmp_path / "home"
+def isolate(root: Path, monkeypatch) -> dict[str, str]:
+    """Löst HOME und die XDG-Orte des Prozesses auf root ab und gibt die Umgebung darunter
+    zurück; von test_sandbox.py auch ohne die Fixture aufgerufen.
+
+    Die XDG-Orte von außen fallen weg, auch die von clitheme ungenutzten: Danach gilt der
+    XDG-Standard unter dem HOME der Sandbox, und die Prüfungen auf ~/.cache und ~/.config
+    treffen den Ordner der Sandbox statt den echten des Users. XDG_CONFIG_HOME setzt die
+    Funktion gleich danach selbst, denn die Themes liegen in der Sandbox daneben, nicht
+    unter home.
+    """
+    home = root / "home"
     home.mkdir()
-    for name in NEUTRAL:
+    for name in (*NEUTRAL, *XDG_LOCATIONS):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("HOME", str(home))
-    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(root / "config"))
     monkeypatch.setenv("TERM", "xterm-256color")
-    return Sandbox(tmp_path, dict(os.environ))
+    return dict(os.environ)
+
+
+@pytest.fixture
+def sandbox(tmp_path, monkeypatch) -> Sandbox:
+    """Leere Heimat und XDG-Orte für Prozess und Bibliothek; nie die echte Konfiguration."""
+    return Sandbox(tmp_path, isolate(tmp_path, monkeypatch))
