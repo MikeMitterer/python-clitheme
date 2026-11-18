@@ -44,7 +44,16 @@ endif
 export BASH_LIBS
 
 # Entwicklungs-venv mit der neuesten stabilen Python-Version; PYTHON_BOOTSTRAP=… überschreibt.
+# Als Wert von außen nur über die Umgebung in Rezepte ("$${PYTHON_BOOTSTRAP}").
 PYTHON_BOOTSTRAP ?= python3.14
+export PYTHON_BOOTSTRAP
+# Mindestversion aus requires-python in pyproject.toml, der einzigen Quelle dafür: Der
+# Interpreter der .venv darf neuer sein, aber nicht älter, sonst scheitert pip erst an den
+# Metadaten des Pakets. Ohne lesbaren Wert entfällt die Prüfung.
+PYTHON_MINIMUM := $(shell sed -nE 's/^requires-python *= *">= *([0-9]+\.[0-9]+)".*/\1/p' pyproject.toml 2>/dev/null)
+# Wahr, wenn der Interpreter $(1) mindestens PYTHON_MINIMUM ist; wie isPythonAtLeast aus
+# BashLib, das in dieser Regel noch fehlt (siehe $(VENV)/.installed).
+python_at_least = $(if $(PYTHON_MINIMUM),$(1) -c 'import sys; sys.exit(sys.version_info[:2] < tuple(int(p) for p in sys.argv[1].split(".")))' '$(PYTHON_MINIMUM)',true)
 VENV   := .venv
 PYTHON := $(VENV)/bin/python
 RUFF   := $(VENV)/bin/ruff
@@ -220,11 +229,21 @@ clean: ## Checkout zurücksetzen: .venv, .tools/, dist/ und build/ entfernen
 
 # Stempeldatei: nur setup legt sie an. Nicht .venv/bin/python als Ziel nehmen; es ist ein Link
 # aufs System-Python und hätte dessen Zeitstempel.
+#
+# Bewusst nicht ensurePythonVenv aus BashLib python.lib.sh, das Interpreter, venv und pip in
+# einem Aufruf abdeckt: Diese Regel läuft vor make setup, und BashLib kommt erst mit dessen
+# Rezept nach .tools/ (setup hängt an $(SETUP_STAMPS), erst danach läuft devtools install).
+# Außerdem ruft ensurePythonVenv pip selbst auf und käme nicht unter devtools exec. Das
+# Makefile von ProjectTools hat dieselbe eigene Fassung aus demselben Grund.
 $(VENV)/.installed: pyproject.toml
 	@$(REQUIRE_STARTER)
-	@$(STATUS); command -v $(PYTHON_BOOTSTRAP) >/dev/null || { \
-		status ✗ "$(PYTHON_BOOTSTRAP) fehlt (PYTHON_BOOTSTRAP=… überschreibt)" ERR >&2; exit 1; }
-	@test -x $(PYTHON) || $(PYTHON_BOOTSTRAP) -m venv $(VENV)
+	@$(STATUS); command -v "$${PYTHON_BOOTSTRAP}" >/dev/null || { \
+		status ✗ "$${PYTHON_BOOTSTRAP} fehlt (PYTHON_BOOTSTRAP=… überschreibt)" ERR >&2; exit 1; }
+	@$(STATUS); $(call python_at_least,"$${PYTHON_BOOTSTRAP}") || { \
+		status ✗ "$${PYTHON_BOOTSTRAP} ist zu alt, clitheme verlangt ab $(PYTHON_MINIMUM)" ERR >&2; exit 1; }
+	@test -x $(PYTHON) || "$${PYTHON_BOOTSTRAP}" -m venv $(VENV)
+	@$(STATUS); $(call python_at_least,$(PYTHON)) || { \
+		status ✗ "$(VENV) hat ein zu altes Python, verlangt ab $(PYTHON_MINIMUM): rm -rf $(VENV)" ERR >&2; exit 1; }
 	@# Über devtools exec: Mit rechnerlokaler Zuordnung kämen Git-Abhängigkeiten aus den lokalen
 	@# Repos, auch ungepusht.
 	@$(STATUS); devtools exec -- $(PYTHON) -m pip install -q --disable-pip-version-check -e '.[dev]' || { \
