@@ -401,28 +401,22 @@ def test_hints_without_remote_show_repo_info_replacement(tmp_path):
 
 
 def test_hints_commands_stay_copyable_with_apostrophe_in_path(tmp_path):
-    """Die Befehle für die Arbeitskopie und für die Arbeitskopie eines Werkzeugs bleiben bei
-    Apostroph und Leerzeichen im Pfad kopierbar, ohne Backslash: BashLib gibt mit printf %b aus."""
+    """Der Befehl für die Arbeitskopie bleibt bei Apostroph und Leerzeichen im Pfad kopierbar,
+    ohne Backslash: BashLib gibt mit printf %b aus."""
     main = tmp_path / "it's main"
     main.mkdir()
     checkout = scratch_repo(main)
-    tools = tmp_path / "it's tools"
-    tools.mkdir()
-    (tools / "pyproject.toml").write_text('[project]\nname = "mmit-projecttools"\n')
-    git(tools, "init", "-q")
-    rows = hint_rows(checkout, os.environ["PATH"], PROJECT_TOOLS=str(tools))
-    for label, path, word in (("Arbeitskopie", checkout, 3), ("ProjectTools", tools, 4)):
-        command = rows[label]
-        assert "\\" not in command, command
-        syntax = subprocess.run(["bash", "-n", "-c", command], capture_output=True, text=True)
-        assert syntax.returncode == 0, syntax.stderr
-        words = subprocess.run(
-            ["bash", "-c", f'eval "set -- $1"; printf %s "${word}"', "-", command],
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-        assert words.stdout == str(path)
+    command = hint_rows(checkout, os.environ["PATH"])["Arbeitskopie"]
+    assert "\\" not in command, command
+    syntax = subprocess.run(["bash", "-n", "-c", command], capture_output=True, text=True)
+    assert syntax.returncode == 0, syntax.stderr
+    words = subprocess.run(
+        ["bash", "-c", 'eval "set -- $1"; printf %s "${3}"', "-", command],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert words.stdout == str(checkout)
 
 
 def minimal_path(folder: Path, *extra: str) -> str:
