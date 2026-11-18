@@ -286,6 +286,47 @@ def test_install_without_pipx_names_installation(tmp_path):
     assert "pipx fehlt" in result.stderr and "https://pipx.pypa.io/" in result.stderr, result.stderr
 
 
+def python_minimum() -> str:
+    """Mindestversion des Projekts aus requires-python in pyproject.toml, etwa 3.11."""
+    found = re.search(
+        r'requires-python *= *">= *([0-9]+\.[0-9]+)"', (ROOT / "pyproject.toml").read_text()
+    )
+    assert found, "requires-python nicht lesbar"
+    return found.group(1)
+
+
+def older_python() -> str | None:
+    """Ein vorhandener Interpreter unter der Mindestversion, sonst None."""
+    major, minor = (int(part) for part in python_minimum().split("."))
+    for lower in range(minor - 1, 5, -1):
+        name = f"python{major}.{lower}"
+        if shutil.which(name):
+            return name
+    return None
+
+
+@pytest.mark.skipif(older_python() is None, reason="kein Python unter der Mindestversion")
+def test_setup_with_too_old_python_names_the_minimum(tmp_path):
+    """Ein Interpreter unter requires-python bricht die Einrichtung ab und nennt die verlangte
+    Version; eine .venv entsteht dabei nicht. Wie im frischen Checkout: ohne BashLib und mit
+    knappem PATH, denn die Regel läuft vor make setup und hat BashLib dann noch nicht."""
+    checkout = tmp_path / "checkout"
+    checkout.mkdir()
+    for name in ("Makefile", ".dev-tools.conf.sh", "pyproject.toml"):
+        shutil.copy(ROOT / name, checkout / name)
+    old = older_python()
+    env = isolated_env(tmp_path)
+    env["BASH_LIBS"] = ""
+    env["PATH"] = f"{fake_commands(tmp_path)}{os.pathsep}{minimal_path(tmp_path, old)}"
+    env["PYTHON_BOOTSTRAP"] = old
+    result = run_make(checkout, ".venv/.installed", env)
+    output = ANSI.sub("", result.stdout + result.stderr)
+    assert result.returncode != 0, output
+    assert old in output and python_minimum() in output, output
+    assert not (checkout / ".venv").exists()
+    assert calls(tmp_path / "pipx-calls") == []
+
+
 def checkout_with_tags(folder: Path, tag: str) -> Path:
     """Kopie von Makefile und .dev-tools.conf.sh, in der ProjectTools und BashLib tag verlangen."""
     checkout = folder / "checkout"

@@ -27,8 +27,9 @@ farblos.
 ## Voraussetzungen
 
 Python 3.11 oder neuer; `make setup` nimmt `python3.14`, ein anderer
-Interpreter geht mit `PYTHON_BOOTSTRAP=…`. Einzige Laufzeitabhängigkeit ist
-rich.
+Interpreter geht mit `PYTHON_BOOTSTRAP=…`. Ein älterer Interpreter und eine
+`.venv` mit älterem Python brechen ab und nennen die verlangte Version.
+Einzige Laufzeitabhängigkeit ist rich.
 
 Einmal je Rechner braucht es DevTools (`devtools`), den Starter:
 `pipx install git+https://github.com/MikeMitterer/python-devtools.git@<tag>`
