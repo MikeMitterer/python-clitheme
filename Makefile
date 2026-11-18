@@ -174,6 +174,9 @@ require-tools:
 # und Starter, denn die .mo verlangen die .venv und die wiederum devtools.
 .PHONY: install
 install: require-main-checkout install-starter $(CATALOGS) ## clitheme für den User aus dieser Arbeitskopie installieren
+	@# Bewusst nicht installEditablePackage aus BashLib: Es ruft pipx selbst auf und käme so
+	@# nicht unter devtools exec. Dieselbe Zeile steht im Makefile von ProjectTools, das die
+	@# Zuordnung ebenso braucht; BashLib braucht sie nicht und nutzt darum die Funktion.
 	@devtools exec -- pipx install --force -e "$${WORKSPACE}"
 
 # Ohne Hilfeeintrag: install nur im Hauptcheckout; ein Worktree verschwindet beim Aufräumen und
@@ -235,11 +238,13 @@ $(VENV)/.installed: pyproject.toml
 	@$(STATUS); status ✓ "$@" OK
 
 # Ohne Hilfeeintrag: Prüf-Targets richten nichts ein, sie melden eine fehlende oder veraltete
-# Einrichtung.
+# Einrichtung. Ob die Stempel aktuell sind, prüft requireMakeSetup aus BashLib make.lib.sh, wie
+# im Makefile von ProjectTools; vor make setup kann BashLib noch fehlen, darum davor der
+# eigene Hinweis.
 .PHONY: require-setup
 require-setup:
-	@$(STATUS); $(MAKE) --no-print-directory -q $(SETUP_STAMPS) 2>/dev/null || { \
-		status ✗ "Nicht eingerichtet oder veraltet: make setup" ERR >&2; exit 1; }
+	@$(REQUIRE_MAKE_LIB)
+	@source "$${BASH_LIBS}/make.lib.sh" && requireMakeSetup --make "$(MAKE)" $(SETUP_STAMPS)
 
 # ─── Status ──────────────────────────────────────────────────────────────────
 

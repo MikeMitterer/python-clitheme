@@ -360,10 +360,10 @@ def scratch_repo(folder: Path, own_theme: bool = True) -> Path:
     return checkout
 
 
-def hint_rows(checkout: Path, path: str, **extra: str) -> dict[str, str]:
+def hint_rows(checkout: Path, path: str) -> dict[str, str]:
     """make hints ohne Farben, je Beschriftung der Wert; PATH ist path mit einem pipx-Ersatz
-    ohne Netz davor, extra weitere Umgebungsvariablen."""
-    env = isolated_env(checkout.parent) | extra
+    ohne Netz davor."""
+    env = isolated_env(checkout.parent)
     env["PATH"] = f"{fake_pipx(checkout.parent)}{os.pathsep}{path}"
     result = subprocess.run(
         [shutil.which("make"), "--no-print-directory", "-C", str(checkout), "hints"],
