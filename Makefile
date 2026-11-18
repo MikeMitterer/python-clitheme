@@ -34,6 +34,12 @@ DEV_TOOLS := env -u GIT_INDEX_FILE -u GIT_DIR -u GIT_WORK_TREE devtools --projec
 REQUIRE_STARTER = $(STATUS); command -v devtools >/dev/null || { \
 	status ✗ "devtools fehlt: pipx install '$(DEVTOOLS_SOURCE)@$(DEVTOOLS_TAG)'" ERR >&2; exit 1; }
 
+# Bricht ab, wenn pipx fehlt; install-starter und uninstall brauchen es. Bewusst nicht
+# requireCommand aus BashLib: Die Meldung muss auch vor make setup lesbar sein, wenn es
+# BashLib im Checkout noch nicht gibt. Im Rezept: @$(REQUIRE_PIPX)
+REQUIRE_PIPX = $(STATUS); command -v pipx >/dev/null || { \
+	status ✗ "pipx fehlt: https://pipx.pypa.io/" ERR >&2; exit 1; }
+
 # Werkzeuge aus .tools/ im Checkout (make setup): ProjectTools-Befehle vorn im PATH. BashLib ist
 # Voraussetzung (help, info, hints, version, Statuszeilen): ein von außen gesetztes BASH_LIBS geht
 # vor, sonst die aus .tools/; ein global installiertes zählt nicht (DevTools T-20, q-12).
@@ -51,7 +57,9 @@ RUFF   := $(VENV)/bin/ruff
 # Was setup herstellt und require-setup prüft: die .venv und die übersetzten Kataloge (.mo).
 CATALOGS := $(patsubst %.po,%.mo,$(wildcard src/cli_theme/locales/*/LC_MESSAGES/*.po))
 SETUP_STAMPS := $(VENV)/.installed $(CATALOGS)
-# Paketname aus pyproject.toml, für pipx (uninstall).
+# Paketname aus pyproject.toml, für pipx (uninstall). Bewusst nicht readPackageName aus
+# BashLib: uninstall muss auch in einem Checkout ohne make setup laufen, in dem es BashLib
+# noch nicht gibt.
 PACKAGE := $(shell sed -n 's/^name = "\(.*\)"$$/\1/p' pyproject.toml 2>/dev/null)
 SHELL_FILES := .githooks/pre-commit scripts/build-check.sh .dev-tools.conf.sh .docs-check.conf.sh \
 	.repo-status.conf.sh examples/report.sh
@@ -123,16 +131,6 @@ REPO_URL     = $(shell repo-info --url 2>/dev/null)
 RELEASE_TAG  = $(shell repo-info --release-tag 2>/dev/null)
 NO_REPO_INFO := nicht abrufbar: make require-tools
 
-# Setzt in der Shell checkout auf den pipx-Befehl für die Arbeitskopie eines Werkzeugs, dessen
-# Ordner in der Umgebungsvariable $(1) steht (etwa PROJECT_TOOLS), gequotet zum Kopieren; sonst
-# ein Hinweis. Arbeitskopie heißt: An der Git-Wurzel liegt das Paket $(2). Die Git-Wurzel allein
-# genügt nicht, eine pipx-Installation in einem Home unter Git hätte sonst das Home als Wurzel.
-# Leer gelassen fiele git -C auf den aktuellen Ordner zurück.
-tool_checkout = top=""; [[ -n "$${$(1):-}" ]] && top=$$(git -C "$${$(1)}" rev-parse --show-toplevel 2>/dev/null); \
-	if [[ -n "$$top" ]] && grep -qx 'name = "$(2)"' "$$top/pyproject.toml" 2>/dev/null; then \
-		checkout="pipx install -e '$$(printf '%s' "$$top" | sed "s/'/$${SQ_APOS}/g")'"; \
-	else checkout="keine Arbeitskopie über $(1)"; fi
-
 .PHONY: hints
 hints: ## Installationsbefehle, Werkzeuge und Links zum Kopieren anzeigen
 	@$(REQUIRE_MAKE_LIB)
@@ -142,9 +140,9 @@ hints: ## Installationsbefehle, Werkzeuge und Links zum Kopieren anzeigen
 	@printMakeHeading "Werkzeuge"
 	@# Die Werkzeuge kommen mit den Tags aus .dev-tools.conf.sh über make setup nach .tools/.
 	@printMakeValue   "$(PROJECTTOOLS_LABEL), $(BASHLIB_LABEL)" "make setup"
-	@printMakeHeading "Werkzeuge selbst entwickeln"
-	@$(call tool_checkout,PROJECT_TOOLS,$(PROJECTTOOLS_PACKAGE)); printMakeValue "$(PROJECTTOOLS_LABEL)" "$$checkout"
-	@$(call tool_checkout,BASH_LIBS,$(BASHLIB_PACKAGE)); printMakeValue "$(BASHLIB_LABEL)" "$$checkout"
+	@# Wer ProjectTools oder BashLib selbst entwickelt, installiert deren Arbeitskopie im
+	@# jeweiligen Repo; make hints nennt dort den Befehl. Kein Erkennen fremder Checkouts hier.
+	@printMakeValue   "Selbst entwickeln" "make hints im Repo des Werkzeugs"
 	@printMakeHeading "Links"
 	@printMakeValue   "Repository" "$(or $(REPO_URL),$(NO_REPO_INFO))"
 	@echo
@@ -176,6 +174,9 @@ require-tools:
 # und Starter, denn die .mo verlangen die .venv und die wiederum devtools.
 .PHONY: install
 install: require-main-checkout install-starter $(CATALOGS) ## clitheme für den User aus dieser Arbeitskopie installieren
+	@# Bewusst nicht installEditablePackage aus BashLib: Es ruft pipx selbst auf und käme so
+	@# nicht unter devtools exec. Dieselbe Zeile steht im Makefile von ProjectTools, das die
+	@# Zuordnung ebenso braucht; BashLib braucht sie nicht und nutzt darum die Funktion.
 	@devtools exec -- pipx install --force -e "$${WORKSPACE}"
 
 # Ohne Hilfeeintrag: install nur im Hauptcheckout; ein Worktree verschwindet beim Aufräumen und
@@ -192,8 +193,7 @@ require-main-checkout:
 # Tag aus .dev-tools.conf.sh (Konzept DevTools T-43); die übrigen Targets nennen nur den Befehl.
 .PHONY: install-starter
 install-starter:
-	@$(STATUS); command -v pipx >/dev/null || { \
-		status ✗ "pipx fehlt: https://pipx.pypa.io/" ERR >&2; exit 1; }
+	@$(REQUIRE_PIPX)
 	@command -v devtools >/dev/null || pipx install '$(DEVTOOLS_SOURCE)@$(DEVTOOLS_TAG)'
 
 # Der einzige Einrichtungsweg, auch für agent-lessons (worktree_setup). Wiederholbar: die .venv
@@ -206,8 +206,7 @@ setup: $(SETUP_STAMPS) ## Bereit zum Entwickeln: .venv, .tools/, Kataloge, Git-H
 
 .PHONY: uninstall
 uninstall: ## clitheme für den User entfernen (Gegenstück zu install)
-	@$(STATUS); command -v pipx >/dev/null || { \
-		status ✗ "pipx fehlt: https://pipx.pypa.io/" ERR >&2; exit 1; }
+	@$(REQUIRE_PIPX)
 	@$(STATUS); if pipx list --short 2>/dev/null | grep -q '^$(PACKAGE) '; then pipx uninstall '$(PACKAGE)'; \
 		else status ✓ "$(PACKAGE) ist nicht installiert" OK; fi
 
@@ -239,11 +238,13 @@ $(VENV)/.installed: pyproject.toml
 	@$(STATUS); status ✓ "$@" OK
 
 # Ohne Hilfeeintrag: Prüf-Targets richten nichts ein, sie melden eine fehlende oder veraltete
-# Einrichtung.
+# Einrichtung. Ob die Stempel aktuell sind, prüft requireMakeSetup aus BashLib make.lib.sh, wie
+# im Makefile von ProjectTools; vor make setup kann BashLib noch fehlen, darum davor der
+# eigene Hinweis.
 .PHONY: require-setup
 require-setup:
-	@$(STATUS); $(MAKE) --no-print-directory -q $(SETUP_STAMPS) 2>/dev/null || { \
-		status ✗ "Nicht eingerichtet oder veraltet: make setup" ERR >&2; exit 1; }
+	@$(REQUIRE_MAKE_LIB)
+	@source "$${BASH_LIBS}/make.lib.sh" && requireMakeSetup --make "$(MAKE)" $(SETUP_STAMPS)
 
 # ─── Status ──────────────────────────────────────────────────────────────────
 
