@@ -393,7 +393,12 @@ def test_hints_without_remote_show_repo_info_replacement(tmp_path):
     """Ohne Remote stehen in make hints der Ersatz von repo-info, kein Installationsbefehl."""
     checkout = scratch_repo(tmp_path)
     replacement = subprocess.run(
-        ["repo-info", "--url"], cwd=checkout, capture_output=True, text=True, check=False
+        ["repo-info", "--url"],
+        cwd=checkout,
+        capture_output=True,
+        text=True,
+        check=False,
+        env=isolated_env(tmp_path),
     ).stdout.strip()
     assert replacement and not replacement.startswith("http"), replacement
     rows = hint_rows(checkout, os.environ["PATH"])

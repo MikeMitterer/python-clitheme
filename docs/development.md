@@ -126,12 +126,13 @@ Tests laufen, `make format` formatiert den Python-Code. Ohne `make setup`
 brechen die Prüfungen mit einem Hinweis darauf ab.
 
 Die Tests rufen den installierten Befehl `clitheme` auf, auch in einem
-Pseudo-Terminal für die farbige Ausgabe, und arbeiten mit echten Dateien in
-einem temporären `XDG_CONFIG_HOME`. Sie lesen und schreiben nie die
-Konfiguration des Rechners. `CLI_THEME_LOCALE_DIR` zeigt Bibliothek und
-Befehl in den Tests auf einen eigenen Katalogordner; die deutschen Texte
-prüfen sie mit einer `.mo`, die sie selbst aus der `.po` übersetzen, nie mit
-der aus `make setup`.
+Pseudo-Terminal für die farbige Ausgabe, und arbeiten mit echten Dateien unter
+einem temporären `HOME` mit eigenem `XDG_CONFIG_HOME`. Die XDG-Orte aus der
+Umgebung des Laufs löst die Sandbox ab, auch `XDG_CACHE_HOME`: Die Tests lesen
+und schreiben nie die Konfiguration und den Cache des Rechners.
+`CLI_THEME_LOCALE_DIR` zeigt Bibliothek und Befehl in den Tests auf einen
+eigenen Katalogordner; die deutschen Texte prüfen sie mit einer `.mo`, die sie
+selbst aus der `.po` übersetzen, nie mit der aus `make setup`.
 
 Die Hilfe von `ArgumentParser` greift in argparse ein, und argparse ändert
 sich von Version zu Version. Ein Test startet deshalb eine Beispiel-App mit
