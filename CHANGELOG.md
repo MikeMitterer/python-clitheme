@@ -2,6 +2,12 @@
 
 Generated from release tags and Conventional Commits.
 
+## v0.11.0+261118.1325.650e9 — 2026-11-18
+
+make setup prüft die Python-Mindestversion; Makefile ohne eigene Kopien aus BashLib; Tests isolieren alle XDG-Orte
+
+No user-facing changes recorded.
+
 ## v0.10.0+261116.1212.3d5da — 2026-11-16
 
 Listen im Raster W\_COL (Output.rows), PyPI-fähig, Beispiele in examples/; Befehle bei Apostroph im Pfad kopierbar
