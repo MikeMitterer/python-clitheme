@@ -308,19 +308,23 @@ def older_python() -> str | None:
 @pytest.mark.skipif(older_python() is None, reason="kein Python unter der Mindestversion")
 def test_setup_with_too_old_python_names_the_minimum(tmp_path):
     """Ein Interpreter unter requires-python bricht die Einrichtung ab und nennt die verlangte
-    Version, statt erst in pip an den Metadaten des Pakets zu scheitern; eine .venv entsteht
-    dabei nicht."""
+    Version; eine .venv entsteht dabei nicht. Wie im frischen Checkout: ohne BashLib und mit
+    knappem PATH, denn die Regel läuft vor make setup und hat BashLib dann noch nicht."""
     checkout = tmp_path / "checkout"
     checkout.mkdir()
     for name in ("Makefile", ".dev-tools.conf.sh", "pyproject.toml"):
         shutil.copy(ROOT / name, checkout / name)
+    old = older_python()
     env = isolated_env(tmp_path)
-    env["PYTHON_BOOTSTRAP"] = older_python()
+    env["BASH_LIBS"] = ""
+    env["PATH"] = f"{fake_commands(tmp_path)}{os.pathsep}{minimal_path(tmp_path, old)}"
+    env["PYTHON_BOOTSTRAP"] = old
     result = run_make(checkout, ".venv/.installed", env)
     output = ANSI.sub("", result.stdout + result.stderr)
     assert result.returncode != 0, output
-    assert older_python() in output and python_minimum() in output, output
+    assert old in output and python_minimum() in output, output
     assert not (checkout / ".venv").exists()
+    assert calls(tmp_path / "pipx-calls") == []
 
 
 def checkout_with_tags(folder: Path, tag: str) -> Path:
