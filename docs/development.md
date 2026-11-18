@@ -46,6 +46,8 @@ BashLib in `.tools/` vor; ein global installiertes BashLib zählt nicht.
 `repo-info` aus ProjectTools; `make info`
 zeigt den Stand der Werkzeuge; `devtools --project upgrade --write` trägt die
 neuesten Tags ein und installiert sie in `.tools/`.
+Wer ProjectTools oder BashLib selbst entwickelt, installiert deren Arbeitskopie
+im jeweiligen Repo; `make hints` nennt dort den Befehl.
 
 [↑ Übersicht](#übersicht)
 
