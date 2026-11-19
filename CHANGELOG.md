@@ -2,6 +2,14 @@
 
 Generated from release tags and Conventional Commits.
 
+## v0.12.0+261119.1304.0816b — 2026-11-19
+
+clitheme --skill beschreibt die Befehle für KI-Agenten; Hilfe von -h, --version und Abschnittstiteln übersetzt
+
+### Features
+
+- clitheme --skill beschreibt die Befehle für KI-Agenten (T-55) (`cb96a6f`)
+
 ## v0.11.0+261118.1325.650e9 — 2026-11-18
 
 make setup prüft die Python-Mindestversion; Makefile ohne eigene Kopien aus BashLib; Tests isolieren alle XDG-Orte
