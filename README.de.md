@@ -72,6 +72,8 @@ damit der nächste Prompt nicht daran klebt.
   Shell-Zuweisungen, `.mk`-Datei oder JSON, und legt sie im Cache ab.
 - **Befehl `clitheme`:** `install`, `list`, `use`, `path`, `show` und
   `export`, je nach Locale auf Englisch oder Deutsch.
+- **Beschreibung für KI-Agenten:** `clitheme --skill` gibt die Befehle samt
+  Wirkung und Anlass als Markdown aus, ohne Farben.
 
 [↑ Inhalt](#inhalt)
 

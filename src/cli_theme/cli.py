@@ -2,6 +2,7 @@
 auflisten und wählen, Ort nennen, Rollen und Abstände zeigen, für Bash und Make exportieren.
 Hilfe und Hinweise für Makefiles schreibt BashLib (make.lib.sh)."""
 
+import argparse
 import os
 import sys
 from importlib.metadata import version
@@ -12,6 +13,7 @@ from cli_theme.arguments import ArgumentParser
 from cli_theme.export import RENDER, export, theme_values
 from cli_theme.i18n import N_, _
 from cli_theme.output import Output, styles
+from cli_theme.skill import SkillAction
 from cli_theme.theme import (
     PACKAGE,
     ROLES,
@@ -152,13 +154,32 @@ def export_theme(form: str) -> int:
     return 0
 
 
+def translate_standard_texts(parser: ArgumentParser, positionals: str) -> None:
+    """Hilfe von -h und die Abschnittstitel, die argparse selbst setzt, aus dem eigenen
+    Katalog; sonst stünden sie auch in der deutschen Hilfe englisch."""
+    parser._positionals.title = positionals
+    parser._optionals.title = _("options")
+    for action in parser._actions:
+        if isinstance(action, argparse._HelpAction):
+            action.help = _("show this help")
+
+
 def parser() -> ArgumentParser:
-    """Argumente: install, list, use, path, show, export und --version."""
+    """Argumente: install, list, use, path, show, export, --version und --skill."""
     result = ArgumentParser(
         prog="clitheme",
         description=_("Shared CLI theme for Python, Bash and Make: colors and spacing."),
     )
-    result.add_argument("--version", action="version", version=f"%(prog)s {version(PACKAGE)}")
+    result.add_argument(
+        "--version",
+        action="version",
+        version=f"%(prog)s {version(PACKAGE)}",
+        help=_("show the installed version"),
+    )
+    result.add_argument(
+        "--skill", action=SkillAction, help=_("describe the commands for AI agents (Markdown)")
+    )
+    translate_standard_texts(result, _("commands"))
     commands = result.add_subparsers(dest="command", metavar="COMMAND")
     commands.add_parser("install", help=_("create missing theme files, keep existing ones"))
     commands.add_parser(
@@ -208,13 +229,15 @@ def parser() -> ArgumentParser:
         const="json",
         help=_("print one JSON object, numbers for widths and spacing, else strings"),
     )
+    for command in commands.choices.values():
+        translate_standard_texts(command, _("arguments"))
     return result
 
 
 def main(argv: list[str] | None = None) -> int:
     """Einstieg des Befehls clitheme, auch unter dem alten Namen cli-theme; Fehler im Theme
-    enden mit Exit 1, außer bei export. Jede Ausgabe außer path und export endet mit einer
-    Leerzeile."""
+    enden mit Exit 1, außer bei export. Jede Ausgabe außer path, export und --skill endet mit
+    einer Leerzeile."""
     arguments = parser().parse_args(argv)
     if arguments.command is None:
         parser().print_help()

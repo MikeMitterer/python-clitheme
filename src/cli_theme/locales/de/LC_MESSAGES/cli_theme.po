@@ -196,3 +196,109 @@ msgstr "Theme-Dateien noch im alten Ordner {folder}; zuerst umziehen: clitheme i
 #, python-brace-format
 msgid "Unknown theme {name}; available: {names}"
 msgstr "Unbekanntes Theme {name}; verfügbar: {names}"
+
+msgid "options"
+msgstr "Optionen"
+
+msgid "show this help"
+msgstr "diese Hilfe zeigen"
+
+msgid "show the installed version"
+msgstr "installierte Version zeigen"
+
+msgid "describe the commands for AI agents (Markdown)"
+msgstr "die Befehle für KI-Agenten beschreiben (Markdown)"
+
+msgid "commands"
+msgstr "Befehle"
+
+msgid "arguments"
+msgstr "Argumente"
+
+msgid "reads"
+msgstr "liest"
+
+msgid "writes"
+msgstr "schreibt"
+
+msgid "set up clitheme after installing it or restore a deleted template"
+msgstr "clitheme nach der Installation einrichten oder eine gelöschte Vorlage wiederherstellen"
+
+msgid "find out which themes exist and which one is active"
+msgstr "herausfinden, welche Themes es gibt und welches wirkt"
+
+msgid "switch the theme of all tools that use clitheme"
+msgstr "das Theme aller Werkzeuge wechseln, die clitheme nutzen"
+
+msgid "open or edit the theme file"
+msgstr "die Theme-Datei öffnen oder bearbeiten"
+
+msgid "check the colors and spacing of the active theme"
+msgstr "Farben und Abstände des wirksamen Themes prüfen"
+
+msgid "use the theme colors and spacing in a Bash script, a Makefile or another language"
+msgstr "Farben und Abstände des Themes in einem Bash-Skript, einem Makefile oder einer anderen Sprache nutzen"
+
+msgid ""
+"Shared CLI theme for Python, Bash and Make: colors and spacing. Installed "
+"version {version}. The commands run in any folder; the theme files live in "
+"`{folder}`. All options of a command: `clitheme <command> --help`."
+msgstr ""
+"Gemeinsames CLI-Theme für Python, Bash und Make: Farben und Abstände. "
+"Installierte Version {version}. Die Befehle laufen in jedem Ordner; die "
+"Theme-Dateien liegen in `{folder}`. Alle Optionen eines Befehls: `clitheme "
+"<befehl> --help`."
+
+msgid "When"
+msgstr "Wann"
+
+msgid "Commands"
+msgstr "Befehle"
+
+msgid "Examples"
+msgstr "Beispiele"
+
+msgid "Libraries"
+msgstr "Bibliotheken"
+
+msgid "Requirements"
+msgstr "Voraussetzungen"
+
+msgid "available themes, the active one marked"
+msgstr "verfügbare Themes, das wirksame markiert"
+
+msgid "choose ocean for new processes"
+msgstr "ocean für neue Prozesse wählen"
+
+msgid "colors and spacing of the active theme"
+msgstr "Farben und Abstände des wirksamen Themes"
+
+msgid "THEME_* values in a Bash script"
+msgstr "THEME_*-Werte in einem Bash-Skript"
+
+msgid "path of the .mk file for -include in a Makefile"
+msgstr "Pfad der .mk-Datei für -include in einem Makefile"
+
+msgid "the same values for other languages"
+msgstr "dieselben Werte für andere Sprachen"
+
+msgid ""
+"`cli_theme` (Python): output and argparse help in the colors and columns of "
+"the theme. When: a Python CLI prints headings, rows, hints or its help without"
+" own colors. Important: `Output`, `ArgumentParser`, `HelpFormatter`, "
+"`load_theme`"
+msgstr ""
+"`cli_theme` (Python): Ausgabe und argparse-Hilfe in den Farben und Spalten "
+"des Themes. Wann: eine Python-CLI gibt Überschriften, Zeilen, Hinweise oder "
+"ihre Hilfe ohne eigene Farben aus. Wichtig: `Output`, `ArgumentParser`, "
+"`HelpFormatter`, `load_theme`"
+
+msgid ""
+"Without a theme file there are no colors and the classic spacing applies; "
+"create the files with `clitheme install`."
+msgstr ""
+"Ohne Theme-Datei gibt es keine Farben, es gelten die Abstände von classic; "
+"die Dateien legt `clitheme install` an."
+
+msgid "`CLI_THEME=NAME` wins over `clitheme use`; `NO_COLOR` switches colors off."
+msgstr "`CLI_THEME=NAME` geht vor `clitheme use`; `NO_COLOR` schaltet die Farben ab."

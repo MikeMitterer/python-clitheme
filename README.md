@@ -70,6 +70,8 @@ prompt does not stick to it.
   shell assignments, a `.mk` file or JSON, and caches them.
 - **`clitheme` command:** `install`, `list`, `use`, `path`, `show` and
   `export`, in English or German depending on the locale.
+- **Description for AI agents:** `clitheme --skill` prints the commands with
+  what they change and when to use them as Markdown, without colors.
 
 [↑ Contents](#contents)
 
