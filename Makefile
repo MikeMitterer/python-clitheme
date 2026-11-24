@@ -70,7 +70,8 @@ SETUP_STAMPS := $(VENV)/.installed $(CATALOGS)
 # BashLib: uninstall muss auch in einem Checkout ohne make setup laufen, in dem es BashLib
 # noch nicht gibt.
 PACKAGE := $(shell sed -n 's/^name = "\(.*\)"$$/\1/p' pyproject.toml 2>/dev/null)
-SHELL_FILES := .githooks/pre-commit scripts/build-check.sh .dev-tools.conf.sh .docs-check.conf.sh \
+SHELL_FILES := .githooks/pre-commit scripts/build-check.sh scripts/publish.sh .dev-tools.conf.sh \
+    .docs-check.conf.sh \
 	.repo-status.conf.sh examples/report.sh
 
 # ─── Ausgabe ─────────────────────────────────────────────────────────────────
@@ -322,8 +323,21 @@ build: $(SETUP_STAMPS) ## Wheel und sdist für externe User unter dist/ bauen un
 # Wie ein externer User oder CI: pipx in leerem PIPX_HOME, ohne rechnerlokale Zuordnung und GitHub;
 # bricht bei einer direkten URL-Abhängigkeit ab, die PyPI ablehnt.
 .PHONY: build-check
-build-check: ## Gebautes Paket wie von PyPI prüfen: pipx, ohne lokale Repos und GitHub
+build-check: ## Gebautes Paket wie von PyPI prüfen, ohne lokale Repos und GitHub
 	@scripts/build-check.sh
+
+# Hochladen mit twine (T-57); die Zugangsdaten liest nur twine aus ~/.pypirc. Vorher frisch bauen
+# und wie build-check prüfen, als Rezeptzeile statt Voraussetzung, damit es auch unter make -j
+# nach build läuft. Nach PyPI nur von einem sauberen Stand mit Release-Tag (scripts/publish.sh).
+# Hochladen löst nur der Mensch aus.
+.PHONY: publish-test publish
+publish-test: build ## Paket auf TestPyPI veröffentlichen, Probelauf vor publish
+	@scripts/build-check.sh
+	@scripts/publish.sh testpypi dist/*
+
+publish: build ## Paket {version} auf PyPI veröffentlichen, nur vom Release-Tag
+	@scripts/build-check.sh
+	@scripts/publish.sh pypi dist/*
 
 # ─── Versionierung ───────────────────────────────────────────────────────────
 
