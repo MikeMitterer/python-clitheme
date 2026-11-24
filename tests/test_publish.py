@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "publish.sh"
 TWINE = ROOT / ".venv" / "bin" / "twine"
 VERSION = "0.0.1"
+TAG = f"v{VERSION}+261124.1200.abcde"
 
 pytestmark = pytest.mark.skipif(not TWINE.exists(), reason="twine fehlt: make setup")
 
@@ -40,10 +41,7 @@ def git(repo: Path, *args: str) -> None:
     subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True)
 
 
-def release_repo(folder: Path, *, tag: bool) -> Path:
-    """Git-Projekt mit einem Commit, auf Wunsch mit Release-Tag der Probeversion."""
-    folder.mkdir()
-    git(folder, "init", "-q")
+def commit(folder: Path, message: str) -> None:
     git(
         folder,
         "-c",
@@ -54,10 +52,17 @@ def release_repo(folder: Path, *, tag: bool) -> Path:
         "-q",
         "--allow-empty",
         "-m",
-        "release",
+        message,
     )
+
+
+def release_repo(folder: Path, *, tag: bool) -> Path:
+    """Git-Projekt mit einem Commit, auf Wunsch mit Release-Tag der Probeversion."""
+    folder.mkdir()
+    git(folder, "init", "-q")
+    commit(folder, "release")
     if tag:
-        git(folder, "tag", f"v{VERSION}+261124.1200.abcde")
+        git(folder, "tag", TAG)
     return folder
 
 
@@ -93,6 +98,19 @@ def test_publish_to_pypi_only_from_clean_release_tag(tmp_path, tag, dirty, messa
     assert result.returncode == 1
     assert message in result.stderr
     assert "Checking" not in result.stdout
+
+
+def test_publish_after_changelog_commit_names_switch_to_release_tag(tmp_path):
+    """make tag-* committet CHANGELOG.md nach dem Tag; auf der Spitze des Branches nennt das
+    Skript den Befehl, der auf den Release-Tag wechselt, und von dort kommt es bis zu twine."""
+    repo = release_repo(tmp_path / "repo", tag=True)
+    commit(repo, "docs(changelog): update release history")
+    dist = wheel(tmp_path / "dist")
+    result = publish(repo, tmp_path / "home", "pypi", dist)
+    assert result.returncode == 1
+    assert f"git switch --detach '{TAG}'" in result.stderr
+    git(repo, "switch", "-q", "--detach", TAG)
+    assert "PASSED" in publish(repo, tmp_path / "home", "pypi", dist).stdout
 
 
 @pytest.mark.parametrize("repository", ["testpypi", "pypi"])

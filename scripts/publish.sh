@@ -37,6 +37,12 @@ require_release() {
     fi
     if [[ -z "$(git tag --points-at HEAD --list "v${version}+*")" ]]; then
         echo "  ✗ Auf HEAD liegt kein Release-Tag v${version}+…; nach PyPI nur vom Release-Tag" >&2
+        # make tag-* committet CHANGELOG.md nach dem Tag; die Spitze des Branches trägt ihn nie.
+        local release
+        release=$(git tag --list "v${version}+*" | tail -1)
+        if [[ -n "$release" ]]; then
+            echo "    Erst auf den Tag wechseln: git switch --detach '${release}'" >&2
+        fi
         exit 1
     fi
 }

@@ -230,13 +230,18 @@ Index ein Abschnitt mit `username = __token__` und dem API-Token als
 Konten. Fehlt ein Token, fragen die Targets nicht nach einem Passwort,
 sondern brechen ab und nennen den Abschnitt.
 
-Nach dem Release Commits und Tag pushen, dann vom Release-Tag aus:
+Nach dem Release Commits und Tag pushen und auf den Release-Tag wechseln:
+`make tag-*` committet `CHANGELOG.md` erst nach dem Tag, die Spitze des
+Release-Branches trägt ihn also nicht. Am Ende geht es zurück auf den
+Branch:
 
 ```bash
+git switch --detach "$(git describe --tags --abbrev=0 --match 'v*')"
 make publish-test
 pipx install --index-url https://test.pypi.org/simple/ \
   --pip-args="--extra-index-url https://pypi.org/simple/" mmit-clitheme
 make publish
+git switch -
 ```
 
 Beide Targets bauen `dist/` neu, prüfen es wie `make build-check` und mit
