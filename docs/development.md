@@ -108,7 +108,8 @@ ablehnt, installiert das Wheel mit pipx in ein leeres `PIPX_HOME`, ohne
 rechnerlokale Zuordnung und ohne Zugriff auf GitHub, und importiert dann
 `cli_theme` und ruft `clitheme --version` auf. `PYTHON_BOOTSTRAP` wählt das
 Python, etwa `PYTHON_BOOTSTRAP=python3.11` für die Mindestfassung.
-Hochladen auf PyPI gehört nicht dazu; das löst der Maintainer aus.
+Hochladen auf PyPI gehört nicht dazu; wie es geht, steht unter
+[Auf PyPI veröffentlichen](#auf-pypi-veröffentlichen).
 
 ```bash
 make build
@@ -218,5 +219,38 @@ Make und Shell werten darin nichts aus, auch kein `$HOME` oder `$(shell …)`.
 bei jedem der drei Targets, welche Version danach gilt, etwa
 `Patch-Release 0.2.0 → 0.2.1`.
 `make changelog` zeigt vorher eine Vorschau.
+
+### Auf PyPI veröffentlichen
+
+Das Paket heißt auf PyPI `mmit-clitheme`. Hochgeladen wird mit twine aus
+der `.venv`; die Zugangsdaten liest nur twine selbst aus `~/.pypirc`, je
+Index ein Abschnitt mit `username = __token__` und dem API-Token als
+`password`. Für den Probelauf braucht es einen eigenen Abschnitt
+`[testpypi]` mit einem Token von test.pypi.org, denn TestPyPI hat eigene
+Konten. Fehlt ein Token, fragen die Targets nicht nach einem Passwort,
+sondern brechen ab und nennen den Abschnitt.
+
+Nach dem Release Commits und Tag pushen, dann vom Release-Tag aus:
+
+```bash
+make publish-test
+pipx install --index-url https://test.pypi.org/simple/ \
+  --pip-args="--extra-index-url https://pypi.org/simple/" mmit-clitheme
+make publish
+```
+
+Beide Targets bauen `dist/` neu, prüfen es wie `make build-check` und mit
+`twine check --strict` und laden erst dann hoch. `make publish` lädt nur
+von einem sauberen Stand hoch, auf dessen Commit der Release-Tag der
+Version liegt; sonst bricht es vor dem Hochladen ab. Eine Version nimmt
+PyPI nur einmal an, auch nach dem Löschen nicht wieder
+([PyPI-Hilfe](https://pypi.org/help/#file-name-reuse)); ein Fehler im
+Paket braucht deshalb ein neues Patch-Release.
+
+Das README ist auf PyPI die Projektseite. Links auf Dateien im Repository
+stehen darum als absolute GitHub-Adresse, Sprünge innerhalb der Seite
+(`#…`) bleiben relativ, die setzt PyPI selbst um. Ausgenommen ist der
+Sprachwechsel oben im README: `docs-check` erkennt ihn nur relativ als Link
+auf die andere Sprachfassung, auf PyPI führt er deshalb ins Leere.
 
 [↑ Übersicht](#übersicht)

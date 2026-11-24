@@ -4,7 +4,7 @@
 
 **One theme file for the colors and spacing of Python, Bash and Make output**
 
-[Example](#example) · [Quick start](#quick-start) · [Theme file](#theme-file) · [Use](#use) · [Development](docs/development.md)
+[Example](#example) · [Quick start](#quick-start) · [Theme file](#theme-file) · [Use](#use) · [Development](https://github.com/MikeMitterer/python-clitheme/blob/master/docs/development.md)
 
 English · [Deutsch](README.de.md)
 
@@ -90,7 +90,7 @@ clitheme show
 `install` creates every missing theme file and leaves existing ones
 unchanged, so your own changes stay. **Update:** `pipx upgrade
 mmit-clitheme`. If you work on CLITheme itself, install the working copy as
-described in the [developer documentation](docs/development.md#einrichten);
+described in the [developer documentation](https://github.com/MikeMitterer/python-clitheme/blob/master/docs/development.md#einrichten);
 changes then take effect without reinstalling.
 
 **A specific release from Git:** tags follow the scheme
@@ -321,7 +321,7 @@ console.log(`${theme.THEME_INDENT_GROUP}${theme.THEME_COLOR_GROUP}Build\x1b[0m`)
 `showMakeTargets`, `printMakeHeading`, `printMakeValue`); see the
 [BashLib README](https://github.com/MikeMitterer/bash-lib#help-and-hints-in-makefiles).
 
-**Examples:** [examples](examples/README.md) holds a small, runnable report
+**Examples:** [examples](https://github.com/MikeMitterer/python-clitheme/blob/master/examples/README.md) holds a small, runnable report
 for Bash, Make, TypeScript (Node.js), Deno and Python.
 
 [↑ Contents](#contents)
@@ -329,7 +329,7 @@ for Bash, Make, TypeScript (Node.js), Deno and Python.
 ## Development
 
 Setting up from the checkout, tests and translations are described in the
-[developer documentation](docs/development.md) (German).
+[developer documentation](https://github.com/MikeMitterer/python-clitheme/blob/master/docs/development.md) (German).
 
 [↑ Contents](#contents)
 
@@ -338,7 +338,7 @@ Setting up from the checkout, tests and translations are described in the
 Copyright © 2026 Michael Mitterer. **MangoLila GmbH** is the provider and
 licensor.
 
-CLITheme is licensed under the **[EUPL 1.2](LICENSE)**, version 1.2 only.
+CLITheme is licensed under the **[EUPL 1.2](https://github.com/MikeMitterer/python-clitheme/blob/master/LICENSE)**, version 1.2 only.
 It permits personal and commercial use, changes, redistribution, sale and
 hosting without a paid license.
 
@@ -353,7 +353,7 @@ liability. No additional guarantee is given.
 
 Contact: **office@MangoLila.at**.
 
-Details: [LICENSE](LICENSE) · [German license text](LICENSE.de.txt) ·
-[Provider and consumer declaration](LICENSING.md)
+Details: [LICENSE](https://github.com/MikeMitterer/python-clitheme/blob/master/LICENSE) · [German license text](https://github.com/MikeMitterer/python-clitheme/blob/master/LICENSE.de.txt) ·
+[Provider and consumer declaration](https://github.com/MikeMitterer/python-clitheme/blob/master/LICENSING.md)
 
 [↑ Contents](#contents)
