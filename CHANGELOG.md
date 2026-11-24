@@ -2,6 +2,18 @@
 
 Generated from release tags and Conventional Commits.
 
+## v0.13.0+261124.1051.a8560 — 2026-11-24
+
+make publish: Veröffentlichung auf PyPI
+
+### Features
+
+- make publish-test und publish laden mit twine nach TestPyPI und PyPI (T-57) (`e3c194d`)
+
+### Fixes
+
+- publish nennt den Wechsel auf den Release-Tag (T-57, R1-F1) (`6b5192a`)
+
 ## v0.12.0+261119.1304.0816b — 2026-11-19
 
 clitheme --skill beschreibt die Befehle für KI-Agenten; Hilfe von -h, --version und Abschnittstiteln übersetzt
