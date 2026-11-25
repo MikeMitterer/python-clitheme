@@ -68,8 +68,10 @@ nicht in parallelen Worktrees; nur die Caches von pip und pipx füllen sich.
 Das Paket installiert es über `devtools exec`, damit die rechnerlokale
 Zuordnung von DevTools greift. Vor `make setup` gibt es kein BashLib:
 `make help`, `make info` und `make hints` nennen dann `make setup`. Ein zweiter Aufruf
-ist schnell; neu installiert wird nur, wenn `pyproject.toml` sich geändert
-hat, neu übersetzt nur eine geänderte `.po`. Danach steht `.venv/bin/clitheme` bereit. Die eigenen Theme-Dateien unter
+ist schnell; neu installiert wird nur, wenn sich in `pyproject.toml`
+Abhängigkeiten oder Befehle geändert haben (`devtools tstamp` schreibt sie
+ohne Version nach `.venv/.dependencies`), nicht nach einem reinen
+Versionssprung; neu übersetzt wird nur eine geänderte `.po`. Danach steht `.venv/bin/clitheme` bereit. Die eigenen Theme-Dateien unter
 `~/.config/clitheme/` bleiben dabei unberührt. `make clean` setzt den
 Checkout zurück: Es entfernt `.venv`, `.tools/`, `dist/` und `build/`, nichts
 außerhalb; danach richtet `make setup` alles neu ein.
