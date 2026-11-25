@@ -56,9 +56,12 @@ readonly OUTPUT
 trap 'command rm -rf -- "${SNAPSHOT}" "${OUTPUT}"' EXIT
 
 git checkout-index --all --prefix="${SNAPSHOT}/"
-# Die Werkzeuge aus make setup liegen unversioniert in .tools/ des Checkouts; make docs-check
-# verlangt und findet sie im Snapshot nur über diesen Link.
-[[ -d "${ROOT}/.tools" ]] && ln -s "${ROOT}/.tools" "${SNAPSHOT}/.tools"
+# Die Werkzeuge aus make setup in .tools/ und die .venv für SKILLS in .docs-check.conf.sh
+# (clitheme --skill, T-56) liegen unversioniert im Checkout; make docs-check findet sie im
+# Snapshot nur über diese Links.
+for dir in .tools .venv; do
+    if [[ -d "${ROOT}/${dir}" ]]; then ln -s "${ROOT}/${dir}" "${SNAPSHOT}/${dir}"; fi
+done
 
 GIT_DIR="$(git rev-parse --absolute-git-dir)"
 export GIT_DIR

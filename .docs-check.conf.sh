@@ -177,3 +177,22 @@ DEPENDS_HINT=(
 TRANSLATIONS=(
     "README.md|README.de.md|deutsche Fassung"
 )
+
+# ─── Beschreibung für Agenten (--skill) ────────────────────────────────────────
+
+# Die Ausgabe von clitheme --skill (T-56), je "<aufruf>|<grund>". PYTHONPATH geht vor der
+# editierbaren Installation in .venv: So kommen --skill und die --help-Aufrufe (docs-check gibt
+# die Zuweisung weiter) aus dem geprüften Stand, im pre-commit-Hook also aus dem vorgemerkten,
+# nicht aus dem Arbeitsbaum. Die .venv verlinkt der Hook in seine Kopie.
+SKILLS=(
+    "PYTHONPATH=src .venv/bin/clitheme --skill|Beschreibung der Befehle für Agenten"
+)
+
+# Optionen und Namen, die stimmen, obwohl die Prüfung sie nicht findet, je
+# "<befehl> --option|<grund>", "<name>|<grund>" oder "<datei>|<grund>"; Grund ist Pflicht.
+# Was docs-check hier nicht prüfen kann, prüft tests/test_skill.py (ProjectTools T-97).
+KNOWN_SKILL_NAMES=(
+    "clitheme --make|Option von clitheme export; docs-check kennt nur Befehle aus einem Wort (ProjectTools T-97), tests/test_skill.py prüft sie gegen clitheme export --help"
+    "clitheme --json|Option von clitheme export; docs-check kennt nur Befehle aus einem Wort (ProjectTools T-97), tests/test_skill.py prüft sie gegen clitheme export --help"
+    "cli_theme|Python-Paket, keine Bash-Bibliothek (ProjectTools T-97); tests/test_skill.py prüft die Namen gegen cli_theme.__all__"
+)
