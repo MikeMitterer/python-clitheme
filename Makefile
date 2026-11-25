@@ -70,8 +70,8 @@ SETUP_STAMPS := $(VENV)/.installed $(CATALOGS)
 # BashLib: uninstall muss auch in einem Checkout ohne make setup laufen, in dem es BashLib
 # noch nicht gibt.
 PACKAGE := $(shell sed -n 's/^name = "\(.*\)"$$/\1/p' pyproject.toml 2>/dev/null)
-SHELL_FILES := .githooks/pre-commit scripts/build-check.sh .dev-tools.conf.sh .docs-check.conf.sh \
-	.repo-status.conf.sh examples/report.sh
+SHELL_FILES := .githooks/pre-commit .dev-tools.conf.sh .docs-check.conf.sh .repo-status.conf.sh \
+	examples/report.sh
 
 # ─── Ausgabe ─────────────────────────────────────────────────────────────────
 
@@ -319,11 +319,15 @@ build: $(SETUP_STAMPS) ## Wheel und sdist für externe User unter dist/ bauen un
 		$(STATUS); status ✗ "Paket nicht gebaut: Netz und Paketindex prüfen" ERR >&2; exit 1; }
 	@$(REQUIRE_STARTER); $(DEV_TOOLS) check-dist dist/*
 
-# Wie ein externer User oder CI: pipx in leerem PIPX_HOME, ohne rechnerlokale Zuordnung und GitHub;
-# bricht bei einer direkten URL-Abhängigkeit ab, die PyPI ablehnt.
+# Wie ein externer User oder CI (DevTools T-50): devtools build-check installiert das Wheel aus
+# dist/ in eine frische venv ohne rechnerlokale Zuordnung und startet clitheme; --pypi bricht bei
+# einer direkten URL-Abhängigkeit ab, die PyPI ablehnt. Im Rezept: @$(BUILD_CHECK)
+BUILD_CHECK = $(REQUIRE_STARTER); $(DEV_TOOLS) build-check --pypi --python "$${PYTHON_BOOTSTRAP}" \
+	-- clitheme --version
+
 .PHONY: build-check
-build-check: ## Gebautes Paket wie von PyPI prüfen, ohne lokale Repos und GitHub
-	@scripts/build-check.sh
+build-check: ## Gebautes Paket wie von PyPI prüfen, ohne lokale Repos
+	@$(BUILD_CHECK)
 
 # Hochladen mit publish aus ProjectTools (ab v0.14.0, T-60): twine aus der .venv, die Zugangsdaten
 # liest nur twine aus ~/.pypirc. Nach PyPI nur vom Release-Tag (Release-Regel von publish, auch
@@ -331,11 +335,11 @@ build-check: ## Gebautes Paket wie von PyPI prüfen, ohne lokale Repos und GitHu
 # Voraussetzung, damit es auch unter make -j nach build läuft. Hochladen löst nur der Mensch aus.
 .PHONY: publish-test publish
 publish-test: build require-tools ## Paket auf TestPyPI veröffentlichen, Probelauf vor publish
-	@scripts/build-check.sh
+	@$(BUILD_CHECK)
 	@publish testpypi dist/*
 
 publish: build require-tools ## Paket {version} auf PyPI veröffentlichen, nur vom Release-Tag
-	@scripts/build-check.sh
+	@$(BUILD_CHECK)
 	@publish pypi dist/*
 
 # ─── Versionierung ───────────────────────────────────────────────────────────
