@@ -5,9 +5,10 @@
 # kann sie sourcen. Deshalb NAME=wert ohne Anführungszeichen und ohne Leerzeichen um das =.
 # shellcheck disable=SC2034  # vom Makefile gelesen
 
-# DevTools selbst: Das Makefile ruft das einmal je Rechner installierte devtools auf (Starter);
-# weicht dessen Version von DEVTOOLS_TAG ab, gibt es an diesen Tag aus DEVTOOLS_SOURCE weiter.
-DEVTOOLS_TAG=v0.5.0+261112.1607.6d9ba
+# DevTools selbst (build-check ab v0.8.0): Das Makefile ruft das einmal je Rechner installierte
+# devtools auf (Starter); weicht dessen Version von DEVTOOLS_TAG ab, gibt es an diesen Tag aus
+# DEVTOOLS_SOURCE weiter.
+DEVTOOLS_TAG=v0.10.0+261125.1148.45c77
 DEVTOOLS_SOURCE=git+https://github.com/MikeMitterer/python-devtools.git
 
 # ProjectTools (docs-check, repo-status, changelog, repo-info; tag-version ab v0.7.0, SKILLS in
