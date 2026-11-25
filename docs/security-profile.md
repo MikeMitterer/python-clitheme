@@ -52,14 +52,13 @@ In der App keine.
 
 Für die Veröffentlichung (`make publish-test`, `make publish`) liegen die
 API-Tokens für PyPI und TestPyPI in `~/.pypirc` des Maintainers. Nur twine
-liest die Datei; `scripts/publish.sh`, Makefile, Tests und Agenten öffnen,
+liest die Datei; `publish` aus ProjectTools, Makefile und Agenten öffnen,
 zeigen oder kopieren sie nicht, und kein Token steht im Repository oder in
-einer Variable des Makefiles. twine läuft mit `--non-interactive`: Fehlt ein
-Token, bricht es ab, statt nach einem Passwort zu fragen. Der Name des Index
-geht nur aus der Positivliste `testpypi`/`pypi` an twine. Hochladen löst nur
-der Mensch aus; nach PyPI nur von einem sauberen Stand mit Release-Tag, denn
-eine Version nimmt PyPI nur einmal an. Die Tests laden nichts hoch: Sie
-setzen `HOME` auf einen leeren Ordner und den Schlüsselbund auf keinen.
+einer Variable des Makefiles. `publish` startet twine mit
+`--non-interactive`: Fehlt ein Token, bricht es ab, statt nach einem
+Passwort zu fragen. Den Index wählt das Makefile fest (`testpypi`, `pypi`).
+Hochladen löst nur der Mensch aus; nach PyPI nur vom Release-Tag, denn eine
+Version nimmt PyPI nur einmal an.
 
 ## Anmeldung
 

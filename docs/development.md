@@ -230,27 +230,28 @@ Index ein Abschnitt mit `username = __token__` und dem API-Token als
 Konten. Fehlt ein Token, fragen die Targets nicht nach einem Passwort,
 sondern brechen ab und nennen den Abschnitt.
 
-Nach dem Release Commits und Tag pushen und auf den Release-Tag wechseln:
-`make tag-*` committet `CHANGELOG.md` erst nach dem Tag, die Spitze des
-Release-Branches trägt ihn also nicht. Am Ende geht es zurück auf den
-Branch:
+Veröffentlicht wird vom Release-Branch direkt nach `make tag-*`, nachdem
+Commits und Tag gepusht sind:
 
 ```bash
-git switch --detach "$(git describe --tags --abbrev=0 --match 'v*')"
+git push --follow-tags
 make publish-test
 pipx install --index-url https://test.pypi.org/simple/ \
   --pip-args="--extra-index-url https://pypi.org/simple/" mmit-clitheme
 make publish
-git switch -
 ```
 
-Beide Targets bauen `dist/` neu, prüfen es wie `make build-check` und mit
-`twine check --strict` und laden erst dann hoch. `make publish` lädt nur
-von einem sauberen Stand hoch, auf dessen Commit der Release-Tag der
-Version liegt; sonst bricht es vor dem Hochladen ab. Eine Version nimmt
-PyPI nur einmal an, auch nach dem Löschen nicht wieder
-([PyPI-Hilfe](https://pypi.org/help/#file-name-reuse)); ein Fehler im
-Paket braucht deshalb ein neues Patch-Release.
+Beide Targets bauen `dist/` neu, prüfen es wie `make build-check` und laden
+es mit `publish` aus ProjectTools hoch, das vorher `twine check --strict`
+ausführt. `make publish` hält sich an die Release-Regel von `publish`: ein
+sauberer Stand, der Release-Tag der Version auf HEAD oder direkt darunter
+unter dem Changelog-Commit von `make tag-*`, und derselbe Tag in `origin`.
+Sonst bricht es vor dem Hochladen ab und nennt den nächsten Schritt. Einen
+Wechsel auf den Tag braucht es nicht. Eine Version nimmt PyPI nur einmal an,
+auch nach dem Löschen nicht wieder
+([PyPI-Hilfe](https://pypi.org/help/#file-name-reuse)); ein Fehler im Paket
+braucht deshalb ein neues Patch-Release. `publish pypi -n dist/*` prüft nur,
+ohne hochzuladen. Mehr zur Regel: `publish --help`.
 
 Das README ist auf PyPI die Projektseite. Links auf Dateien im Repository
 stehen darum als absolute GitHub-Adresse, Sprünge innerhalb der Seite
