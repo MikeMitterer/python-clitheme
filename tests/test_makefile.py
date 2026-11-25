@@ -332,6 +332,50 @@ def test_setup_with_too_old_python_names_the_minimum(tmp_path):
     assert calls(tmp_path / "pipx-calls") == []
 
 
+def test_fresh_checkout_sets_up_instead_of_aborting(tmp_path):
+    """Im frischen Checkout ohne .tools/ und ohne BASH_LIBS richten require-setup (vor check,
+    test, lint) und version über make setup ein, statt abzubrechen; genau einmal, solange die
+    Einrichtung aktuell ist. Der devtools-Ersatz legt bei install ein bashlib-path an, das auf
+    die BashLib dieses Checkouts zeigt, und installiert sonst nichts; den Abhängigkeitsstempel
+    legt er wie tstamp nur an, wenn er fehlt."""
+    checkout = scratch_repo(tmp_path, own_theme=False)
+    (checkout / "VERSION").write_text("1.2.3\n")
+    (checkout / ".venv" / "bin").mkdir(parents=True)
+    (checkout / ".venv" / "bin" / "python").symlink_to(sys.executable)
+    installs = tmp_path / "installs"
+    bin_dir = tmp_path / "fake-bin"
+    bin_dir.mkdir()
+    (bin_dir / "devtools").write_text(
+        "#!/bin/sh\n"
+        'case "$1 $2" in\n'
+        '"--project tstamp") [ -e "$3" ] || { mkdir -p "${3%/*}" && : > "$3"; } ;;\n'
+        f"\"--project install\") echo install >> '{installs}'; mkdir -p .tools/bin\n"
+        f"  printf '#!/bin/sh\\necho %s\\n' '{bash_libs()}' > .tools/bin/bashlib-path\n"
+        "  chmod +x .tools/bin/bashlib-path ;;\n"
+        "esac\n"
+    )
+    (bin_dir / "devtools").chmod(0o755)
+    env = isolated_env(tmp_path)
+    env.pop("BASH_LIBS")
+    env["NO_COLOR"] = "1"
+    env["PATH"] = f"{bin_dir}{os.pathsep}{env['PATH']}"
+
+    def make(target: str, expected_installs: int) -> str:
+        result = run_make(checkout, target, env)
+        output = result.stdout + result.stderr
+        assert result.returncode == 0, (target, output)
+        count = len(installs.read_text().splitlines()) if installs.exists() else 0
+        assert count == expected_installs, (target, output)
+        return output
+
+    make("require-setup", 1)
+    assert (checkout / ".venv" / ".installed").exists()
+    make("require-setup", 1)
+    shutil.rmtree(checkout / ".tools")
+    assert "1.2.3" in make("version", 2)
+    make("version", 2)
+
+
 def checkout_with_tags(folder: Path, tag: str) -> Path:
     """Kopie von Makefile und .dev-tools.conf.sh, in der ProjectTools und BashLib tag verlangen."""
     checkout = folder / "checkout"
@@ -504,14 +548,14 @@ def test_hints_point_tools_to_setup(tmp_path):
 
 def test_makefile_prints_only_through_bashlib():
     """Nach der Makefile-Konvention: kein MakeLib, keine Farben oder THEME_*-Werte im Makefile,
-    kein eigenes Rezept für help und hints, keine Kennzeichnung „— Maintainer“; help, info,
-    hints, version und tags laden make.lib.sh über BASH_ENV."""
+    kein eigenes Rezept für help und hints, keine Kennzeichnung „— Maintainer“; help, info
+    und hints laden make.lib.sh über BASH_ENV."""
     text = (ROOT / "Makefile").read_text(encoding="utf-8")
     for old in ("DEV_MAKE", "colours.mk", "hint_row", "THEME_COLOR", "RESET", "\\033", "awk"):
         assert old not in text, old
     for old in ("make-help", "rows", "— Maintainer", "export --make"):
         assert old not in text, old
-    assert "help info hints version tags: export BASH_ENV := $${BASH_LIBS}/make.lib.sh" in text
+    assert "help info hints: export BASH_ENV := $${BASH_LIBS}/make.lib.sh" in text
     assert "@showMakeTargets $${HELP_FILES}" in text
 
 
