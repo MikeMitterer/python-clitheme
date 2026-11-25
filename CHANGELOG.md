@@ -2,6 +2,27 @@
 
 Generated from release tags and Conventional Commits.
 
+## v0.13.1+261125.1339.6853c — 2026-11-25
+
+Makefile: frischer Klon richtet selbst mit make setup ein, publish und build-check über ProjectTools und DevTools, Einrichtungsstempel ohne Version
+
+### Features
+
+- make publish über publish aus ProjectTools, scripts/publish.sh entfällt (T-60) (`30eae60`)
+- make build-check über devtools build-check, scripts/build-check.sh entfällt (T-62) (`8cafdd6`)
+
+### Fixes
+
+- Einrichtungsstempel hängt an den Abhängigkeiten über devtools tstamp statt an pyproject.toml (T-63) (`c374d0d`)
+- tstamp über $(DEV\_TOOLS) ohne Git-Variablen; Tests kennen den Stempel beim Einlesen (T-63) (`11c102b`)
+- frischer Klon richtet mit make setup ein statt abzubrechen (T-64) (`361d86d`)
+- require-tools und precheck richten fehlende Werkzeuge mit make setup ein (T-64) (`7748092`)
+
+### Documentation
+
+- Ausführung der SKILLS-Aufrufe in docs-check und pre-commit-Hook (T-56, R1-F1) (`3d939a5`)
+- Beispiel „Maintainer“ bei C\_MARK entfernen, in README und Theme-Vorlagen (T-61) (`1b97a34`)
+
 ## v0.13.0+261124.1051.a8560 — 2026-11-24
 
 make publish: Veröffentlichung auf PyPI
