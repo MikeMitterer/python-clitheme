@@ -10,11 +10,12 @@
 DEVTOOLS_TAG=v0.5.0+261112.1607.6d9ba
 DEVTOOLS_SOURCE=git+https://github.com/MikeMitterer/python-devtools.git
 
-# ProjectTools (docs-check, repo-status, changelog, repo-info; tag-version ab v0.7.0). pipx braucht
-# den vollen Release-Tag; die Mindestversion ist dessen SemVer-Teil (make info).
+# ProjectTools (docs-check, repo-status, changelog, repo-info; tag-version ab v0.7.0, SKILLS in
+# docs-check ab v0.13.0). pipx braucht den vollen Release-Tag; die Mindestversion ist dessen
+# SemVer-Teil (make info).
 PROJECTTOOLS_PACKAGE=mmit-projecttools
 PROJECTTOOLS_LABEL=ProjectTools
-PROJECTTOOLS_TAG=v0.8.0+261107.2230.e7553
+PROJECTTOOLS_TAG=v0.15.1+261124.2015.acbac
 PROJECTTOOLS_SOURCE=git+https://github.com/MikeMitterer/bash-ProjectTools.git
 
 # BashLib (make.lib.sh für help, info, hints, version und tags ab v0.8.0; tag-version verlangt
