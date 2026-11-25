@@ -42,10 +42,11 @@ REQUIRE_PIPX = $(STATUS); command -v pipx >/dev/null || { \
 
 # Werkzeuge aus .tools/ im Checkout (make setup): ProjectTools-Befehle vorn im PATH. BashLib ist
 # Voraussetzung (help, info, hints, version, Statuszeilen): ein von außen gesetztes BASH_LIBS geht
-# vor, sonst die aus .tools/; ein global installiertes zählt nicht (DevTools T-20, q-12).
+# vor, sonst die aus .tools/; ein global installiertes zählt nicht (DevTools T-20, q-12). Mit =
+# statt :=, damit ein Target nach require-bash-libs (make setup) BashLib aus .tools/ sieht.
 export PATH := $(WORKSPACE)/.tools/bin:$(PATH)
 ifndef BASH_LIBS
-BASH_LIBS := $(shell $(WORKSPACE_SQ)/.tools/bin/bashlib-path 2>/dev/null)
+BASH_LIBS = $(shell $(WORKSPACE_SQ)/.tools/bin/bashlib-path 2>/dev/null)
 endif
 export BASH_LIBS
 
@@ -97,10 +98,11 @@ REQUIRE_MAKE_LIB = $(STATUS); [[ -r "$${BASH_LIBS}/make.lib.sh" ]] || { \
 # Liste der Makefiles unausgewertet über die Umgebung.
 export HELP_FILES = $(value MAKEFILE_LIST)
 
-# help, info, hints, version und tags laden make.lib.sh über BASH_ENV in jede Rezeptzeile; so
-# ergibt eine Rezeptzeile eine Ausgabezeile. Bash wertet BASH_ENV aus, darum der Verweis auf
-# BASH_LIBS statt des Pfads.
-help info hints version tags: export BASH_ENV := $${BASH_LIBS}/make.lib.sh
+# help, info und hints laden make.lib.sh über BASH_ENV in jede Rezeptzeile; so ergibt eine
+# Rezeptzeile eine Ausgabezeile. Bash wertet BASH_ENV aus, darum der Verweis auf BASH_LIBS statt
+# des Pfads. version und tags laden es im Rezept: Ein BASH_ENV dort gälte auch für ihre
+# Vorbedingung require-bash-libs und das make setup darin.
+help info hints: export BASH_ENV := $${BASH_LIBS}/make.lib.sh
 help info hints version tags: export CLITHEME_EXPORT = $(clitheme_export)
 
 # ─── Hilfe ───────────────────────────────────────────────────────────────────
@@ -158,19 +160,33 @@ hints: ## Installationsbefehle, Werkzeuge und Links zum Kopieren anzeigen
 
 # ─── Precheck ────────────────────────────────────────────────────────────────
 
-# Ohne Hilfeeintrag: läuft vor tag-*. Verlangt eine lesbare BashLib und die Version aus
-# .dev-tools.conf.sh, auch bei BASH_LIBS von außen; nennt sonst den nächsten Schritt.
-.PHONY: precheck
-precheck:
-	@$(STATUS); [[ -r "$${BASH_LIBS}/version.lib.sh" ]] || { \
-		status ✗ "BASH_LIBS enthält keine lesbare version.lib.sh: make setup" ERR >&2; exit 1; }
-	@$(REQUIRE_STARTER); $(DEV_TOOLS) check bashlib
+# Ohne Hilfeeintrag: Fehlt BashLib, läuft make setup; fehlt es danach weiter, bricht es mit
+# Grund ab. Als Vorbedingung, damit das Target danach BASH_LIBS neu ermittelt (makefile-
+# conventions, „Frischer Klon“). Die Prüfung nach setup fragt bashlib-path direkt: BASH_LIBS
+# dieses Targets steht schon fest.
+.PHONY: require-bash-libs
+require-bash-libs:
+	@$(STATUS); test -r "$${BASH_LIBS}/version.lib.sh" || { $(MAKE) --no-print-directory setup && \
+		test -r "$$("$${WORKSPACE}/.tools/bin/bashlib-path")/version.lib.sh"; } || { \
+		status ✗ "BashLib fehlt auch nach make setup (.tools/bin/bashlib-path)" ERR >&2; exit 1; }
 
-# Ohne Hilfeeintrag: verlangt ProjectTools in der Version aus .dev-tools.conf.sh; devtools nennt
-# sonst den Installationsbefehl.
+# Verlangt das Werkzeug $(1) in der Version aus .dev-tools.conf.sh. Fehlt es oder ist es zu alt,
+# läuft einmal make setup; reicht das nicht (etwa ein Tag in .dev-tools.conf.sh, den es nicht
+# gibt), nennt devtools den Grund (makefile-conventions, references/werkzeuge.md).
+# Im Rezept: @$(call REQUIRE_TOOL,projecttools)
+REQUIRE_TOOL = $(REQUIRE_STARTER); $(DEV_TOOLS) check $(1) >/dev/null 2>&1 || \
+	{ $(MAKE) --no-print-directory setup && $(DEV_TOOLS) check $(1); }
+
+# Ohne Hilfeeintrag: läuft vor tag-*. Verlangt BashLib (require-bash-libs) in der Version aus
+# .dev-tools.conf.sh, auch bei BASH_LIBS von außen.
+.PHONY: precheck
+precheck: require-bash-libs
+	@$(call REQUIRE_TOOL,bashlib)
+
+# Ohne Hilfeeintrag: verlangt ProjectTools, wie precheck BashLib.
 .PHONY: require-tools
 require-tools:
-	@$(REQUIRE_STARTER); $(DEV_TOOLS) check projecttools
+	@$(call REQUIRE_TOOL,projecttools)
 
 # ─── Setup ───────────────────────────────────────────────────────────────────
 
@@ -270,14 +286,13 @@ $(VENV)/.installed: $(DEPENDENCIES)
 	@$(VENV)/bin/pybabel -q compile -i "$<" -o "$@"
 	@$(STATUS); status ✓ "$@" OK
 
-# Ohne Hilfeeintrag: Prüf-Targets richten nichts ein, sie melden eine fehlende oder veraltete
-# Einrichtung. Ob die Stempel aktuell sind, prüft requireMakeSetup aus BashLib make.lib.sh, wie
-# im Makefile von ProjectTools; vor make setup kann BashLib noch fehlen, darum davor der
-# eigene Hinweis.
+# Ohne Hilfeeintrag: Fehlt die Einrichtung oder ist sie veraltet, läuft make setup; sonst
+# nichts. Braucht kein BashLib, das im frischen Klon erst mit setup kommt (makefile-conventions,
+# „Einrichtungsvertrag für setup“).
 .PHONY: require-setup
 require-setup:
-	@$(REQUIRE_MAKE_LIB)
-	@source "$${BASH_LIBS}/make.lib.sh" && requireMakeSetup --make "$(MAKE)" $(SETUP_STAMPS)
+	@$(MAKE) --no-print-directory --question $(SETUP_STAMPS) 2>/dev/null || \
+		$(MAKE) --no-print-directory setup
 
 # ─── Status ──────────────────────────────────────────────────────────────────
 
@@ -296,7 +311,7 @@ status: require-tools ## Git-Status des Repos (repo-status)
 check: require-setup lint test ## Voller Prüflauf: Lint, Formatprüfung, Doku-Prüfung und Tests
 
 .PHONY: test
-test: docs-check require-setup ## Doku-Prüfung und Tests  [ARGS="-k name"]
+test: require-setup docs-check ## Doku-Prüfung und Tests  [ARGS="-k name"]
 	@$(PYTHON) -m pytest -q $(ARGS)
 
 .PHONY: docs-check
@@ -364,17 +379,15 @@ publish: build require-tools ## Paket {version} auf PyPI veröffentlichen, nur v
 ##@ Versionierung
 
 .PHONY: version
-version: ## Version in pyproject.toml und letzter Release-Tag
-	@$(REQUIRE_MAKE_LIB)
+version: require-bash-libs ## Version in pyproject.toml und letzter Release-Tag
 	@echo
-	@showProjectVersion
+	@source "$${BASH_LIBS}/make.lib.sh" && showProjectVersion
 	@echo
 
 .PHONY: tags
-tags: ## Die letzten 10 Release-Tags mit Nachricht
-	@$(REQUIRE_MAKE_LIB)
+tags: require-bash-libs ## Die letzten 10 Release-Tags mit Nachricht
 	@echo
-	@showReleaseTags 10
+	@source "$${BASH_LIBS}/make.lib.sh" && showReleaseTags 10
 	@echo
 
 # Sprache von CHANGELOG.md, unabhängig von LANG; sonst schriebe jeder Release den ganzen Changelog

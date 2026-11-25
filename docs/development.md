@@ -39,8 +39,10 @@ den Checkout: ProjectTools (`docs-check`, `repo-status`, `changelog`,
 Release-Tags dieser Werkzeuge und von DevTools selbst (`DEVTOOLS_TAG`,
 `DEVTOOLS_SOURCE`) stehen nur in `.dev-tools.conf.sh`; weicht der Starter
 von `DEVTOOLS_TAG` ab, gibt er an diesen Tag weiter. Ist ein Werkzeug zu alt
-oder fehlt es, brechen die Prüfungen und die Release-Targets mit dem
-nächsten Schritt ab. Ein von außen gesetztes `BASH_LIBS` geht vor der
+oder fehlt es, richten die Prüfungen und die Release-Targets zuerst mit
+`make setup` ein, `make version` und `make tags`, wenn BashLib fehlt; reicht
+das nicht, etwa bei einem Tag, den es nicht gibt, brechen sie mit dem Grund
+von devtools ab. Ein von außen gesetztes `BASH_LIBS` geht vor der
 BashLib in `.tools/` vor; ein global installiertes BashLib zählt nicht.
 `make hints` nennt die Installationsbefehle von clitheme, für die Werkzeuge
 `make setup`; Repo-Adresse und letzten Release-Tag (`v…`) holt es über
@@ -67,7 +69,8 @@ Commit die Doku prüft. Außerhalb des Checkouts ändert `setup` nichts, auch
 nicht in parallelen Worktrees; nur die Caches von pip und pipx füllen sich.
 Das Paket installiert es über `devtools exec`, damit die rechnerlokale
 Zuordnung von DevTools greift. Vor `make setup` gibt es kein BashLib:
-`make help`, `make info` und `make hints` nennen dann `make setup`. Ein zweiter Aufruf
+`make help`, `make info` und `make hints` nennen dann `make setup`; `make version`
+und `make tags` rufen es selbst auf. Ein zweiter Aufruf
 ist schnell; neu installiert wird nur, wenn sich in `pyproject.toml`
 Abhängigkeiten oder Befehle geändert haben (`devtools tstamp` schreibt sie
 ohne Version nach `.venv/.dependencies`), nicht nach einem reinen
@@ -127,8 +130,9 @@ make check
 
 `check` ist der volle Prüflauf: Ruff (Lint und Format), Shellcheck, die
 Doku-Prüfung und alle Tests. `make test ARGS="-k name"` lässt nur passende
-Tests laufen, `make format` formatiert den Python-Code. Ohne `make setup`
-brechen die Prüfungen mit einem Hinweis darauf ab.
+Tests laufen, `make format` formatiert den Python-Code. Fehlt die
+Einrichtung oder ist sie veraltet, rufen die Prüfungen zuerst `make setup`
+auf, auch im frischen Klon.
 
 Die Doku-Prüfung (`make docs-check`, auch im pre-commit-Hook) prüft neben
 den Dokumenten die Ausgabe von `clitheme --skill` aus dem geprüften Stand
@@ -166,8 +170,8 @@ gepflegt: Ein neuer Text kommt als Eintrag ans Ende der Datei. Weil
 die Einträge zweier Tickets, die beide ans Ende angehängt haben.
 
 Die übersetzte `.mo` liegt nicht im Git. Für die Entwicklung erzeugt sie
-`make setup`; nach einer Änderung an der `.po` melden die Prüfungen sie als
-veraltet, bis `make setup` sie neu übersetzt. Beim Paketbau übersetzt
+`make setup`; nach einer Änderung an der `.po` übersetzen die Prüfungen sie
+über `make setup` neu. Beim Paketbau übersetzt
 `setup.py` die `.po` in den Build-Ordner (Babel steht dafür in
 `build-system.requires`), sodass auch ein Wheel aus
 `pipx install git+…` die deutschen Texte enthält.
