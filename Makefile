@@ -170,17 +170,23 @@ require-bash-libs:
 		test -r "$$("$${WORKSPACE}/.tools/bin/bashlib-path")/version.lib.sh"; } || { \
 		status ✗ "BashLib fehlt auch nach make setup (.tools/bin/bashlib-path)" ERR >&2; exit 1; }
 
+# Verlangt das Werkzeug $(1) in der Version aus .dev-tools.conf.sh. Fehlt es oder ist es zu alt,
+# läuft einmal make setup; reicht das nicht (etwa ein Tag in .dev-tools.conf.sh, den es nicht
+# gibt), nennt devtools den Grund (makefile-conventions, references/werkzeuge.md).
+# Im Rezept: @$(call REQUIRE_TOOL,projecttools)
+REQUIRE_TOOL = $(REQUIRE_STARTER); $(DEV_TOOLS) check $(1) >/dev/null 2>&1 || \
+	{ $(MAKE) --no-print-directory setup && $(DEV_TOOLS) check $(1); }
+
 # Ohne Hilfeeintrag: läuft vor tag-*. Verlangt BashLib (require-bash-libs) in der Version aus
-# .dev-tools.conf.sh, auch bei BASH_LIBS von außen; devtools nennt sonst den Installationsbefehl.
+# .dev-tools.conf.sh, auch bei BASH_LIBS von außen.
 .PHONY: precheck
 precheck: require-bash-libs
-	@$(REQUIRE_STARTER); $(DEV_TOOLS) check bashlib
+	@$(call REQUIRE_TOOL,bashlib)
 
-# Ohne Hilfeeintrag: verlangt ProjectTools in der Version aus .dev-tools.conf.sh; devtools nennt
-# sonst den Installationsbefehl.
+# Ohne Hilfeeintrag: verlangt ProjectTools, wie precheck BashLib.
 .PHONY: require-tools
 require-tools:
-	@$(REQUIRE_STARTER); $(DEV_TOOLS) check projecttools
+	@$(call REQUIRE_TOOL,projecttools)
 
 # ─── Setup ───────────────────────────────────────────────────────────────────
 

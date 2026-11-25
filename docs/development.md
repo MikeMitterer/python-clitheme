@@ -39,9 +39,10 @@ den Checkout: ProjectTools (`docs-check`, `repo-status`, `changelog`,
 Release-Tags dieser Werkzeuge und von DevTools selbst (`DEVTOOLS_TAG`,
 `DEVTOOLS_SOURCE`) stehen nur in `.dev-tools.conf.sh`; weicht der Starter
 von `DEVTOOLS_TAG` ab, gibt er an diesen Tag weiter. Ist ein Werkzeug zu alt
-oder fehlt es, brechen die Prüfungen und die Release-Targets mit dem
-nächsten Schritt ab; fehlt nur BashLib, richten `make version`, `make tags`
-und die Release-Targets zuerst mit `make setup` ein. Ein von außen gesetztes `BASH_LIBS` geht vor der
+oder fehlt es, richten die Prüfungen und die Release-Targets zuerst mit
+`make setup` ein, `make version` und `make tags`, wenn BashLib fehlt; reicht
+das nicht, etwa bei einem Tag, den es nicht gibt, brechen sie mit dem Grund
+von devtools ab. Ein von außen gesetztes `BASH_LIBS` geht vor der
 BashLib in `.tools/` vor; ein global installiertes BashLib zählt nicht.
 `make hints` nennt die Installationsbefehle von clitheme, für die Werkzeuge
 `make setup`; Repo-Adresse und letzten Release-Tag (`v…`) holt es über

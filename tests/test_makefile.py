@@ -334,10 +334,12 @@ def test_setup_with_too_old_python_names_the_minimum(tmp_path):
 
 def test_fresh_checkout_sets_up_instead_of_aborting(tmp_path):
     """Im frischen Checkout ohne .tools/ und ohne BASH_LIBS richten require-setup (vor check,
-    test, lint) und version über make setup ein, statt abzubrechen; genau einmal, solange die
-    Einrichtung aktuell ist. Der devtools-Ersatz legt bei install ein bashlib-path an, das auf
-    die BashLib dieses Checkouts zeigt, und installiert sonst nichts; den Abhängigkeitsstempel
-    legt er wie tstamp nur an, wenn er fehlt."""
+    test, lint), version (wie tags) und require-tools (wie precheck vor tag-*) über make setup
+    ein, statt abzubrechen; genau einmal, solange die Einrichtung aktuell ist. Reicht setup
+    nicht, bricht require-tools mit dem Grund von devtools ab. Der devtools-Ersatz legt bei
+    install ein bashlib-path an, das auf die BashLib dieses Checkouts zeigt, und installiert
+    sonst nichts; check meldet ein Werkzeug als fehlend ohne .tools/ oder mit TOO_OLD; den
+    Abhängigkeitsstempel legt er wie tstamp nur an, wenn er fehlt."""
     checkout = scratch_repo(tmp_path, own_theme=False)
     (checkout / "VERSION").write_text("1.2.3\n")
     (checkout / ".venv" / "bin").mkdir(parents=True)
@@ -352,6 +354,8 @@ def test_fresh_checkout_sets_up_instead_of_aborting(tmp_path):
         f"\"--project install\") echo install >> '{installs}'; mkdir -p .tools/bin\n"
         f"  printf '#!/bin/sh\\necho %s\\n' '{bash_libs()}' > .tools/bin/bashlib-path\n"
         "  chmod +x .tools/bin/bashlib-path ;;\n"
+        '"--project check") [ -x .tools/bin/bashlib-path ] && [ -z "$TOO_OLD" ] || {\n'
+        '  echo "  ✗ $3 zu alt: pipx install $3@$TOO_OLD" >&2; exit 1; } ;;\n'
         "esac\n"
     )
     (bin_dir / "devtools").chmod(0o755)
@@ -360,10 +364,10 @@ def test_fresh_checkout_sets_up_instead_of_aborting(tmp_path):
     env["NO_COLOR"] = "1"
     env["PATH"] = f"{bin_dir}{os.pathsep}{env['PATH']}"
 
-    def make(target: str, expected_installs: int) -> str:
+    def make(target: str, expected_installs: int, returncode: int = 0) -> str:
         result = run_make(checkout, target, env)
         output = result.stdout + result.stderr
-        assert result.returncode == 0, (target, output)
+        assert (result.returncode != 0) == (returncode != 0), (target, output)
         count = len(installs.read_text().splitlines()) if installs.exists() else 0
         assert count == expected_installs, (target, output)
         return output
@@ -374,41 +378,11 @@ def test_fresh_checkout_sets_up_instead_of_aborting(tmp_path):
     shutil.rmtree(checkout / ".tools")
     assert "1.2.3" in make("version", 2)
     make("version", 2)
-
-
-def checkout_with_tags(folder: Path, tag: str) -> Path:
-    """Kopie von Makefile und .dev-tools.conf.sh, in der ProjectTools und BashLib tag verlangen."""
-    checkout = folder / "checkout"
-    checkout.mkdir()
-    shutil.copy(ROOT / "Makefile", checkout / "Makefile")
-    config = (ROOT / ".dev-tools.conf.sh").read_text()
-    config = re.sub(r"(?m)^(PROJECTTOOLS|BASHLIB)_TAG=.*$", rf"\1_TAG={tag}", config)
-    (checkout / ".dev-tools.conf.sh").write_text(config)
-    return checkout
-
-
-@pytest.mark.skipif(shutil.which("pipx") is None, reason="pipx fehlt")
-@pytest.mark.parametrize(
-    ("target", "tool"), [("require-tools", "bash-ProjectTools"), ("precheck", "bash-lib")]
-)
-def test_too_old_tool_names_install_command(tmp_path, target, tool):
-    """require-tools und precheck prüfen über devtools check: fehlt das Werkzeug in .tools/ des
-    Checkouts in der Version des Tags, Abbruch mit dem Installationsbefehl samt Tag."""
-    tag = "v99.0.0+991231.0000.aaaaa"
-    checkout = checkout_with_tags(tmp_path, tag)
-    env = isolated_env(tmp_path)
-    env["NO_COLOR"] = "1"
-    result = subprocess.run(
-        ["make", "--no-print-directory", "-C", str(checkout), target],
-        capture_output=True,
-        text=True,
-        env=env,
-        check=False,
-    )
-    output = result.stdout + result.stderr
-    assert result.returncode != 0, output
-    assert f"pipx install --force git+https://github.com/MikeMitterer/{tool}.git@{tag}" in output
-    assert "99.0.0" in output
+    shutil.rmtree(checkout / ".tools")
+    make("require-tools", 3)
+    make("require-tools", 3)
+    env["TOO_OLD"] = "v99.0.0"
+    assert "projecttools zu alt: pipx install projecttools@v99.0.0" in make("require-tools", 4, 2)
 
 
 @pytest.mark.skipif(shutil.which("pipx") is None, reason="pipx fehlt")
