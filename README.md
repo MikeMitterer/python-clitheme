@@ -172,7 +172,7 @@ except `W_COL`; without it, 12 applies, so older theme files keep working.
 | `C_OK` | Success (✓), accepted, approved | `10` |
 | `C_WARN` | Warning, stalled, outdated | `208` |
 | `C_ERR` | Error (✗), rejected, conflict | `bold+196` |
-| `C_MARK` | Special status: maintainer, server, origin of a value | `13` |
+| `C_MARK` | Special status: server, origin of a value | `13` |
 
 | Spacing | Meaning | classic |
 |---|---|---|

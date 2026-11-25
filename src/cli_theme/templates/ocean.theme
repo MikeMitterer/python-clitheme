@@ -24,7 +24,7 @@ C_OK=155
 C_WARN=220
 # Fehler (✗), abgelehnt, Konflikt
 C_ERR=bold+203
-# Sonderstellung: Maintainer, Server, Herkunft eines Werts
+# Sonderstellung: Server, Herkunft eines Werts
 C_MARK=170
 
 # Einrückung der Gruppenüberschrift

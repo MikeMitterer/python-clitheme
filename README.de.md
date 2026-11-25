@@ -174,7 +174,7 @@ enthalten; ohne ihn gilt 12, ältere Theme-Dateien laden also weiter.
 | `C_OK` | Erfolg (✓), angenommen, freigegeben | `10` |
 | `C_WARN` | Warnung, Stillstand, veraltet | `208` |
 | `C_ERR` | Fehler (✗), abgelehnt, Konflikt | `bold+196` |
-| `C_MARK` | Sonderstellung: Maintainer, Server, Herkunft eines Werts | `13` |
+| `C_MARK` | Sonderstellung: Server, Herkunft eines Werts | `13` |
 
 | Abstand | Bedeutung | classic |
 |---|---|---|
