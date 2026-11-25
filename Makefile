@@ -234,7 +234,21 @@ clean: ## Checkout zurücksetzen: .venv, .tools/, dist/ und build/ entfernen
 # Rezept nach .tools/ (setup hängt an $(SETUP_STAMPS), erst danach läuft devtools install).
 # Außerdem ruft ensurePythonVenv pip selbst auf und käme nicht unter devtools exec. Das
 # Makefile von ProjectTools hat dieselbe eigene Fassung aus demselben Grund.
-$(VENV)/.installed: pyproject.toml
+#
+# Der Stempel hängt an den Abhängigkeiten ohne Version (devtools tstamp ab DevTools v0.10.0,
+# Konvention makefile-conventions „Einrichtungsstempel“), nicht an der ganzen pyproject.toml:
+# Sonst gälte die Einrichtung nach jedem Versionssprung als veraltet. tstamp schreibt
+# .venv/.dependencies nur, wenn sich Abhängigkeiten oder Befehle ändern; beim Einlesen, damit
+# make -q (require-setup) den neuen Stand sieht. Fehlt devtools dabei, legt die Regel darunter
+# den Stempel an und meldet den fehlenden Starter. Über $(DEV_TOOLS), damit der Starter auch im
+# pre-commit-Hook keine Git-Variablen weitergibt.
+DEPENDENCIES := $(VENV)/.dependencies
+$(shell $(DEV_TOOLS) tstamp $(DEPENDENCIES) pyproject.toml 2>/dev/null)
+
+$(DEPENDENCIES):
+	@$(REQUIRE_STARTER); $(DEV_TOOLS) tstamp "$@" pyproject.toml
+
+$(VENV)/.installed: $(DEPENDENCIES)
 	@$(REQUIRE_STARTER)
 	@$(STATUS); command -v "$${PYTHON_BOOTSTRAP}" >/dev/null || { \
 		status ✗ "$${PYTHON_BOOTSTRAP} fehlt (PYTHON_BOOTSTRAP=… überschreibt)" ERR >&2; exit 1; }

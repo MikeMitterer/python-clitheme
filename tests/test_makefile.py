@@ -112,12 +112,15 @@ def test_install_target_in_help_before_setup(tmp_path):
 def fake_commands(folder: Path, devtools: bool = True, installed: str = "") -> Path:
     """pipx- und devtools-Ersatz in folder/fake-bin; jeder Aufruf hängt seine Argumente an
     folder/<name>-calls an. devtools exec -- … führt den Befehl aus, pipx list --short gibt
-    installed aus, und pipx install git+…python-devtools… legt devtools an."""
+    installed aus, und pipx install git+…python-devtools… legt devtools an. devtools --project
+    tstamp ZIEL legt nur den Stempel an, ohne Eintrag: Das Makefile ruft es bei jedem Einlesen."""
     bin_dir = folder / "fake-bin"
     bin_dir.mkdir()
     devtools_script = folder / "devtools-script"
     devtools_script.write_text(
-        f"#!/bin/sh\nprintf '%s\\n' \"$@\" ::end >> '{folder / 'devtools-calls'}'\n"
+        '#!/bin/sh\nif [ "$1 $2" = "--project tstamp" ]; then\n'
+        '  /bin/mkdir -p "${3%/*}" && : > "$3"; exit\nfi\n'
+        f"printf '%s\\n' \"$@\" ::end >> '{folder / 'devtools-calls'}'\n"
         'shift 2\nexec "$@"\n'
     )
     devtools_script.chmod(0o755)
@@ -308,7 +311,8 @@ def older_python() -> str | None:
 @pytest.mark.skipif(older_python() is None, reason="kein Python unter der Mindestversion")
 def test_setup_with_too_old_python_names_the_minimum(tmp_path):
     """Ein Interpreter unter requires-python bricht die Einrichtung ab und nennt die verlangte
-    Version; eine .venv entsteht dabei nicht. Wie im frischen Checkout: ohne BashLib und mit
+    Version; eine venv entsteht dabei nicht (in .venv/ liegt nur der Abhängigkeitsstempel). Wie
+    im frischen Checkout: ohne BashLib und mit
     knappem PATH, denn die Regel läuft vor make setup und hat BashLib dann noch nicht."""
     checkout = tmp_path / "checkout"
     checkout.mkdir()
@@ -317,13 +321,14 @@ def test_setup_with_too_old_python_names_the_minimum(tmp_path):
     old = older_python()
     env = isolated_env(tmp_path)
     env["BASH_LIBS"] = ""
-    env["PATH"] = f"{fake_commands(tmp_path)}{os.pathsep}{minimal_path(tmp_path, old)}"
+    # env: Das Makefile startet devtools über env -u GIT_… ($(DEV_TOOLS)).
+    env["PATH"] = f"{fake_commands(tmp_path)}{os.pathsep}{minimal_path(tmp_path, old, 'env')}"
     env["PYTHON_BOOTSTRAP"] = old
     result = run_make(checkout, ".venv/.installed", env)
     output = ANSI.sub("", result.stdout + result.stderr)
     assert result.returncode != 0, output
     assert old in output and python_minimum() in output, output
-    assert not (checkout / ".venv").exists()
+    assert not (checkout / ".venv" / "bin").exists()
     assert calls(tmp_path / "pipx-calls") == []
 
 
@@ -698,9 +703,13 @@ def test_pre_commit_hook_starts_devtools_without_git_variables(tmp_path):
     )
     assert result.returncode == 0, result.stdout + result.stderr
     calls = record.read_text().splitlines()
-    assert [call.split()[0] for call in calls] == ["devtools", "devtools", "docs-check"], calls
-    assert all(call.endswith("GIT_INDEX_FILE= GIT_DIR= GIT_WORK_TREE=") for call in calls[:2])
-    assert "GIT_DIR= " not in calls[2], calls
+    # Je make-Lauf mehrere devtools-Aufrufe (tstamp beim Einlesen, docs-check über den Starter),
+    # zuletzt docs-check selbst.
+    names = [call.split()[0] for call in calls]
+    assert names[-1] == "docs-check" and set(names[:-1]) == {"devtools"}, calls
+    assert len(names) >= 3, calls
+    assert all(call.endswith("GIT_INDEX_FILE= GIT_DIR= GIT_WORK_TREE=") for call in calls[:-1])
+    assert "GIT_DIR= " not in calls[-1], calls
 
 
 def test_missing_starter_names_install_command(tmp_path):
