@@ -99,3 +99,12 @@ Anführungszeichen, Backslash und Steuerzeichen sind darin escaped, und
 ## Ausführung
 
 Keine; CLITheme startet keine fremden Befehle.
+
+In der Entwicklung führt `make docs-check` die Aufrufe aus `SKILLS` in der
+versionierten `.docs-check.conf.sh` aus, heute `clitheme --skill` aus der
+`.venv` des Checkouts, samt `--help` der genannten Befehle. Der
+pre-commit-Hook tut dasselbe in seiner Kopie des vorgemerkten Stands, mit
+der verlinkten `.venv` und dem Code aus `src` dieser Kopie. Ausgelöst wird
+das vom Entwickler bzw. von jedem Commit. Es gilt dasselbe Vertrauen wie für
+das Makefile und `.docs-check.conf.sh`, die make bzw. docs-check ohnehin
+ausführen.

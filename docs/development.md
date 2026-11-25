@@ -129,6 +129,15 @@ Doku-Prüfung und alle Tests. `make test ARGS="-k name"` lässt nur passende
 Tests laufen, `make format` formatiert den Python-Code. Ohne `make setup`
 brechen die Prüfungen mit einem Hinweis darauf ab.
 
+Die Doku-Prüfung (`make docs-check`, auch im pre-commit-Hook) prüft neben
+den Dokumenten die Ausgabe von `clitheme --skill` aus dem geprüften Stand
+(`SKILLS` in `.docs-check.conf.sh`, T-56): Links, Make-Targets und Variablen
+darin wie in einem Dokument, Optionen gegen `clitheme --help`. Optionen eines
+Unterbefehls wie `export --make` und die Namen der Python-Bibliothek
+`cli_theme` prüft docs-check noch nicht (ProjectTools T-97); sie stehen mit
+Grund in `KNOWN_SKILL_NAMES`, und `tests/test_skill.py` prüft sie gegen
+`clitheme export --help` und `cli_theme.__all__`.
+
 Die Tests rufen den installierten Befehl `clitheme` auf, auch in einem
 Pseudo-Terminal für die farbige Ausgabe, und arbeiten mit echten Dateien unter
 einem temporären `HOME` mit eigenem `XDG_CONFIG_HOME`. Die XDG-Orte aus der
