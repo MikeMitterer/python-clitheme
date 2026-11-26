@@ -48,8 +48,10 @@ def test_po_merges_by_union():
     assert result.stdout.strip().endswith(": merge: union"), result.stdout
 
 
-def test_wheel_brings_compiled_catalog(tmp_path):
-    """Ein Wheel aus den Dateien, die git kennt, enthält die .mo genau zur .po.
+def test_wheel_brings_compiled_catalog_and_deno_package(tmp_path):
+    """Ein Wheel aus den Dateien, die git kennt, enthält die .mo genau zur .po und vom
+    Deno-Paket, was ein Verbraucher importiert, ohne dessen Tests (ein Wheel für beides: der
+    Bau ist der teure Schritt).
 
     Die Kopie lässt von git ignorierte Dateien weg, also auch eine .mo aus make setup; die
     Übersetzung muss deshalb aus dem Bauschritt kommen, nicht aus dem Quellbaum."""
@@ -73,6 +75,8 @@ def test_wheel_brings_compiled_catalog(tmp_path):
     (wheel,) = (tmp_path / "dist").glob("*.whl")
     with zipfile.ZipFile(wheel) as archive:
         packed = archive.read(CATALOG.with_suffix(".mo").relative_to(PACKAGE.parent).as_posix())
+        deno = {name for name in archive.namelist() if name.startswith("cli_theme/deno/")}
+    assert deno == {f"cli_theme/deno/{name}" for name in ("mod.ts", "help.ts", "deno.json")}
     compiled = read_mo(io.BytesIO(packed))
     with CATALOG.with_suffix(".po").open("rb") as stream:
         assert translations(compiled) == translations(read_po(stream))

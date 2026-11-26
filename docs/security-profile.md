@@ -98,7 +98,15 @@ Anführungszeichen, Backslash und Steuerzeichen sind darin escaped, und
 
 ## Ausführung
 
-Keine; CLITheme startet keine fremden Befehle.
+Der Befehl `clitheme` und die Python-Bibliothek starten keine fremden Befehle.
+
+Das mitgelieferte Deno-Paket (`src/cli_theme/deno/`, Pfad über
+`clitheme export --deno`) ist Code, den Deno im Prozess des Verbrauchers
+ausführt; es gilt dasselbe Vertrauen wie für die installierte clitheme-Version,
+aus der es kommt. `Theme.load()` startet `clitheme export --json` (die App
+braucht dafür `--allow-run=clitheme`) und liest dessen Ausgabe mit
+`JSON.parse`; einen anderen Befehl startet es nur, wenn der Aufrufer ihn
+selbst übergibt (`LoadOptions.command`). Es liest und schreibt keine Dateien.
 
 In der Entwicklung führt `make docs-check` die Aufrufe aus `SKILLS` in der
 versionierten `.docs-check.conf.sh` aus, heute `clitheme --skill` aus der

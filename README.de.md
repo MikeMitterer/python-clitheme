@@ -70,6 +70,9 @@ damit der nächste Prompt nicht daran klebt.
 - **Export für Bash, Make und andere Sprachen:** `clitheme export` löst das
   Theme in `THEME_*`-Variablen auf (Escape-Folgen, Einrückungen, Breiten), als
   Shell-Zuweisungen, `.mk`-Datei oder JSON, und legt sie im Cache ab.
+- **Deno-Paket:** `@mmit/clitheme` kommt mit clitheme und gibt
+  Überschriften, Zeilen, Statuszeilen und eine `--help` wie `changelog` aus
+  ProjectTools aus; `clitheme export --deno` nennt seine `mod.ts`.
 - **Befehl `clitheme`:** `install`, `list`, `use`, `path`, `show` und
   `export`, je nach Locale auf Englisch oder Deutsch.
 - **Beschreibung für KI-Agenten:** `clitheme --skill` gibt die Befehle samt
@@ -323,6 +326,41 @@ try {
   // clitheme is missing or may not run (--allow-run=clitheme)
 }
 console.log(`${theme.THEME_INDENT_GROUP}${theme.THEME_COLOR_GROUP}Build\x1b[0m`);
+```
+
+**Deno-Paket `@mmit/clitheme`:** clitheme bringt ein Deno-Paket mit
+derselben Ausgabe mit: `Theme.load()` liest das Theme über
+`clitheme export --json` und hat `heading`, `row`, `value`, `status`,
+`hint` und `help` für eine `--help` im Aufbau von `changelog` aus
+ProjectTools. Ohne Terminal, mit `NO_COLOR` oder ohne Theme-Datei kommen
+die Zeilen ohne Escape-Folgen und mit denselben Abständen.
+`clitheme export --deno` gibt den Pfad von `mod.ts` der installierten
+Version aus; eine Import-Map lenkt den Namen als Datei-URL darauf, damit
+Zeichen wie `#` oder Leerzeichen im Pfad dazugehören, ohne Netz und ohne
+Release:
+
+```sh
+deno eval 'import { pathToFileURL } from "node:url";
+  const url = pathToFileURL(Deno.args[0]).href;
+  console.log(JSON.stringify({ imports: { "@mmit/clitheme": url } }));' \
+  "$(clitheme export --deno)" > imports.json
+deno run --allow-run=clitheme --import-map=imports.json app.ts
+```
+
+```typescript
+import { Theme } from "@mmit/clitheme";
+
+const theme = Theme.load();
+console.log(theme.help({
+  usage: "app [-o OUTPUT] [-h]",
+  sections: [{
+    title: "Options",
+    items: [
+      { names: ["-o", "--output"], metavar: "OUTPUT", help: "Output file." },
+      { names: ["-h", "--help"], help: "Show this help and exit." },
+    ],
+  }],
+}));
 ```
 
 **Hilfe und Hinweise im Makefile:** `make.lib.sh` aus BashLib gibt

@@ -68,6 +68,9 @@ prompt does not stick to it.
 - **Export for Bash, Make and other languages:** `clitheme export` resolves
   the theme into `THEME_*` variables (escape sequences, indents, widths), as
   shell assignments, a `.mk` file or JSON, and caches them.
+- **Deno package:** `@mmit/clitheme` comes with clitheme and prints
+  headings, rows, status lines and a `--help` like `changelog` from
+  ProjectTools; `clitheme export --deno` names its `mod.ts`.
 - **`clitheme` command:** `install`, `list`, `use`, `path`, `show` and
   `export`, in English or German depending on the locale.
 - **Description for AI agents:** `clitheme --skill` prints the commands with
@@ -314,6 +317,40 @@ try {
   // clitheme is missing or may not run (--allow-run=clitheme)
 }
 console.log(`${theme.THEME_INDENT_GROUP}${theme.THEME_COLOR_GROUP}Build\x1b[0m`);
+```
+
+**Deno package `@mmit/clitheme`:** clitheme ships a Deno package with the
+same output: `Theme.load()` reads the theme through `clitheme export --json`
+and has `heading`, `row`, `value`, `status`, `hint` and `help` for a
+`--help` laid out like the one of `changelog` from ProjectTools. Without a
+terminal, with `NO_COLOR` or without a theme file the lines come without
+escape sequences and with the same spacing. `clitheme export --deno` prints
+the path of `mod.ts` in the installed version; an import map points the
+name at it as a file URL, so characters such as `#` or spaces in the path
+stay part of it, without network and without a release:
+
+```sh
+deno eval 'import { pathToFileURL } from "node:url";
+  const url = pathToFileURL(Deno.args[0]).href;
+  console.log(JSON.stringify({ imports: { "@mmit/clitheme": url } }));' \
+  "$(clitheme export --deno)" > imports.json
+deno run --allow-run=clitheme --import-map=imports.json app.ts
+```
+
+```typescript
+import { Theme } from "@mmit/clitheme";
+
+const theme = Theme.load();
+console.log(theme.help({
+  usage: "app [-o OUTPUT] [-h]",
+  sections: [{
+    title: "Options",
+    items: [
+      { names: ["-o", "--output"], metavar: "OUTPUT", help: "Output file." },
+      { names: ["-h", "--help"], help: "Show this help and exit." },
+    ],
+  }],
+}));
 ```
 
 **Makefile help and hints:** BashLib's `make.lib.sh` prints `make help`,

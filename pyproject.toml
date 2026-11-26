@@ -49,8 +49,15 @@ cli-theme = "cli_theme.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-# Die .mo kommen nur aus dem Bauschritt (setup.py), nie aus dem Quellbaum.
-cli_theme = ["templates/*.theme", "locales/*/LC_MESSAGES/*.po"]
+# Die .mo kommen nur aus dem Bauschritt (setup.py), nie aus dem Quellbaum. Vom Deno-Paket
+# nur, was ein Verbraucher importiert, ohne die Tests.
+cli_theme = [
+    "templates/*.theme",
+    "locales/*/LC_MESSAGES/*.po",
+    "deno/mod.ts",
+    "deno/help.ts",
+    "deno/deno.json",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

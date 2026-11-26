@@ -2,6 +2,7 @@
 tools, Befehle aus derselben Quelle wie --help."""
 
 import re
+from pathlib import Path
 
 ESCAPE = "\x1b["
 HEADINGS = ["## Commands", "## Examples", "## Libraries", "## Requirements"]
@@ -54,3 +55,10 @@ def test_skill_names_only_existing_options_and_library_names(sandbox):
             assert re.search(rf"(?<![\w-]){option}(?![\w-])", help_text), (command, option)
     important = re.findall(r"`(\w+)`", text.split("Important:")[1].splitlines()[0])
     assert important and set(important) <= set(cli_theme.__all__), important
+    # Das Deno-Paket: Funktionen und Methoden von Theme, die mod.ts wirklich hat.
+    module = (Path(cli_theme.__file__).parent / "deno" / "mod.ts").read_text(encoding="utf-8")
+    deno = re.findall(r"`([\w.]+)`", text.split("Important:")[2].splitlines()[0])
+    assert deno, text
+    for name in deno:
+        member = name.removeprefix("Theme.")
+        assert re.search(rf"^(export function |  (static )?){member}\(", module, re.M), name

@@ -1,0 +1,10 @@
+{
+  "name": "@mmit/clitheme",
+  "exports": "./mod.ts",
+  "tasks": {
+    "test": "deno test --allow-run=deno,clitheme,env --allow-env=TERM"
+  },
+  "fmt": {
+    "lineWidth": 100
+  }
+}
