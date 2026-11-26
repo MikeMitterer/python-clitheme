@@ -10,10 +10,18 @@
  * wird als THEME_WIDTH_HELP. Farben nur am Terminal, ohne NO_COLOR und ohne
  * TERM=dumb; sonst die Zeilen ohne Escape-Folgen, mit denselben Abständen.
  *
- * Das Package hängt nur von Deno und clitheme ab und lässt sich so, wie es ist,
- * in ein eigenes Repo auslagern. Berechtigungen: --allow-run=clitheme, für
- * TERM=dumb zusätzlich --allow-env=TERM (ohne gilt TERM als nicht dumb).
+ * Dazu die --help-Ausgabe wie bei changelog (help, siehe help.ts).
+ *
+ * Das Package hängt nur von Deno und clitheme ab und kommt mit clitheme; den Pfad
+ * dieser Datei in der installierten Version nennt `clitheme export --deno`.
+ * Übernommen aus ProjectTools src/deno/clitheme. Berechtigungen:
+ * --allow-run=clitheme, für TERM=dumb zusätzlich --allow-env=TERM (ohne gilt TERM
+ * als nicht dumb).
  */
+
+import { formatHelp, type HelpSpec } from "./help.ts";
+
+export { formatHelp, type HelpItem, type HelpSection, type HelpSpec, wrapText } from "./help.ts";
 
 /** Farbrollen von clitheme, als THEME_COLOR_<ROLLE> im Export. */
 export type Role =
@@ -320,6 +328,14 @@ export class Theme {
     const advice = indent +
       this.flow([{ text: `→ ${text}`, role: "HINT" }], indent.length, follow);
     return command ? `${advice}\n${" ".repeat(follow)}${this.style(command, "ACCENT")}` : advice;
+  }
+
+  /**
+   * --help-Ausgabe wie bei changelog, zum Ausgeben mit console.log: Leerzeile davor und
+   * danach, Optionen in den Spalten von row, Beschreibungen umbrochen nach THEME_WIDTH_HELP.
+   */
+  help(spec: HelpSpec): string {
+    return formatHelp(this, spec);
   }
 
   /** Hinweiszeile (printThemeHint), etwa der nächste Befehl. */

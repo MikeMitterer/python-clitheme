@@ -1,4 +1,5 @@
 """Aufgelöste Theme-Werte für Bash, Make und als JSON: THEME_*-Werte aus dem gewählten Theme.
+Dazu der Pfad des Deno-Pakets @mmit/clitheme, das mit clitheme kommt (deno_module).
 
 Gelesen wird über load_theme, mit denselben Regeln wie in Python; Bash und Make lesen die
 Theme-Datei so nicht mehr selbst. Fehlt die Datei oder ist sie ungültig, gibt es keine Farben,
@@ -141,6 +142,17 @@ def json_text(values: dict[str, str]) -> str:
     numbers = {name for name, _ in NUMBERS}
     data = {name: int(value) if name in numbers else value for name, value in values.items()}
     return json.dumps(data, indent=2) + "\n"
+
+
+# Deno-Paket @mmit/clitheme (Ordner deno/ im Paket, übernommen aus ProjectTools).
+DENO_MODULE = Path(__file__).parent / "deno" / "mod.ts"
+
+
+def deno_module() -> Path:
+    """Pfad von mod.ts des Deno-Pakets in dieser Installation; ThemeError, wenn es fehlt."""
+    if not DENO_MODULE.is_file():
+        raise ThemeError("deno_missing", N_("Deno package missing: {path}"), path=DENO_MODULE)
+    return DENO_MODULE
 
 
 # Text je Format für die Cache-Datei.

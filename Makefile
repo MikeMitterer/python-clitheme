@@ -319,10 +319,14 @@ docs-check: require-tools ## Nutzerdoku gegen das Projekt prüfen (Links, Befehl
 	@docs-check --run
 
 .PHONY: lint
-lint: require-setup ## Ruff (Lint und Format) und Shellcheck
+lint: require-setup ## Ruff (Lint und Format), Shellcheck und das Deno-Paket
 	@$(RUFF) check -q src tests
 	@$(RUFF) format -q --check src tests
 	@shellcheck $(SHELL_FILES)
+	@# Deno-Paket (src/cli_theme/deno): Format und Lint nach dessen deno.json; ohne deno
+	@# übersprungen wie dessen Tests (tests/test_deno.py).
+	@$(STATUS); if command -v deno >/dev/null; then cd src/cli_theme/deno && deno fmt -q --check && deno lint -q; \
+		else status ⚠ "deno fehlt: Deno-Paket nicht geprüft" WARN; fi
 	@$(STATUS); status ✓ "Lint sauber" OK
 
 .PHONY: format

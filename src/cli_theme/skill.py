@@ -48,11 +48,18 @@ EXAMPLES = (
     ('eval "$(clitheme export --bash)"', N_("THEME_* values in a Bash script")),
     ("clitheme export --make", N_("path of the .mk file for -include in a Makefile")),
     ("clitheme export --json", N_("the same values for other languages")),
+    ("clitheme export --deno", N_("path of mod.ts of the Deno package @mmit/clitheme")),
 )
 LIBRARY = N_(
     "`cli_theme` (Python): output and argparse help in the colors and columns of the theme."
     " When: a Python CLI prints headings, rows, hints or its help without own colors."
     " Important: `Output`, `ArgumentParser`, `HelpFormatter`, `load_theme`"
+)
+DENO_LIBRARY = N_(
+    "`@mmit/clitheme` (Deno): the same output and a --help like changelog for TypeScript"
+    " tools, shipped with clitheme; import the path from `clitheme export --deno`, run with"
+    " `--allow-run=clitheme`. When: a Deno CLI prints headings, rows, status lines or its"
+    " help in the theme. Important: `Theme.load`, `Theme.help`, `plain`"
 )
 REQUIREMENTS = (
     N_(
@@ -82,7 +89,7 @@ def skill_text(parser: argparse.ArgumentParser) -> str:
     width = max(len(call) for call, _comment in EXAMPLES)
     lines += ["", f"## {examples_head}", "", "```sh"]
     lines += [f"{call:<{width}}  # {_(comment)}" for call, comment in EXAMPLES]
-    lines += ["```", "", f"## {library_head}", "", f"- {_(LIBRARY)}"]
+    lines += ["```", "", f"## {library_head}", "", f"- {_(LIBRARY)}", f"- {_(DENO_LIBRARY)}"]
     lines += ["", f"## {requirements_head}", ""]
     lines += [f"- {_(text)}" for text in REQUIREMENTS]
     return "\n".join(lines) + "\n"

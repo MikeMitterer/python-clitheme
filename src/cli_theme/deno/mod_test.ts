@@ -1,7 +1,7 @@
 /**
  * Tests des Packages; laufen ohne ProjectTools (deno test in diesem Ordner).
  */
-import { loadValues, plain, Theme, type ThemeValues } from "./mod.ts";
+import { type HelpSpec, loadValues, plain, Theme, type ThemeValues, wrapText } from "./mod.ts";
 
 /** Werte wie aus `clitheme export --json` für das Theme classic. */
 const CLASSIC: ThemeValues = {
@@ -193,4 +193,228 @@ Deno.test("loadValues meldet ein scheiterndes clitheme", () => {
     message = (error as Error).message;
   }
   assertEquals(message.startsWith("clitheme export --json scheiterte"), true, message);
+});
+
+// ─── Hilfe wie changelog ──────────────────────────────────────────────────────
+//
+// Die erwarteten Texte stammen aus ProjectTools (mmit-projecttools 0.16.0, 2026-11-26):
+// CHANGELOG_NARROW ist `changelog --help`, die SAMPLE-Texte gibt eine Beispiel-App mit
+// HelpFormatter aus projecttools/ui/colors.py und dem format_help von changelog aus, dieselben
+// Optionen wie SAMPLE_SPEC (argparse mit usage="sample [options] FILE"). Jeweils mit LANGUAGE=en
+// und NO_COLOR, ohne Theme-Datei (Abstände von classic) oder mit THEME_NARROW; die farbige
+// Fassung im Pseudo-Terminal.
+
+/** Theme classic mit schmaler Hilfe, breiterem Abstand und zwei Leerzeilen vor Gruppen. */
+const THEME_NARROW: ThemeValues = {
+  ...CLASSIC,
+  THEME_WIDTH_HELP: 60,
+  THEME_COLUMN_GAP: 3,
+  THEME_GROUP_SPACING: 2,
+};
+
+const SAMPLE_SPEC: HelpSpec = {
+  usage: "sample [options] FILE",
+  description: "Copy release notes into a file.",
+  sections: [{
+    title: "Options",
+    items: [
+      { names: ["FILE"], help: "Target file." },
+      {
+        names: ["-o", "--output"],
+        metavar: "OUTPUT",
+        help: "Output file inside the current repository, created if it is missing.",
+      },
+      {
+        names: ["--restore"],
+        metavar: "FILE",
+        help: "Restore the previous state from a backup written by an earlier run.",
+      },
+      {
+        names: ["-x", "--exclude-pattern"],
+        metavar: "PATTERN",
+        help: "Skip files that match the exclude-pattern, also in sub-folders.",
+      },
+      { names: ["-q", "--quiet"], help: "Only errors." },
+      { names: ["-h", "--help"], help: "Show this help and exit." },
+    ],
+  }, { title: "Leer", items: [] }],
+  epilog: "Examples:\n  sample notes.md\n  sample --restore notes.md.bak\n\n" +
+    "Notes:\n  NO_COLOR switches colors off",
+};
+
+const CHANGELOG_SPEC: HelpSpec = {
+  usage: "changelog (-g | -n | -c) [-o OUTPUT] [-h]",
+  description: "Generate a changelog from release tags.",
+  sections: [{
+    title: "Options",
+    items: [
+      { names: ["-g", "--generate"], help: "Write the changelog without committing." },
+      { names: ["-n", "--dry-run"], help: "Print a preview without writing a file." },
+      { names: ["-c", "--commit"], help: "Write and commit the changelog without pushing." },
+      {
+        names: ["-o", "--output"],
+        metavar: "OUTPUT",
+        help: "Output file inside the current repository.",
+      },
+      { names: ["-h", "--help"], help: "Show this help and exit." },
+    ],
+  }],
+  epilog: "Examples:\n  python3 changelog.py --dry-run\n  python3 changelog.py --generate",
+};
+
+const SAMPLE = `
+usage: sample [options] FILE
+
+Copy release notes into a file.
+
+  Options:
+       FILE                   Target file.
+       -o | --output OUTPUT   Output file inside the current repository, created if it is missing.
+            --restore FILE    Restore the previous state from a backup written by an earlier run.
+       -x | --exclude-pattern PATTERN
+                              Skip files that match the exclude-pattern, also in sub-folders.
+       -q | --quiet           Only errors.
+       -h | --help            Show this help and exit.
+
+  Examples:
+       sample notes.md
+       sample --restore notes.md.bak
+
+  Notes:
+       NO_COLOR switches colors off
+
+`;
+
+const SAMPLE_NARROW = `
+usage: sample [options] FILE
+
+
+Copy release notes into a file.
+
+
+  Options:
+       FILE                    Target file.
+       -o | --output OUTPUT    Output file inside the
+                               current repository, created
+                               if it is missing.
+            --restore FILE     Restore the previous state
+                               from a backup written by an
+                               earlier run.
+       -x | --exclude-pattern PATTERN
+                               Skip files that match the
+                               exclude-pattern, also in sub-
+                               folders.
+       -q | --quiet            Only errors.
+       -h | --help             Show this help and exit.
+
+
+  Examples:
+       sample notes.md
+       sample --restore notes.md.bak
+
+
+  Notes:
+       NO_COLOR switches colors off
+
+`;
+
+const SAMPLE_NARROW_COLOR = `
+usage: sample [options] FILE
+
+
+Copy release notes into a file.
+
+
+  \x1b[1;38;5;11mOptions\x1b[0m:
+       \x1b[38;5;33mFILE\x1b[0m                    \x1b[38;5;10mTarget file.\x1b[0m
+       \x1b[38;5;33m-o | --output OUTPUT\x1b[0m    \x1b[38;5;10mOutput file inside the\x1b[0m
+                               \x1b[38;5;10mcurrent repository, created\x1b[0m
+                               \x1b[38;5;10mif it is missing.\x1b[0m
+       \x1b[38;5;33m     --restore FILE\x1b[0m     \x1b[38;5;10mRestore the previous state\x1b[0m
+                               \x1b[38;5;10mfrom a backup written by an\x1b[0m
+                               \x1b[38;5;10mearlier run.\x1b[0m
+       \x1b[38;5;33m-x | --exclude-pattern PATTERN\x1b[0m
+                               \x1b[38;5;10mSkip files that match the\x1b[0m
+                               \x1b[38;5;10mexclude-pattern, also in sub-\x1b[0m
+                               \x1b[38;5;10mfolders.\x1b[0m
+       \x1b[38;5;33m-q | --quiet\x1b[0m            \x1b[38;5;10mOnly errors.\x1b[0m
+       \x1b[38;5;33m-h | --help\x1b[0m             \x1b[38;5;10mShow this help and exit.\x1b[0m
+
+
+  \x1b[1;38;5;11mExamples:\x1b[0m
+       \x1b[38;5;10msample notes.md\x1b[0m
+       \x1b[38;5;10msample --restore notes.md.bak\x1b[0m
+
+
+  \x1b[1;38;5;11mNotes:\x1b[0m
+       \x1b[38;5;10mNO_COLOR switches colors off\x1b[0m
+
+`;
+
+const CHANGELOG_NARROW = `
+usage: changelog (-g | -n | -c) [-o OUTPUT] [-h]
+
+
+Generate a changelog from release tags.
+
+
+  Options:
+       -g | --generate         Write the changelog without
+                               committing.
+       -n | --dry-run          Print a preview without
+                               writing a file.
+       -c | --commit           Write and commit the
+                               changelog without pushing.
+       -o | --output OUTPUT    Output file inside the
+                               current repository.
+       -h | --help             Show this help and exit.
+
+
+  Examples:
+       python3 changelog.py --dry-run
+       python3 changelog.py --generate
+
+`;
+
+/** Was console.log(theme.help(spec)) ausgibt. */
+function printed(theme: Theme, spec: HelpSpec): string {
+  return `${theme.help(spec)}\n`;
+}
+
+Deno.test("Hilfe ohne Farben wie changelog --help, umbrochen nach THEME_WIDTH_HELP", () => {
+  const theme = new Theme(THEME_NARROW, false);
+  assertEquals(printed(theme, CHANGELOG_SPEC), CHANGELOG_NARROW);
+  assertEquals(printed(theme, SAMPLE_SPEC), SAMPLE_NARROW);
+});
+
+Deno.test("Hilfe in Farben wie der HelpFormatter von changelog", () => {
+  assertEquals(printed(new Theme(THEME_NARROW, true), SAMPLE_SPEC), SAMPLE_NARROW_COLOR);
+});
+
+Deno.test("Ohne Theme-Datei liefert clitheme keine Farben: auch erzwungen keine Escape-Folgen, Abstände von classic", () => {
+  // Echtes clitheme ohne Theme-Datei; der Cache-Ort ist nicht beschreibbar, export rechnet ohne.
+  const missing = "/nonexistent/clitheme-deno-test";
+  const theme = Theme.load({
+    command: [
+      "env",
+      "-u",
+      "CLI_THEME",
+      `XDG_CONFIG_HOME=${missing}`,
+      `XDG_CACHE_HOME=${missing}`,
+      "clitheme",
+      "export",
+      "--json",
+    ],
+    color: true,
+  });
+  assertEquals(printed(theme, SAMPLE_SPEC), SAMPLE);
+  assertEquals(theme.notice().includes("clitheme install"), true, theme.values.THEME_NOTICE);
+});
+
+Deno.test("Umbruch wie textwrap: nach Bindestrich, überlanges Wort geteilt", () => {
+  assertEquals(
+    wrapText("Skip files that match the exclude-pattern, also in sub-folders.", 29).join("|"),
+    "Skip files that match the|exclude-pattern, also in sub-|folders.",
+  );
+  assertEquals(wrapText("ab " + "c".repeat(12), 5).join("|"), "ab cc|ccccc|ccccc");
 });

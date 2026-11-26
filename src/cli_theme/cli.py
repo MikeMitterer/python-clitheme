@@ -1,5 +1,5 @@
 """Befehl clitheme (bis 0.5 cli-theme, als zweiter Name erhalten): Vorlagen anlegen, Themes
-auflisten und wählen, Ort nennen, Rollen und Abstände zeigen, für Bash und Make exportieren.
+auflisten und wählen, Ort nennen, Rollen und Abstände zeigen, für Bash, Make und Deno exportieren.
 Hilfe und Hinweise für Makefiles schreibt BashLib (make.lib.sh)."""
 
 import argparse
@@ -10,7 +10,7 @@ from importlib.metadata import version
 from rich.text import Text
 
 from cli_theme.arguments import ArgumentParser
-from cli_theme.export import RENDER, export, theme_values
+from cli_theme.export import RENDER, deno_module, export, theme_values
 from cli_theme.i18n import N_, _
 from cli_theme.output import Output, styles
 from cli_theme.skill import SkillAction
@@ -41,6 +41,7 @@ EXPORT_HELP = N_(
     ' Bash: eval "$(clitheme export --bash)".'
     " Make: -include $(shell clitheme export --make 2>/dev/null)."
     " Other languages: --json, one JSON object with the same names."
+    " Deno: --deno, path of mod.ts of the package @mmit/clitheme in this installation."
 )
 
 
@@ -138,8 +139,11 @@ def use(out: Output, name: str) -> int:
 
 def export_theme(form: str) -> int:
     """Gibt für bash die Zuweisungen aus, für json das JSON-Objekt, für make den Pfad der
-    .mk-Datei im Cache. Lässt sich der Cache nicht schreiben, rechnen bash und json die Werte
-    ohne ihn; make braucht die Datei."""
+    .mk-Datei im Cache, für deno den Pfad von mod.ts. Lässt sich der Cache nicht schreiben,
+    rechnen bash und json die Werte ohne ihn; make braucht die Datei."""
+    if form == "deno":
+        print(deno_module())
+        return 0
     try:
         path = export(form)
         text = read_theme_file(path) if form != "make" else None
@@ -204,7 +208,7 @@ def parser() -> ArgumentParser:
     commands.add_parser("show", help=_("show roles and spacing of the chosen theme"))
     exporting = commands.add_parser(
         "export",
-        help=_("print THEME_* values for Bash, a .mk file for Make, or JSON"),
+        help=_("print THEME_* values for Bash, a .mk file for Make, JSON, or the Deno package"),
         description=_(EXPORT_HELP),
     )
     form = exporting.add_mutually_exclusive_group(required=True)
@@ -228,6 +232,13 @@ def parser() -> ArgumentParser:
         action="store_const",
         const="json",
         help=_("print one JSON object, numbers for widths and spacing, else strings"),
+    )
+    form.add_argument(
+        "--deno",
+        dest="form",
+        action="store_const",
+        const="deno",
+        help=_("print the path of mod.ts of the Deno package @mmit/clitheme"),
     )
     for command in commands.choices.values():
         translate_standard_texts(command, _("arguments"))

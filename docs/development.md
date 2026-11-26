@@ -29,7 +29,8 @@ farblos.
 Python 3.11 oder neuer; `make setup` nimmt `python3.14`, ein anderer
 Interpreter geht mit `PYTHON_BOOTSTRAP=…`. Ein älterer Interpreter und eine
 `.venv` mit älterem Python brechen ab und nennen die verlangte Version.
-Einzige Laufzeitabhängigkeit ist rich.
+Einzige Laufzeitabhängigkeit ist rich. Für das Deno-Paket braucht es Deno 2;
+ohne `deno` überspringen Tests und Lint es.
 
 Einmal je Rechner braucht es DevTools (`devtools`), den Starter:
 `pipx install git+https://github.com/MikeMitterer/python-devtools.git@<tag>`
@@ -152,6 +153,14 @@ und schreiben nie die Konfiguration und den Cache des Rechners.
 eigenen Katalogordner; die deutschen Texte prüfen sie mit einer `.mo`, die sie
 selbst aus der `.po` übersetzen, nie mit der aus `make setup`.
 
+Das Deno-Paket in `src/cli_theme/deno/` hat eigene Tests (Task `test` in
+seiner `deno.json`); `tests/test_deno.py` startet sie mit dem `clitheme` der `.venv` und
+prüft den Weg einer App über `clitheme export --deno`, `make lint` prüft
+Format und Lint. Ohne `deno` fallen beide Prüfungen weg, `make lint` meldet
+das. Die erwarteten Hilfen in `mod_test.ts` stammen aus `changelog --help`
+und dem `HelpFormatter` von ProjectTools; wie sie entstanden sind, steht
+dort über den Texten.
+
 Die Hilfe von `ArgumentParser` greift in argparse ein, und argparse ändert
 sich von Version zu Version. Ein Test startet deshalb eine Beispiel-App mit
 jedem vorhandenen `python3.11` bis `python3.15` und vergleicht die Ausgabe mit
@@ -200,6 +209,7 @@ weiterer baut ein Wheel und vergleicht dessen `.mo` mit der `.po`.
 | `src/cli_theme/locales/` | Übersetzungen (`.po`), dazu die `.mo` aus `make setup` |
 | `setup.py` | Paketbau: übersetzt die Kataloge in den Build-Ordner |
 | `src/cli_theme/templates/` | Vorlagen der neun Themes |
+| `src/cli_theme/deno/` | Deno-Paket `@mmit/clitheme` (aus ProjectTools übernommen): `mod.ts` mit `Theme`, `help.ts` mit der `--help` wie bei changelog, Tests in `mod_test.ts`; ins Wheel kommen `mod.ts`, `help.ts` und `deno.json` |
 | `tests/` | Tests über die echte CLI und die Bibliothek |
 
 Alle Vorlagen haben denselben Aufbau wie `classic.theme` und unterscheiden
