@@ -195,5 +195,6 @@ KNOWN_SKILL_NAMES=(
     "clitheme --make|Option von clitheme export; docs-check kennt nur Befehle aus einem Wort (ProjectTools T-97), tests/test_skill.py prüft sie gegen clitheme export --help"
     "clitheme --json|Option von clitheme export; docs-check kennt nur Befehle aus einem Wort (ProjectTools T-97), tests/test_skill.py prüft sie gegen clitheme export --help"
     "clitheme --deno|Option von clitheme export; docs-check kennt nur Befehle aus einem Wort (ProjectTools T-97), tests/test_skill.py prüft sie gegen clitheme export --help"
+    "@mmit/clitheme|Name des Deno-Pakets aus src/cli_theme/deno/deno.json, kein Pfad im Repo; tests/test_skill.py prüft die genannten Namen gegen mod.ts"
     "cli_theme|Python-Paket, keine Bash-Bibliothek (ProjectTools T-97); tests/test_skill.py prüft die Namen gegen cli_theme.__all__"
 )
