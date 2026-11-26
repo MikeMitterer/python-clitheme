@@ -335,11 +335,15 @@ derselben Ausgabe mit: `Theme.load()` liest das Theme über
 ProjectTools. Ohne Terminal, mit `NO_COLOR` oder ohne Theme-Datei kommen
 die Zeilen ohne Escape-Folgen und mit denselben Abständen.
 `clitheme export --deno` gibt den Pfad von `mod.ts` der installierten
-Version aus; eine Import-Map lenkt den Namen darauf, ohne Netz und ohne
+Version aus; eine Import-Map lenkt den Namen als Datei-URL darauf, damit
+Zeichen wie `#` oder Leerzeichen im Pfad dazugehören, ohne Netz und ohne
 Release:
 
 ```sh
-printf '{"imports": {"@mmit/clitheme": "%s"}}\n' "$(clitheme export --deno)" > imports.json
+deno eval 'import { pathToFileURL } from "node:url";
+  const url = pathToFileURL(Deno.args[0]).href;
+  console.log(JSON.stringify({ imports: { "@mmit/clitheme": url } }));' \
+  "$(clitheme export --deno)" > imports.json
 deno run --allow-run=clitheme --import-map=imports.json app.ts
 ```
 

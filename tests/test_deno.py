@@ -2,66 +2,84 @@
 mod.ts über clitheme export --deno. Ohne deno übersprungen."""
 
 import os
+import re
+import shlex
 import shutil
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
 
-PACKAGE = Path(__file__).resolve().parents[1] / "src" / "cli_theme" / "deno"
+ROOT = Path(__file__).resolve().parents[1]
+PACKAGE = ROOT / "src" / "cli_theme" / "deno"
 DENO = shutil.which("deno")
 pytestmark = pytest.mark.skipif(DENO is None, reason="deno fehlt")
 
-APP = """\
-import { Theme } from "@mmit/clitheme";
 
-const theme = Theme.load();
-console.log(theme.help({
-  usage: "app [-h]",
-  sections: [{ title: "Options", items: [{ names: ["-h", "--help"], help: "Show this help." }] }],
-}));
-"""
-
-
-def deno(sandbox, *args: str, cwd: Path) -> subprocess.CompletedProcess:
-    """deno mit clitheme der Test-venv vorn im PATH und eigenem DENO_DIR in der Sandbox."""
-    env = dict(
+def environment(sandbox, path: Path) -> dict[str, str]:
+    """Umgebung der Sandbox mit path vorn im PATH und eigenem DENO_DIR."""
+    return dict(
         sandbox.env,
         DENO_DIR=str(sandbox.root / "deno"),
-        PATH=f"{Path(sys.executable).parent}{os.pathsep}{os.environ['PATH']}",
-    )
-    return subprocess.run(
-        [DENO, *args], cwd=cwd, env=env, capture_output=True, text=True, check=False, timeout=120
+        PATH=f"{path}{os.pathsep}{os.environ['PATH']}",
     )
 
 
 def test_package_tests_pass(sandbox):
     """Die übernommenen und neuen Tests des Pakets laufen grün, mit dem clitheme der Tests."""
-    result = deno(sandbox, "task", "test", cwd=PACKAGE)
+    result = subprocess.run(
+        [DENO, "task", "test"],
+        cwd=PACKAGE,
+        env=environment(sandbox, sandbox.command.parent),
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-def test_export_deno_names_mod_ts_that_an_app_imports_offline(sandbox):
-    """clitheme export --deno nennt mod.ts dieser Installation; eine App bindet es über eine
-    Import-Map ein und läuft ohne Netz (--no-remote) mit der Hilfe im Theme, in der Pipe ohne
+def readme_example(name: str) -> tuple[str, str]:
+    """Shell-Befehle und App aus dem Abschnitt zum Deno-Paket eines README."""
+    part = (ROOT / name).read_text(encoding="utf-8").split("`@mmit/clitheme`:**")[1]
+    shell = re.search(r"```sh\n(.*?)```", part, re.S)[1]
+    return shell, re.search(r"```typescript\n(.*?)```", part, re.S)[1]
+
+
+@pytest.mark.parametrize("readme", ["README.md", "README.de.md"])
+def test_readme_example_imports_mod_ts_named_by_export_deno(sandbox, readme):
+    """clitheme export --deno nennt mod.ts dieser Installation. Das README-Beispiel bindet es
+    über eine Import-Map ein, auch aus einem Installationsordner mit #, Leerzeichen,
+    Anführungszeichen und %; die App gibt die Hilfe im Theme aus, in der Pipe ohne
     Escape-Folgen."""
-    path = Path(sandbox.run("export", "--deno").stdout.strip())
-    assert path == PACKAGE / "mod.ts"
-    app = sandbox.root / "app"
-    app.mkdir()
-    (app / "app.ts").write_text(APP, encoding="utf-8")
-    (app / "imports.json").write_text(f'{{"imports": {{"@mmit/clitheme": "{path}"}}}}')
-    result = deno(
-        sandbox,
-        "run",
-        "--no-remote",
-        "--allow-run=clitheme",
-        "--import-map=imports.json",
-        "app.ts",
-        cwd=app,
+    assert Path(sandbox.run("export", "--deno").stdout.strip()) == PACKAGE / "mod.ts"
+    install = sandbox.root / 'install #1 "q" %20'
+    install.mkdir()
+    for name in ("mod.ts", "help.ts"):
+        shutil.copy2(PACKAGE / name, install / name)
+    # clitheme der Tests; nur --deno nennt die Kopie im Ordner mit Sonderzeichen.
+    wrapper = sandbox.root / "bin" / "clitheme"
+    wrapper.parent.mkdir()
+    module = shlex.quote(str(install / "mod.ts"))
+    wrapper.write_text(
+        f'#!/bin/sh\n[ "$2" = --deno ] && {{ printf "%s\\n" {module}; exit 0; }}\n'
+        f'exec {shlex.quote(str(sandbox.command))} "$@"\n'
+    )
+    wrapper.chmod(0o755)
+    shell, app = readme_example(readme)
+    folder = sandbox.root / "app"
+    folder.mkdir()
+    (folder / "app.ts").write_text(app, encoding="utf-8")
+    result = subprocess.run(
+        ["bash", "-euc", shell],
+        cwd=folder,
+        env=environment(sandbox, wrapper.parent),
+        capture_output=True,
+        text=True,
+        timeout=120,
     )
     assert result.returncode == 0, result.stderr
     assert result.stdout == (
-        "\nusage: app [-h]\n\n  Options:\n       -h | --help            Show this help.\n\n"
+        "\nusage: app [-o OUTPUT] [-h]\n\n  Options:\n"
+        "       -o | --output OUTPUT   Output file.\n"
+        "       -h | --help            Show this help and exit.\n\n"
     )

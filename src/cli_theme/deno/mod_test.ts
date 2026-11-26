@@ -376,6 +376,39 @@ Generate a changelog from release tags.
 
 `;
 
+// changelog --help mit WIDTH=0 im Theme: Beschreibungen in 20 Zeichen, die von argparse
+// umbrochene Aufrufzeile kommt fertig über usage.
+const CHANGELOG_ZERO = `
+usage: changelog
+       (-g |
+       -n |
+       -c)
+       [-o OUTPUT]
+       [-h]
+
+Generate a changelog from release tags.
+
+  Options:
+       -g | --generate        Write the changelog
+                              without committing.
+       -n | --dry-run         Print a preview
+                              without writing a
+                              file.
+       -c | --commit          Write and commit the
+                              changelog without
+                              pushing.
+       -o | --output OUTPUT   Output file inside
+                              the current
+                              repository.
+       -h | --help            Show this help and
+                              exit.
+
+  Examples:
+       python3 changelog.py --dry-run
+       python3 changelog.py --generate
+
+`;
+
 /** Was console.log(theme.help(spec)) ausgibt. */
 function printed(theme: Theme, spec: HelpSpec): string {
   return `${theme.help(spec)}\n`;
@@ -385,6 +418,11 @@ Deno.test("Hilfe ohne Farben wie changelog --help, umbrochen nach THEME_WIDTH_HE
   const theme = new Theme(THEME_NARROW, false);
   assertEquals(printed(theme, CHANGELOG_SPEC), CHANGELOG_NARROW);
   assertEquals(printed(theme, SAMPLE_SPEC), SAMPLE_NARROW);
+  const usage = "changelog\n       (-g |\n       -n |\n       -c)\n       [-o OUTPUT]\n       [-h]";
+  assertEquals(
+    printed(new Theme({ ...CLASSIC, THEME_WIDTH_HELP: 0 }, false), { ...CHANGELOG_SPEC, usage }),
+    CHANGELOG_ZERO,
+  );
 });
 
 Deno.test("Hilfe in Farben wie der HelpFormatter von changelog", () => {

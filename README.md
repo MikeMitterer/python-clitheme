@@ -326,10 +326,14 @@ and has `heading`, `row`, `value`, `status`, `hint` and `help` for a
 terminal, with `NO_COLOR` or without a theme file the lines come without
 escape sequences and with the same spacing. `clitheme export --deno` prints
 the path of `mod.ts` in the installed version; an import map points the
-name at it, without network and without a release:
+name at it as a file URL, so characters such as `#` or spaces in the path
+stay part of it, without network and without a release:
 
 ```sh
-printf '{"imports": {"@mmit/clitheme": "%s"}}\n' "$(clitheme export --deno)" > imports.json
+deno eval 'import { pathToFileURL } from "node:url";
+  const url = pathToFileURL(Deno.args[0]).href;
+  console.log(JSON.stringify({ imports: { "@mmit/clitheme": url } }));' \
+  "$(clitheme export --deno)" > imports.json
 deno run --allow-run=clitheme --import-map=imports.json app.ts
 ```
 

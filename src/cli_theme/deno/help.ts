@@ -27,7 +27,11 @@ export interface HelpSection {
 }
 
 export interface HelpSpec {
-  /** Aufruf ohne „usage: “, etwa `changelog (-g | -n | -c) [-o OUTPUT] [-h]`. */
+  /**
+   * Aufruf ohne „usage: “, etwa `changelog (-g | -n | -c) [-o OUTPUT] [-h]`. Steht wörtlich da,
+   * ohne Umbruch: argparse bricht seine selbst erzeugte Aufrufzeile um, hier kommt sie fertig,
+   * mehrzeilig mit eingerückten Folgezeilen.
+   */
   usage?: string;
   /** Text unter der Aufrufzeile; mehrzeilig wie der Schlusstext. */
   description?: string;
@@ -111,8 +115,9 @@ function item(theme: Theme, entry: HelpItem): string {
   const values = theme.values;
   const gap = Math.max(1, Number(values.THEME_COLUMN_GAP) || 0);
   const column = values.THEME_INDENT_TARGET.length + Number(values.THEME_WIDTH_TARGET) + gap;
-  // Wie changelog nicht nach dem Terminal, auch in Pipes; 0 (ganze Breite) wie lineWidth.
-  const width = Math.max(20, (Number(values.THEME_WIDTH_HELP) || 120) - column);
+  // Wie der HelpFormatter von changelog: nach THEME_WIDTH_HELP, nicht nach dem Terminal, auch
+  // in Pipes; mindestens 20 Zeichen, so auch bei WIDTH=0.
+  const width = Math.max(20, (Number(values.THEME_WIDTH_HELP) || 0) - column);
   const [first = "", ...rest] = wrapText(entry.help ?? "", width);
   return [
     theme.row(label(entry), first),
