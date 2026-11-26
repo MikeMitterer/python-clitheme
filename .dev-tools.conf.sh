@@ -5,10 +5,10 @@
 # kann sie sourcen. Deshalb NAME=wert ohne Anführungszeichen und ohne Leerzeichen um das =.
 # shellcheck disable=SC2034  # vom Makefile gelesen
 
-# DevTools selbst (build-check ab v0.8.0): Das Makefile ruft das einmal je Rechner installierte
-# devtools auf (Starter); weicht dessen Version von DEVTOOLS_TAG ab, gibt es an diesen Tag aus
-# DEVTOOLS_SOURCE weiter.
-DEVTOOLS_TAG=v0.10.0+261125.1148.45c77
+# DevTools selbst (build-check ab v0.8.0; kaputte Venvs in .tools/ baut install ab v0.13.0 neu,
+# T-65): Das Makefile ruft das einmal je Rechner installierte devtools auf (Starter); weicht
+# dessen Version von DEVTOOLS_TAG ab, gibt es an diesen Tag aus DEVTOOLS_SOURCE weiter.
+DEVTOOLS_TAG=v0.13.0+261126.2007.62d3a
 DEVTOOLS_SOURCE=git+https://github.com/MikeMitterer/python-devtools.git
 
 # ProjectTools (docs-check, repo-status, changelog, repo-info; tag-version ab v0.7.0, SKILLS in
@@ -20,9 +20,9 @@ PROJECTTOOLS_TAG=v0.15.1+261124.2015.acbac
 PROJECTTOOLS_SOURCE=git+https://github.com/MikeMitterer/bash-ProjectTools.git
 
 # BashLib (make.lib.sh für help, info, hints, version und tags ab v0.8.0; tag-version verlangt
-# ab v0.3.0). Wer BashLib selbst ändert, installiert die Arbeitskopie mit pipx install -e; dann
-# gilt die Version dort.
+# ab v0.3.0; findPythonFor für den Interpreter der .venv ab v0.18.0, T-65). Wer BashLib selbst
+# ändert, installiert die Arbeitskopie mit pipx install -e; dann gilt die Version dort.
 BASHLIB_PACKAGE=mmit-bashlib
 BASHLIB_LABEL=BashLib
-BASHLIB_TAG=v0.13.0+261110.1712.e9cc5
+BASHLIB_TAG=v0.18.0+261126.1918.612e2
 BASHLIB_SOURCE=git+https://github.com/MikeMitterer/bash-lib.git
