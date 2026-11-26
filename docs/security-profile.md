@@ -116,3 +116,11 @@ der verlinkten `.venv` und dem Code aus `src` dieser Kopie. Ausgelöst wird
 das vom Entwickler bzw. von jedem Commit. Es gilt dasselbe Vertrauen wie für
 das Makefile und `.docs-check.conf.sh`, die make bzw. docs-check ohnehin
 ausführen.
+
+`make setup`, `make install` und die Prüfungen (über `require-setup`)
+entfernen die `.venv` des Checkouts, wenn ihr Interpreter nicht mehr startet,
+und bauen sie neu (T-65). Gelöscht wird nur der feste Ordner `.venv` im
+Checkout; `VENV` lässt sich beim Aufruf nicht auf einen anderen Ordner lenken.
+Den Interpreter für den Neubau wählt `findPythonFor` aus BashLib unter den
+Interpretern im `PATH`, oder er kommt aus `PYTHON_BOOTSTRAP`; beides gilt wie
+der übrige `PATH` des Entwicklers als vertrauenswürdig.
