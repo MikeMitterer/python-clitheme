@@ -406,11 +406,13 @@ Server-Targets) aus den Makefiles; Beschreibungen stehen da, wie sie sind.
 jede Rezeptzeile:
 
 ```makefile
+SHELL := bash
+export PROJECT_NAME := $(notdir $(CURDIR))
 export CLI_LIBS := $(shell clilib-path)
 export HELP_FILES = $(value MAKEFILE_LIST)
 help info hints: export BASH_ENV := $${CLI_LIBS}/make.lib.sh
 
-help:
+help: ## Show this help
 	@showMakeTargets "$${PROJECT_NAME}" $${HELP_FILES}
 ```
 

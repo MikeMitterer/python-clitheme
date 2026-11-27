@@ -396,11 +396,13 @@ from the Makefiles; descriptions appear as they are. `make info` and
 into every recipe line:
 
 ```makefile
+SHELL := bash
+export PROJECT_NAME := $(notdir $(CURDIR))
 export CLI_LIBS := $(shell clilib-path)
 export HELP_FILES = $(value MAKEFILE_LIST)
 help info hints: export BASH_ENV := $${CLI_LIBS}/make.lib.sh
 
-help:
+help: ## Show this help
 	@showMakeTargets "$${PROJECT_NAME}" $${HELP_FILES}
 ```
 
