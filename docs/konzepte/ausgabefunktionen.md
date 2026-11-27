@@ -268,6 +268,11 @@ außerhalb eines Projekts (BashTools) brauchen ein installiertes clitheme im
    eigene `themeEscape`-Aufrufe streichen, `CLITHEME_TAG` eintragen. Eine
    eigene `$(STATUS)`-Zeile bindet `cli.lib.sh` über `clilib-path` ein.
 
+Die neun Tickets aus Schritt 2 und 4 sind am 2026-11-27 im Auftrag des
+Menschen ergänzt: Startbedingung (nach T-70 und T-72 samt Release, die
+Projekte zusätzlich nach bashlib:T-96), Verweis auf dieses Konzept und die
+Zusatzschritte als weitere Akzeptanzkriterien.
+
 Schritt 4 braucht keine zweite Umstellung: Nach Schritt 1 und 2 laufen alle
 Projekte unverändert weiter, weil Namen und Ausgabe gleich bleiben.
 
