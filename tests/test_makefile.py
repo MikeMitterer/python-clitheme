@@ -113,13 +113,14 @@ def fake_commands(folder: Path, devtools: bool = True, installed: str = "") -> P
     """pipx- und devtools-Ersatz in folder/fake-bin; jeder Aufruf hängt seine Argumente an
     folder/<name>-calls an. devtools exec -- … führt den Befehl aus, pipx list --short gibt
     installed aus, und pipx install git+…python-devtools… legt devtools an. devtools --project
-    tstamp ZIEL legt nur den Stempel an, ohne Eintrag: Das Makefile ruft es bei jedem Einlesen."""
+    tstamp ZIEL legt nur einen fehlenden Stempel an, ohne Eintrag: Das Makefile ruft es bei jedem
+    Einlesen, und wie beim echten tstamp bleibt ein vorhandener unberührt."""
     bin_dir = folder / "fake-bin"
     bin_dir.mkdir()
     devtools_script = folder / "devtools-script"
     devtools_script.write_text(
         '#!/bin/sh\nif [ "$1 $2" = "--project tstamp" ]; then\n'
-        '  /bin/mkdir -p "${3%/*}" && : > "$3"; exit\nfi\n'
+        '  [ -e "$3" ] || { /bin/mkdir -p "${3%/*}" && : > "$3"; }; exit\nfi\n'
         f"printf '%s\\n' \"$@\" ::end >> '{folder / 'devtools-calls'}'\n"
         'shift 2\nexec "$@"\n'
     )
@@ -159,6 +160,15 @@ def run_make(checkout: Path, target: str, env: dict[str, str]) -> subprocess.Com
     )
 
 
+def set_up_venv(checkout: Path) -> None:
+    """Eine eingerichtete .venv wie nach make setup: bin/python ist der Interpreter der Tests,
+    die Stempel sind aktuell. So richtet make install nichts ein."""
+    (checkout / ".venv" / "bin").mkdir(parents=True)
+    (checkout / ".venv" / "bin" / "python").symlink_to(sys.executable)
+    (checkout / ".venv" / ".dependencies").touch()
+    (checkout / ".venv" / ".installed").touch()
+
+
 def test_install_runs_pipx_through_devtools_exec_with_absolute_path(tmp_path):
     """make install ruft über devtools exec (Zuordnung der lokalen Repos) pipx install --force -e
     mit dem absoluten Checkout-Pfad, auch wenn er Leerzeichen, Apostroph und $(…) enthält."""
@@ -166,6 +176,7 @@ def test_install_runs_pipx_through_devtools_exec_with_absolute_path(tmp_path):
     checkout.mkdir()
     for name in ("Makefile", ".dev-tools.conf.sh"):
         shutil.copy(ROOT / name, checkout / name)
+    set_up_venv(checkout)
     env = isolated_env(tmp_path)
     env["PATH"] = f"{fake_commands(tmp_path)}{os.pathsep}{env['PATH']}"
     result = run_make(checkout, "install", env)
@@ -183,6 +194,7 @@ def test_install_without_devtools_installs_starter_first(tmp_path):
     checkout.mkdir()
     for name in ("Makefile", ".dev-tools.conf.sh"):
         shutil.copy(ROOT / name, checkout / name)
+    set_up_venv(checkout)
     config = (ROOT / ".dev-tools.conf.sh").read_text()
     source = re.search(r"(?m)^DEVTOOLS_SOURCE=(.*)$", config).group(1)
     tag = re.search(r"(?m)^DEVTOOLS_TAG=(.*)$", config).group(1)
@@ -332,20 +344,12 @@ def test_setup_with_too_old_python_names_the_minimum(tmp_path):
     assert calls(tmp_path / "pipx-calls") == []
 
 
-def test_fresh_checkout_sets_up_instead_of_aborting(tmp_path):
-    """Im frischen Checkout ohne .tools/ und ohne BASH_LIBS richten require-setup (vor check,
-    test, lint), version (wie tags) und require-tools (wie precheck vor tag-*) über make setup
-    ein, statt abzubrechen; genau einmal, solange die Einrichtung aktuell ist. Reicht setup
-    nicht, bricht require-tools mit dem Grund von devtools ab. Der devtools-Ersatz legt bei
-    install ein bashlib-path an, das auf die BashLib dieses Checkouts zeigt, und installiert
-    sonst nichts; check meldet ein Werkzeug als fehlend ohne .tools/ oder mit TOO_OLD; den
-    Abhängigkeitsstempel legt er wie tstamp nur an, wenn er fehlt."""
-    checkout = scratch_repo(tmp_path, own_theme=False)
-    (checkout / "VERSION").write_text("1.2.3\n")
-    (checkout / ".venv" / "bin").mkdir(parents=True)
-    (checkout / ".venv" / "bin" / "python").symlink_to(sys.executable)
-    installs = tmp_path / "installs"
-    bin_dir = tmp_path / "fake-bin"
+def setup_env(folder: Path, installs: Path) -> dict[str, str]:
+    """Umgebung ohne BASH_LIBS mit einem devtools-Ersatz für setup: install hängt eine Zeile an
+    installs und legt ein bashlib-path an, das auf die BashLib dieses Checkouts zeigt, sonst
+    nichts; check meldet ein Werkzeug als fehlend ohne .tools/ oder mit TOO_OLD; tstamp legt den
+    Abhängigkeitsstempel nur an, wenn er fehlt; exec (pip in der .venv) tut nichts."""
+    bin_dir = folder / "fake-bin"
     bin_dir.mkdir()
     (bin_dir / "devtools").write_text(
         "#!/bin/sh\n"
@@ -359,10 +363,24 @@ def test_fresh_checkout_sets_up_instead_of_aborting(tmp_path):
         "esac\n"
     )
     (bin_dir / "devtools").chmod(0o755)
-    env = isolated_env(tmp_path)
+    env = isolated_env(folder)
     env.pop("BASH_LIBS")
     env["NO_COLOR"] = "1"
     env["PATH"] = f"{bin_dir}{os.pathsep}{env['PATH']}"
+    return env
+
+
+def test_fresh_checkout_sets_up_instead_of_aborting(tmp_path):
+    """Im frischen Checkout ohne .tools/ und ohne BASH_LIBS richten require-setup (vor check,
+    test, lint), version (wie tags) und require-tools (wie precheck vor tag-*) über make setup
+    ein, statt abzubrechen; genau einmal, solange die Einrichtung aktuell ist. Reicht setup
+    nicht, bricht require-tools mit dem Grund von devtools ab (devtools-Ersatz: setup_env)."""
+    checkout = scratch_repo(tmp_path, own_theme=False)
+    (checkout / "VERSION").write_text("1.2.3\n")
+    (checkout / ".venv" / "bin").mkdir(parents=True)
+    (checkout / ".venv" / "bin" / "python").symlink_to(sys.executable)
+    installs = tmp_path / "installs"
+    env = setup_env(tmp_path, installs)
 
     def make(target: str, expected_installs: int, returncode: int = 0) -> str:
         result = run_make(checkout, target, env)
@@ -383,6 +401,30 @@ def test_fresh_checkout_sets_up_instead_of_aborting(tmp_path):
     make("require-tools", 3)
     env["TOO_OLD"] = "v99.0.0"
     assert "projecttools zu alt: pipx install projecttools@v99.0.0" in make("require-tools", 4, 2)
+
+
+@pytest.mark.parametrize("damage", ["toter Link", "fehlender Interpreter"])
+def test_dead_venv_is_rebuilt_although_stamps_are_current(tmp_path, damage):
+    """Startet .venv/bin/python nicht mehr (toter Link nach einem Python-Wechsel durch Homebrew
+    oder fehlender Interpreter), während .installed jünger ist als die Abhängigkeiten, bauen
+    setup (worktree_setup von agent-lessons) und require-setup (vor check, test, lint) die .venv
+    in einem Aufruf neu; danach gilt die Einrichtung als aktuell."""
+    checkout = scratch_repo(tmp_path, own_theme=False)
+    shutil.copy(ROOT / "pyproject.toml", checkout / "pyproject.toml")
+    env = setup_env(tmp_path, tmp_path / "installs")
+    python = checkout / ".venv" / "bin" / "python"
+    current = [shutil.which("make"), "-q", "-C", str(checkout), ".venv/.installed"]
+
+    assert run_make(checkout, "setup", env).returncode == 0
+    for target in ("setup", "require-setup"):
+        assert subprocess.run(current, env=env, check=False).returncode == 0, target
+        python.unlink()
+        if damage == "toter Link":
+            python.symlink_to(tmp_path / "python@3.99" / "bin" / "python3.99")
+        result = run_make(checkout, target, env)
+        assert result.returncode == 0, (target, result.stdout + result.stderr)
+        assert subprocess.run([python, "-c", ""], check=False).returncode == 0, target
+        assert subprocess.run(current, env=env, check=False).returncode == 0, target
 
 
 @pytest.mark.skipif(shutil.which("pipx") is None, reason="pipx fehlt")

@@ -116,3 +116,15 @@ der verlinkten `.venv` und dem Code aus `src` dieser Kopie. Ausgelöst wird
 das vom Entwickler bzw. von jedem Commit. Es gilt dasselbe Vertrauen wie für
 das Makefile und `.docs-check.conf.sh`, die make bzw. docs-check ohnehin
 ausführen.
+
+`make setup`, `make install` und die Prüfungen (über `require-setup`)
+entfernen die `.venv` des Checkouts mit `rm -rf` und legen sie neu an, wenn
+ihr Interpreter nicht mehr startet oder `.venv` ein Link ist (T-65). Gelöscht
+wird nur der feste Ordner `.venv` im Checkout; `VENV` lässt sich beim Aufruf
+nicht auf einen anderen Ordner lenken. Ist `.venv` ein Link, entfernt `rm -rf`
+nur den Link, nie sein Ziel. Bewusst hingenommen: Beim Einlesen schreibt
+`devtools tstamp` den kleinen Stempel `.venv/.dependencies` auch durch einen
+solchen Link, so wie im pre-commit-Hook in die verlinkte `.venv` des
+Checkouts. Den Interpreter für den Neubau nimmt make aus `PYTHON_BOOTSTRAP`
+oder als `python3` aus dem `PATH`; beides gilt wie der übrige `PATH` des
+Entwicklers als vertrauenswürdig.
