@@ -227,7 +227,7 @@ weiterer baut ein Wheel und vergleicht dessen `.mo` mit der `.po`.
 | `src/cli_theme/locales/` | Übersetzungen (`.po`), dazu die `.mo` aus `make setup` |
 | `setup.py` | Paketbau: übersetzt die Kataloge in den Build-Ordner |
 | `src/cli_theme/templates/` | Vorlagen der neun Themes |
-| `src/cli_theme/bash/cli.lib.sh` | Bash-Lib für die Ausgabe im Theme, übernommen aus `cli.lib.sh` von BashLib (v0.19.0), ohne BashLib; kommt ins Wheel |
+| `src/cli_theme/bash/cli.lib.sh` | Bash-Lib für die Ausgabe im Theme, übernommen aus `cli.lib.sh` von BashLib (v0.19.0), ohne BashLib; Text wörtlich, nur Farbfolgen wirken ([Konzept](konzepte/ausgabefunktionen.md)); kommt ins Wheel |
 | `bin/clilib-path` | Befehl, der den Ordner von `cli.lib.sh` nennt (nach `bashlib-path` von BashLib), reines Bash; `script-files` in `pyproject.toml` |
 | `src/cli_theme/deno/` | Deno-Paket `@mmit/clitheme` (aus ProjectTools übernommen): `mod.ts` mit `Theme`, `help.ts` mit der `--help` wie bei changelog, Tests in `mod_test.ts`; ins Wheel kommen `mod.ts`, `help.ts` und `deno.json` |
 | `tests/` | Tests über die echte CLI und die Bibliothek |

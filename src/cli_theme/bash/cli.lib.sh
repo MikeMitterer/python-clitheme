@@ -18,12 +18,12 @@ __CLITHEME_CLI_LIB__="cli.lib.sh"
 #------------------------------------------------------------------------------
 # Ausgabe im CLI-Theme: Farben und Abstände von clitheme (clitheme export), die
 # Bausteine (themeStyle, themeLine, themeAccent, …) und die Helfer für Hilfe,
-# Werte, Hinweise und Statuszeilen (printTheme…, usageLine, showMenu).
+# Werte, Hinweise und Statuszeilen (printTheme…, usageLine).
 #
-# Übernommen aus BashLib src/cli.lib.sh (v0.19.0), mit denselben Funktionen und
-# derselben Ausgabe, aber ohne BashLib: keine BashLib-Datei wird eingebunden. Aus der
-# Palette braucht die Lib nur „Farbe aus“ (C_OFF) und die Standardfarben von showMenu;
-# eine geladene Palette von BashLib geht dort vor.
+# Übernommen aus BashLib src/cli.lib.sh (v0.19.0), ohne BashLib: keine BashLib-Datei wird
+# eingebunden; aus der Palette braucht die Lib nur „Farbe aus“ (C_OFF). Anders als dort
+# (Konzept docs/konzepte/ausgabefunktionen.md): Die Helfer geben Text wörtlich aus und setzen
+# nur Farbfolgen um (themeDecode), themeEscape ist ohne Wirkung, showMenu entfällt.
 #
 # Einbinden (clilib-path nennt das Verzeichnis dieser Datei, wie bashlib-path bei BashLib):
 #     CLI_LIBS="${CLI_LIBS:-$(clilib-path)}"
@@ -56,7 +56,7 @@ THEME_FALLBACK_WIDTH_TARGET=21 THEME_FALLBACK_COLUMN_GAP=2 THEME_FALLBACK_GROUP_
 # Installationsweg von CLITheme für den Hinweis ohne clitheme
 THEME_CLITHEME_INSTALL="pipx install git+https://github.com/MikeMitterer/python-clitheme.git"
 
-# Farbe aus, wie NC aus BashLib colors.lib.sh: Escape-Text, umgesetzt mit printf %b bzw. echo -e
+# Farbe aus, wie NC aus BashLib colors.lib.sh: Escape-Text, umgesetzt von themeDecode bzw. echo -e
 # shellcheck disable=SC2034  # von einbindenden Skripten verwendet
 C_OFF='\x1B[0m'
 
@@ -151,7 +151,7 @@ themeLoad() {
         # Installiert, aber gescheitert: der Aufruf zeigt den Grund.
         THEME_NOTICE="clitheme export gescheitert, Ausgabe ohne Farben"$'\n'"clitheme export --bash"
     fi
-    # Escape-Bytes als Escape-Text wie die Palette: themeStyle setzt sie mit %b um.
+    # Escape-Bytes als Escape-Text wie die Palette: themeStyle setzt sie um (themeDecode).
     # Ersatz über eine Variable, damit der Escape-Text wörtlich bleibt.
     for _name in GROUP TARGET DESC VALUE HINT ACCENT SUCCESS WARNING DANGER SERVER; do
         _name="THEME_COLOR_${_name}"
@@ -174,22 +174,38 @@ themeNotice() {
     THEME_NOTICE=""
 }
 
-# Nur neue Theme-Helfer berücksichtigen TTY/NO_COLOR. Alte ANSI-Konstanten
-# bleiben unverändert, auch für bestehende printf-%b-/echo-e-Aufrufer.
+# Text in einer Farbe: am Terminal mit Farbe, sonst (Pipe, NO_COLOR, TERM=dumb) ohne. Der Text
+# erscheint wörtlich; nur Farbfolgen als Escape-Text darin wirken (themeDecode).
 themeStyle() {
     local -r _STYLE_TEXT="${1}" _COLOR="${2}"
     if [[ -t 1 && -z ${NO_COLOR+x} && ${TERM:-} != dumb && -n ${_COLOR} ]]; then
-        printf '%b%b%b' "${_COLOR}" "${_STYLE_TEXT}" "${C_OFF}"
+        themeDecode "${_COLOR}${_STYLE_TEXT}${C_OFF}"
     else
         themePlain "${_STYLE_TEXT}"
     fi
 }
 
-# Vorhandene Farbfragmente in usageLine-Texten bleiben am Terminal nutzbar.
-# Für Pipe/NO_COLOR ANSI-Codes erst decodieren und dann entfernen.
+# Setzt nur Farbfolgen um, die als Escape-Text dastehen (\x1B[…m, \033[…m, \e[…m), etwa aus
+# themeAccent, THEME_COLOR_* oder einer Palette wie ${YELLOW}…${NC}. Jeder andere Text erscheint
+# wörtlich, auch jeder andere Backslash und jede andere Steuerfolge als Text: Werte von außen
+# (Pfade, Meldungen) brauchen keinen Schutz.
+#
+# $1 Text
+themeDecode() {
+    local _rest="${1}" _result=""
+    local -r _SGR_TEXT='\\(x1[Bb]|033|[eE])\[([0-9;]*)m'
+    while [[ ${_rest} =~ ${_SGR_TEXT} ]]; do
+        _result+="${_rest%%"${BASH_REMATCH[0]}"*}"$'\033'"[${BASH_REMATCH[2]}m"
+        _rest="${_rest#*"${BASH_REMATCH[0]}"}"
+    done
+    printf '%s' "${_result}${_rest}"
+}
+
+# Text ohne Farben, für Pipe, NO_COLOR und TERM=dumb: Farbfolgen entfernt, als Escape-Text wie
+# als Bytes; alles andere bleibt wörtlich.
 themePlain() {
     local _PLAIN_TEXT
-    _PLAIN_TEXT=$(printf '%b' "${1}")
+    _PLAIN_TEXT=$(themeDecode "${1}")
     local -r _ANSI_PATTERN=$'\033''\[[0-9;]*m'
     while [[ ${_PLAIN_TEXT} =~ ${_ANSI_PATTERN} ]]; do
         _PLAIN_TEXT=${_PLAIN_TEXT//"${BASH_REMATCH[0]}"/}
@@ -245,20 +261,13 @@ themeHeading() {
     printf '\n'
 }
 
-# Verdoppelt Backslashes, damit Text von außen (Pfade, Werte, Hinweise) über die
-# Theme-Helfer wörtlich erscheint; die geben mit printf %b aus.
-#
-# Usage:
-#     printThemeValue "Pfad" "$(themeEscape "${path}")"
+# Veraltet, ohne Wirkung: gibt den Text unverändert zurück. Früher mussten Werte von außen vor
+# den Theme-Helfern geschützt werden; die geben Text jetzt selbst wörtlich aus (themeDecode).
+# Bleibt, damit bestehende Aufrufe weiterlaufen.
 #
 # $1 Text
 themeEscape() {
-    local _rest="${1}" _result=""
-    while [[ ${_rest} == *\\* ]]; do
-        _result+="${_rest%%\\*}\\\\"
-        _rest="${_rest#*\\}"
-    done
-    printf '%s' "${_result}${_rest}"
+    printf '%s' "${1}"
 }
 
 # Theme-Ausgabe für alle Skripte. Farben und Abstände kommen von clitheme (oben).
@@ -413,89 +422,4 @@ usageLine() {
     _OPTIONS_COL="${_OPTIONS_COL%"${_OPTIONS_COL##*[![:space:]]}"}"
     _DESCRIPTION_COL="${_DESCRIPTION_COL#"${_DESCRIPTION_COL%%[![:space:]]*}"}"
     themeLine "${_OPTIONS_COL}" "${_DESCRIPTION_COL}" "${_INDENT}"
-}
-
-# Zeigt ein Menü an
-#
-# Parameters:
-#   $1 (optional) - The title of the menu. Default is "Bitte wählen Sie eine Option:".
-#   $2 (optional) - The options array. Default is default_options.
-#
-# Returns:
-#   None
-#
-showMenu() {
-    local _default_title="Choose option:"
-    local _intent="${MM_GLOBAL_STYLE_INTENT:-    }"
-    # Standardfarben wie GREEN, YELLOW und BLUE aus BashLib colors.lib.sh; eine geladene
-    # Palette geht vor.
-    local _title_color="${MM_GLOBAL_STYLE_TITLE_COLOR:-${GREEN:-\x1B[38;5;10m}}"
-    local _bullet_color="${MM_GLOBAL_STYLE_BULLET_COLOR:-${YELLOW:-\x1B[38;5;11m}}"
-    local _hint_color="${MM_GLOBAL_STYLE_HINT_COLOR:-${BLUE:-\x1B[38;5;33m}}"
-
-    # Wenn nur ein Argument übergeben wird, prüfen, ob es sich um ein Array handelt
-    if [[ $# -eq 1 ]] && [[ "$(declare -p "$1" 2>/dev/null)" =~ "declare -a" ]]; then
-        local _title="$_default_title"
-        local -n _options=$1
-    else
-        local _title="${1:-$_default_title}"
-        local -n _options="${2:-default_options}"
-    fi
-
-    echo -e "${_title_color}$_title${C_OFF}"
-
-    local _options_length=${#_options[@]}
-    # for i in "${!_options[@]}"; do
-    for (( i = 0; i < _options_length; i++)); do
-        local _option="${_options[$i]}"
-        # Split _option where the first | is found
-        IFS='|' read -r -a _split <<< "${_option}"
-
-        local _raw_option _description
-        _raw_option="${_split[0]#"${_split[0]%%[![:space:]]*}"}"
-        _raw_option="${_raw_option%"${_raw_option##*[![:space:]]}"}"
-        _description="${_split[1]-}"
-        _description="${_description#"${_description%%[![:space:]]*}"}"
-        _description="${_description%"${_description##*[![:space:]]}"}"
-
-        local _option="${_raw_option}"
-        local _has_bullets=false
-        local _has_exit=false
-        if [[ ${_raw_option} =~ ^- ]]; then
-            _option="${_raw_option#- }"
-            _has_bullets=true
-        elif [[ ${_raw_option} =~ ^x ]]; then
-            _option="${_raw_option#x }"
-            _has_exit=true
-        fi
-
-        # Add space after _option where the max amount of characters is _option_length - 20
-        local _max_length=30
-        local _printable _not_printable
-        _printable=$(echo -e "${_option}")
-        _not_printable=$(echo -e "${_option}" | tr -cd '[:print:]')
-
-        # Subtract the length of the color codes
-        local _length_diff=$(( ${#_printable} - ${#_not_printable} ))
-
-        # Wenn _length_diff > 0 dann sind Farben im Spiel
-        if [[ ${_length_diff} -gt 0 ]]; then
-            _option_length=${_length_diff}
-        else
-            _option_length=${#_printable}
-        fi
-
-        local _nr_of_spaces=$(( _max_length - _option_length ))
-        local _spaces
-        printf -v _spaces '%*s' "$(( _nr_of_spaces > 0 ? _nr_of_spaces : 0 ))" ''
-
-        if [[ ${_has_bullets} == true ]]; then
-            echo -e "${_intent}${_bullet_color}$((i+1)).${C_OFF} ${_option}${_spaces}${_hint_color}${_description}${C_OFF}"
-        elif [[ ${_has_exit} == true ]]; then
-            echo
-            echo -e "${_intent}   ${_option}${_spaces}${_hint_color}${_description}${C_OFF}"
-        else
-            echo -e "${_intent}${_option}${_spaces}${_hint_color}${_description}${C_OFF}"
-        fi
-    done
 }
