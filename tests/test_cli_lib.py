@@ -210,10 +210,21 @@ def test_notices_and_values_are_never_executed(lib):
         collapsed.replace(group, "THEME_COLOR_GROUP='\x1b]0;x\x07'"),
         collapsed.replace(group, ""),
         collapsed.replace("THEME_ORIGIN=CLI_THEME", "THEME_ORIGIN='\x1b]0;x\x07'"),
-        collapsed.replace("THEME_NOTICE=''", "THEME_NOTICE='Befund clitheme install'"),
     ):
         assert refused != collapsed
         assert run(show, extra={"CLITHEME_EXPORT": refused}) == r"classic|\x1B[1;38;5;11m", refused
+    # Ein geerbter Export gilt je Rezeptzeile ohne Hinweis (T-78): mit Befund im Export die Werte
+    # daraus; leer (clitheme fehlte beim Aufrufer) ohne Farben, mit Ersatzabständen, ohne eigenen
+    # Aufruf von clitheme. Am Terminal erscheint in beiden Fällen kein Hinweis.
+    noticed = collapsed.replace("THEME_NOTICE=''", "THEME_NOTICE='Befund clitheme install'")
+    assert noticed != collapsed
+    assert run(show, extra={"CLITHEME_EXPORT": noticed}) == r"mono|\x1B[1;38;5;15m"
+    for inherited in (noticed, ""):
+        extra = {"CLITHEME_EXPORT": inherited, "PATH": lib.without}
+        shown = run("printThemeHeading Titel; printThemeRow opt Text", terminal=True, extra=extra)
+        assert "Befund" not in shown and "clitheme fehlt" not in shown, shown
+    empty = {"CLITHEME_EXPORT": "", "PATH": lib.without}
+    assert run('printf "%s|%s" "$THEME_COLOR_GROUP" "$THEME_WIDTH_TARGET"', extra=empty) == "|21"
     origin = collapsed.replace(
         "THEME_ORIGIN=CLI_THEME", "THEME_ORIGIN='$(touch executed) `touch executed`'"
     )

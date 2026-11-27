@@ -75,8 +75,7 @@ themeOwn() {
 # vorhanden, Farben leer oder eine SGR-Folge, Einrückungen nur Leerzeichen, Abstände nur
 # Ziffern, die übrigen Texte ohne Escape-Zeichen. Sonst bleibt alles unverändert.
 #
-# $1 Ausgabe von clitheme export --bash, $2 „inherited“: aus der Umgebung, dann auch ohne
-# Hinweis in THEME_NOTICE
+# $1 Ausgabe von clitheme export --bash
 #
 # Exit:
 #     0  übernommen
@@ -103,7 +102,7 @@ themeImport() {
         case ${_name} in
             THEME_COLOR_*) [[ ${_value} =~ ${_sgr} ]] ;;
             THEME_INDENT_*) [[ ${_value} =~ ^\ *$ ]] ;;
-            THEME_NOTICE) [[ ${2:-} != inherited || -z ${_value} ]] && [[ ${_value} != *${_escape}* ]] ;;
+            THEME_NOTICE) [[ ${_value} != *${_escape}* ]] ;;
             THEME_NAME | THEME_SOURCE | THEME_ORIGIN) [[ ${_value} != *${_escape}* ]] ;;
             *) [[ ${_value} =~ ^[0-9]+$ ]] ;; # Breiten und Abstände
         esac || return 1
@@ -140,11 +139,16 @@ themeLoad() {
     THEME_WIDTH_TARGET="${THEME_FALLBACK_WIDTH_TARGET}" THEME_COLUMN_GAP="${THEME_FALLBACK_COLUMN_GAP}"
     THEME_WIDTH_HELP=120 THEME_GROUP_SPACING="${THEME_FALLBACK_GROUP_SPACING}"
 
-    # Ein geerbter Export (CLITHEME_EXPORT, einmal je make-Lauf) erspart den Aufruf von
-    # clitheme; mit Hinweis gilt er nicht, denn Make macht aus dessen Zeilenumbruch ein
-    # Leerzeichen.
-    if [[ -n ${CLITHEME_EXPORT:-} ]] && themeImport "${CLITHEME_EXPORT}" inherited; then
+    # Ein geerbter Export (CLITHEME_EXPORT): Der Aufrufer, etwa ein Makefile, hat clitheme einmal
+    # je Lauf gefragt, und jede Rezeptzeile übernimmt das Ergebnis, ohne clitheme selbst zu
+    # starten. Ein Hinweis gilt dort nicht: Jede Rezeptzeile ist eine eigene Shell und gäbe ihn
+    # vor jeder Zeile aus (T-78). Leer heißt, clitheme fehlte beim Aufrufer oder scheiterte;
+    # dann ohne Farben, mit den Ersatzabständen und ebenfalls ohne Hinweis. Ein Skript, das die
+    # Lib einmal lädt, erbt keinen Export und bekommt den Hinweis einmal (themeNotice).
+    if [[ -n ${CLITHEME_EXPORT+x} && -z ${CLITHEME_EXPORT} ]]; then
         :
+    elif [[ -n ${CLITHEME_EXPORT:-} ]] && themeImport "${CLITHEME_EXPORT}"; then
+        THEME_NOTICE=""
     elif ! command -v clitheme >/dev/null 2>&1; then
         THEME_NOTICE="clitheme fehlt, Ausgabe ohne Farben"$'\n'"${THEME_CLITHEME_INSTALL}"
     elif ! _export="$(clitheme export --bash 2>/dev/null)" || ! themeImport "${_export}"; then
