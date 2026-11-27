@@ -36,14 +36,15 @@ It uses every part of a theme:
 All examples need the command `clitheme` (`pipx install mmit-clitheme`),
 the Python example the package `mmit-clitheme` itself. Pick a theme with
 `clitheme use ocean` or for one run with `CLI_THEME=ocean`. Without
-`clitheme` the report still appears, without colors and with the spacing of
-the theme classic. With `NO_COLOR` set the same text appears without
-colors.
+`clitheme` the TypeScript, Deno and Python reports still appear, without
+colors and with the spacing of the theme classic; Bash and Make need it,
+because their libraries come with clitheme. With `NO_COLOR` set the same
+text appears without colors.
 
 | Example | Needs | Run in this folder |
 | --- | --- | --- |
-| [Bash](report.sh) | Bash | `bash report.sh` |
-| [Makefile](Makefile) | GNU Make | `make report` |
+| [Bash](report.sh) | Bash 5 | `bash report.sh` |
+| [Makefile](Makefile) | GNU Make, Bash 5 | `make report`, `make help` |
 | [TypeScript](report.node.ts) | Node.js 22.18 or newer | `node report.node.ts` |
 | [Deno](report.deno.ts) | Deno 2 | `deno run --allow-run=clitheme report.deno.ts` |
 | [Python](report.py) | Python 3.11 or newer | `python3 report.py` |
@@ -51,13 +52,21 @@ colors.
 ## How they read the theme
 
 - **Python** uses `Output` from the package; it reads the theme by itself.
-- **Bash** runs `eval "$(clitheme export --bash)"` and gets the theme as
-  `THEME_*` variables.
-- **Make** includes the file that `clitheme export --make` names. Make
-  cannot tell whether its output goes to a terminal, so set `NO_COLOR` for
-  plain output in a pipe or log.
+- **Bash** sources `cli.lib.sh`, the Bash library of clitheme, from the
+  folder that `clilib-path` names, and prints with `printThemeHeading`,
+  `printThemeValue`, `printThemeRow`, `printThemeStatus` and
+  `printThemeHint`. The third argument of `printThemeRow` widens the first
+  column for the list.
+- **Make** loads `make.lib.sh` (with `cli.lib.sh`) into every recipe line
+  through `BASH_ENV`, so one recipe line prints one line; `make help` lists
+  the targets with `showMakeTargets`. The theme is read once per make run
+  (`CLITHEME_EXPORT`).
 - **TypeScript and Deno** start `clitheme export --json` once and read the
   JSON object. There is no separate package for them.
 
-Bash, TypeScript and Deno write colors only to a terminal; in a pipe the
-text stays plain.
+Bash and Make lay out the report like the libraries do: status lines at the
+indent of the headings, and a label longer than the label width on its own
+line unless the first column is widened (Bash does that for the list).
+
+All examples write colors only to a terminal; in a pipe the text stays
+plain.
