@@ -100,6 +100,34 @@ Anführungszeichen, Backslash und Steuerzeichen sind darin escaped, und
 
 Der Befehl `clitheme` und die Python-Bibliothek starten keine fremden Befehle.
 
+**Steuerzeichen in Werten (T-73):** Kein Wert, den eine App über die
+Ausgabefunktionen ausgibt, bringt eine Steuerfolge ans Terminal, etwa
+Fenstertitel setzen oder Bildschirm löschen. In allen drei Fassungen werden
+die C0-Zeichen außer Zeilenumbruch und Tabulator, DEL und die C1-Zeichen
+U+0080 bis U+009F durch `�` ersetzt:
+
+- Python: `guard` in `output.py`, angewandt in `Output.write`, durch das jede
+  Ausgabe läuft, dazu Aufrufzeile, freier Text und Fehlermeldung des
+  `ArgumentParser`. Auch ESC wird ersetzt; Farben kommen nur aus den Stilen
+  von rich.
+- Bash: `themeGuard` in `cli.lib.sh`, angewandt in `themeDecode`, durch das
+  die Ausgabefunktionen der Lib und von `make.lib.sh` laufen, und auf den
+  Hinweis von clitheme (`themeNotice`).
+- Deno: `guard` in `mod.ts`, angewandt in `style` und `inline` und auf den
+  freien Text der Hilfe.
+
+Bash und Deno lassen Farbfolgen der Form ESC `[`, Ziffern und `;`, `m` durch,
+weil ihre Bausteine (`themeAccent`, `inline`) sie in Texte einbauen; ohne
+Farben (Pipe, `NO_COLOR`) entfernen sie auch diese. Eine solche Folge in
+einem fremden Wert färbt also am Terminal, mehr nicht. Grenze in Bash: Ein
+einzelnes Byte 0x80 bis 0x9F außerhalb einer gültigen UTF-8-Kodierung bleibt
+stehen; ersetzt wird dort nur die UTF-8-Form der C1-Zeichen.
+
+Das Deno-Paket übernimmt aus `clitheme export --json` Farben nur leer oder
+als Farbfolge und Einrückungen nur aus Leerzeichen; sonst gilt keine Farbe
+bzw. die Einrückung von classic. Die Bash-Lib prüft den Export ebenso
+(`themeImport`), die Python-Bibliothek die Theme-Datei beim Lesen.
+
 Das mitgelieferte Deno-Paket (`src/cli_theme/deno/`, Pfad über
 `clitheme export --deno`) ist Code, den Deno im Prozess des Verbrauchers
 ausführt; es gilt dasselbe Vertrauen wie für die installierte clitheme-Version,

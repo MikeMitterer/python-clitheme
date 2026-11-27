@@ -302,3 +302,22 @@ def test_long_forms_line_up_with_and_without_short_form(sandbox, capsys):
     assert short.startswith(" " * 7 + "-v ")
     column = 7 + 21 + 2
     assert info.index("show") == restore.index("restore from") == short.index("short") == column
+
+
+def test_help_replaces_control_characters(sandbox):
+    """Steuerzeichen in Beschreibung und Hilfetext einer Option erscheinen in der Hilfe als
+    „�“."""
+    script = sandbox.script(
+        "from cli_theme import ArgumentParser\n"
+        "evil = 'x\\x1b]0;titel \\x1b[2J \\x9b2J ende'\n"
+        "parser = ArgumentParser(prog='app', usage='app \\x1b]0;x', description=evil)\n"
+        "parser.add_argument('--out', help=evil)\n"
+        "parser.parse_args()\n"
+    )
+    for output in (
+        sandbox.run_script(script, "--help").stdout,
+        sandbox.run_script_in_terminal(script, "--help")[1],
+    ):
+        assert output.count("x�]0;titel �[2J �2J ende") == 2, repr(output)
+        assert "app �]0;x" in output, repr(output)
+        assert "\x1b]" not in output and "\x1b[2J" not in output and "\x9b" not in output

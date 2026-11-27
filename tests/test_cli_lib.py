@@ -9,6 +9,7 @@ clitheme der Test-venv in einer Sandbox (eigenes HOME und XDG_CONFIG_HOME).
 import errno
 import os
 import pty
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -500,3 +501,34 @@ def test_make_targets_refuses_wrong_calls(lib):
         )
         assert (result.returncode, result.stdout) == (code, ""), call
         assert message in result.stderr, result.stderr
+
+
+# Alles außer Farbfolgen, Zeilenumbruch und Tabulator: darf nie in der Ausgabe stehen.
+FOREIGN_CONTROL = re.compile(r"\x1b(?!\[[0-9;]*m)|[\x00-\x08\x0b-\x1a\x1c-\x1f\x7f-\x9f]")
+
+
+def test_control_characters_in_values_are_replaced(lib):
+    """Echte Steuerzeichen in einem Wert (Fenstertitel, Bildschirm löschen, Klingel, DEL, C1)
+    erscheinen als „�“, in der Pipe und am Terminal, über jede Ausgabefunktion und über
+    showMakeTargets; Zeilenumbruch, Tabulator und Umlaute bleiben. Eine fremde Farbfolge wirkt
+    nur am Terminal."""
+    safe = "x�]0;titel� �[2J � �2J ende"
+    (lib.base / "evil.mk").write_text("##@ G\nziel: ## {v}\n")
+    script = lib.base / "evil.sh"
+    script.write_text(
+        'source "$CLI_LIBS/make.lib.sh"\n'
+        r"evil=$'x\033]0;titel\a \033[2J \177 \302\2332J ende'"
+        "\n"
+        'printThemeHeading "$evil"; printThemeValue "$evil" "$evil"; printThemeHint "$evil"\n'
+        'printThemeStatus x "$evil" ERR; usageLine "$evil" "$evil"\n'
+        'printThemeOption -o --out "$evil" "$evil"\n'
+        f'showMakeTargets "$evil" "v=$evil" "{lib.base}/evil.mk"\n'
+    )
+    for terminal in (False, True):
+        out = lib.run(f'source "{script}"', terminal=terminal)
+        assert out.count(safe) == 11, out
+        assert not FOREIGN_CONTROL.search(out), repr(out)
+    kept = lib.run(r"printThemeHint $'ä §\tb\nc \033[31mrot\033[0m'")
+    assert kept == "       ä §\tb\nc rot\n"
+    shown = lib.run(r"printThemeHint $'\033[31mrot\033[0m'", terminal=True)
+    assert "\x1b[31mrot\x1b[0m" in shown

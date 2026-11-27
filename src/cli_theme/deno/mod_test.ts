@@ -456,3 +456,53 @@ Deno.test("Umbruch wie textwrap: nach Bindestrich, überlanges Wort geteilt", ()
   );
   assertEquals(wrapText("ab " + "c".repeat(12), 5).join("|"), "ab cc|ccccc|ccccc");
 });
+
+Deno.test("Steuerzeichen in Werten werden ersetzt, ohne Farben auch fremde Farbfolgen", () => {
+  const evil = "x\x1b]0;titel\x07 \x1b[2J \x7f \x9b2J \x1b[31mrot\x1b[0m ende";
+  // deno-lint-ignore no-control-regex -- gesucht werden genau die Steuerzeichen
+  const foreign = /\x1b(?!\[[0-9;]*m)|[\x00-\x08\x0b-\x1a\x1c-\x1f\x7f-\x9f]/;
+  const spec: HelpSpec = {
+    usage: `app ${evil}`,
+    description: evil,
+    sections: [{ title: evil, items: [{ names: ["-o"], metavar: evil, help: evil }] }],
+  };
+  for (const color of [false, true]) {
+    const theme = new Theme(CLASSIC, color, false);
+    const lines = [
+      theme.heading(evil),
+      theme.row(evil, evil),
+      theme.value(evil, evil),
+      theme.status("x", evil, "ERR"),
+      theme.hint(evil),
+      theme.help(spec),
+    ];
+    // Bausteine für Texte: ihr Ergebnis geht an style, das fremde Farben ohne Farbe entfernt.
+    for (const piece of [theme.inline(evil, "ACCENT"), theme.mark(evil)]) {
+      assertEquals(foreign.test(piece), false, JSON.stringify(piece));
+    }
+    for (const line of lines) {
+      assertEquals(foreign.test(line), false, JSON.stringify(line));
+      assertEquals(
+        plain(line).includes("x�]0;titel� �[2J � �2J rot ende"),
+        true,
+        JSON.stringify(line),
+      );
+      if (!color) assertEquals(line.includes("\x1b[31m"), false, JSON.stringify(line));
+    }
+  }
+  assertEquals(new Theme(CLASSIC, false).hint("a\tb\nc"), "       a\tb\nc");
+});
+
+Deno.test("Werte aus dem Export: Farbe nur als Farbfolge, Einrückung nur Leerzeichen, Texte ohne Steuerzeichen", () => {
+  const theme = new Theme({
+    ...CLASSIC,
+    THEME_COLOR_GROUP: "\x1b]0;titel\x07",
+    THEME_COLOR_HINT: "\x1b[2J",
+    THEME_INDENT_GROUP: "\x1b[2J",
+    THEME_NOTICE: "Befund \x1b]0;x\x07\nclitheme install",
+  }, true);
+  assertEquals(theme.heading("Titel"), "\n  Titel");
+  assertEquals(theme.hint("Hinweis"), "       Hinweis");
+  assertEquals(theme.notice(), "  ⚠ Befund �]0;x�\n       clitheme install");
+  assertEquals(theme.code("TARGET"), CLASSIC.THEME_COLOR_TARGET);
+});

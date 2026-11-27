@@ -70,6 +70,10 @@ wird sie am Terminal umgesetzt. Das färbt nur; mehr als eine Farbfolge
 (`[0-9;]*m`) lässt die Auswertung nicht durch. Heute lässt `%b` jede
 Steuerfolge durch.
 
+Echte Steuerzeichen in einem Wert (Bytes statt Escape-Text) ersetzt seit
+T-73 `themeGuard` durch `�`, mit derselben Regel in Python und Deno; siehe
+Sicherheitsprofil, Abschnitt „Ausführung“.
+
 ## Der eine Satz
 
 Alle Funktionen kommen aus `src/cli_theme/bash/cli.lib.sh`. Namen, Argumente

@@ -229,3 +229,24 @@ def test_write_without_wrap_counts_for_finish():
     out.write(Text("make setup"), wrap=False)
     out.finish()
     assert stream.getvalue() == "make setup\n\n"
+
+
+def test_control_characters_in_values_are_replaced():
+    """Echte Steuerzeichen in Überschrift, Bezeichnung, Wert, Hinweis und Fehlermeldung
+    (Fenstertitel, Bildschirm löschen, DEL, C1, fremde Farbfolge) erscheinen als „�“, auch in
+    einem übergebenen Text-Objekt; der Zeilenumbruch bleibt."""
+    evil = "x\x1b]0;titel \x1b[2J \x7f \x9b2J \x1b[31mrot ende"
+    safe = "x�]0;titel �[2J � �2J �[31mrot ende"
+    stream, errors = io.StringIO(), io.StringIO()
+    out = Output(stream, errors, theme=theme())
+    out.head(evil)
+    out.row(evil, evil)
+    out.row(Text(evil), Text(evil))
+    out.hint(evil)
+    out.error(evil)
+    assert stream.getvalue().count(safe) == 6 and errors.getvalue().count(safe) == 1
+    for text in (stream.getvalue(), errors.getvalue()):
+        assert not re.search(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]", text), repr(text)
+    stream = io.StringIO()
+    Output(stream, theme=theme()).hint("a b\nc")
+    assert stream.getvalue() == "       a b\n       c\n"

@@ -8,7 +8,7 @@
  * erscheinen. Die Beschreibung einer Option bricht wie textwrap in Python um.
  */
 
-import type { Theme } from "./mod.ts";
+import { guard, plain, type Theme } from "./mod.ts";
 
 /** Ein Eintrag der Hilfe: Option („-o“, „--output“) samt Metavariable, oder ein Argument. */
 export interface HelpItem {
@@ -97,16 +97,21 @@ export function wrapText(text: string, width: number): string[] {
   return lines;
 }
 
+/** Text ohne Rolle: Steuerzeichen entschärft, fremde Farbfolgen nur mit Farben. */
+function raw(theme: Theme, value: string): string {
+  return theme.color ? guard(value) : plain(guard(value));
+}
+
 /** Freier Text wie _format_text in colors.py: mehrzeilig mit Überschriften und Beispielen. */
 function text(theme: Theme, value: string): string {
-  if (!value.includes("\n")) return value;
+  if (!value.includes("\n")) return raw(theme, value);
   const { THEME_INDENT_GROUP, THEME_INDENT_TARGET } = theme.values;
   return value.split("\n").map((line) => {
     if (line.endsWith(":") && !line.startsWith(" ")) {
       return THEME_INDENT_GROUP + theme.style(line, "GROUP");
     }
     if (line.startsWith("  ")) return THEME_INDENT_TARGET + theme.style(line.trim(), "SUCCESS");
-    return line;
+    return raw(theme, line);
   }).join("\n");
 }
 
@@ -131,7 +136,7 @@ function item(theme: Theme, entry: HelpItem): string {
  */
 export function formatHelp(theme: Theme, spec: HelpSpec): string {
   const blocks: string[] = [];
-  if (spec.usage) blocks.push(`usage: ${spec.usage}`);
+  if (spec.usage) blocks.push(`usage: ${raw(theme, spec.usage)}`);
   if (spec.description) blocks.push(text(theme, spec.description));
   for (const section of spec.sections ?? []) {
     if (!section.items.length) continue;

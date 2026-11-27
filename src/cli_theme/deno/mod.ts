@@ -65,6 +65,46 @@ export interface LoadOptions {
 const RESET = "\x1b[0m";
 // deno-lint-ignore no-control-regex -- Escape-Folgen sind genau, was hier entfernt wird.
 const ANSI = /\x1b\[[0-9;]*m/g;
+// deno-lint-ignore no-control-regex -- Steuerzeichen sind genau, was hier ersetzt wird.
+const CONTROL = /\x1b\[[0-9;]*m|[\x00-\x08\x0b-\x1f\x7f-\x9f]/g;
+// deno-lint-ignore no-control-regex -- Farbwert aus dem Export: leer oder eine Farbfolge.
+const COLOR = /^(\x1b\[[0-9;]+m)?$/;
+/** Einrückungen ohne brauchbaren Wert aus dem Export, wie die classic-Vorlage. */
+const INDENTS: Record<string, string> = {
+  THEME_INDENT_GROUP: "  ",
+  THEME_INDENT_TARGET: "       ",
+  THEME_INDENT_HINT: "       ",
+};
+
+/**
+ * Entschärft Steuerzeichen in einem Text: Es bleiben Zeilenumbruch, Tabulator und Farbfolgen
+ * (ESC [ Ziffern ; m); jedes andere Steuerzeichen (übrige C0-Zeichen, DEL, die C1-Zeichen
+ * U+0080 bis U+009F) wird zu „�“. So bringt ein Wert von außen keine Steuerfolge ans
+ * Terminal, etwa Fenstertitel setzen oder Bildschirm löschen. Dieselbe Regel gilt in der
+ * Bash-Lib (themeGuard) und in der Python-Bibliothek (guard).
+ */
+export function guard(text: string): string {
+  return text.replace(CONTROL, (found) => found.length > 1 ? found : "\ufffd");
+}
+
+/**
+ * Werte aus dem Export, geprüft wie themeImport der Bash-Lib: Farben nur leer oder als
+ * Farbfolge, sonst ohne Farbe; Einrückungen nur aus Leerzeichen, sonst die von classic;
+ * übrige Texte ohne Steuerzeichen. Zahlen bleiben; wer sie liest, fängt Unbrauchbares ab.
+ */
+function checked(values: ThemeValues): ThemeValues {
+  const result: ThemeValues = { ...values };
+  for (const [name, value] of Object.entries(values)) {
+    if (name.startsWith("THEME_COLOR_")) {
+      result[name] = typeof value === "string" && COLOR.test(value) ? value : "";
+    } else if (name in INDENTS) {
+      result[name] = typeof value === "string" && /^ *$/.test(value) ? value : INDENTS[name];
+    } else if (typeof value === "string") {
+      result[name] = guard(value);
+    }
+  }
+  return result;
+}
 
 /** Teil einer Zeile; ohne Rolle ungefärbt. */
 export interface Piece {
@@ -133,7 +173,7 @@ export class Theme {
   #noticeShown = false;
 
   constructor(values: ThemeValues, color: boolean, wrap = true) {
-    this.values = values;
+    this.values = checked(values);
     this.color = color;
     this.wrap = wrap;
   }
@@ -156,13 +196,15 @@ export class Theme {
   /** Text in einer Rolle (themeStyle); ohne Farben ohne Escape-Folgen. */
   style(text: string, role: Role): string {
     const code = this.code(role);
-    return this.color && code ? `${code}${text}${RESET}` : plain(text);
+    const safe = guard(text);
+    return this.color && code ? `${code}${safe}${RESET}` : plain(safe);
   }
 
   /** Teil eines farbigen Texts (themeInline): Rolle, danach zurück zu `back`. */
   inline(text: string, role: Role, back = ""): string {
     const code = this.code(role);
-    return this.color && code ? `${code}${text}${RESET}${back}` : text;
+    const safe = guard(text);
+    return this.color && code ? `${code}${safe}${RESET}${back}` : safe;
   }
 
   /** Markierung wie [Maintainer] (themeMark). */

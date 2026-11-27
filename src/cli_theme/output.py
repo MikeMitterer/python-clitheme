@@ -1,6 +1,7 @@
 """Ausgabe mit rich: Stile je Rolle, Abstände und Helfer für Überschrift, Zeile und Hinweis."""
 
 import os
+import re
 import shutil
 import sys
 from collections.abc import Iterable
@@ -12,6 +13,8 @@ from rich.text import Text
 
 from cli_theme.theme import Theme, ThemeError, fallback_theme, load_theme, theme_path
 
+# Steuerzeichen außer Zeilenumbruch und Tabulator: C0, DEL und C1 (U+0080 bis U+009F).
+CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
 # Annahme, wenn das Terminal seine Breite nicht nennt.
 FALLBACK_COLUMNS = 100
 # Schmaler darf die Wertspalte nicht werden; sonst steht der Wert unter seiner Bezeichnung.
@@ -46,6 +49,16 @@ def styles(theme: Theme | None = None) -> dict[str, str]:
     """rich-Stil je Rolle; leer heißt Terminalfarbe."""
     theme = theme or current_theme()
     return {role: rich_style(value) for role, value in theme.colors.items()}
+
+
+def guard(text: str) -> str:
+    """Entschärft Steuerzeichen in einem Text: Es bleiben Zeilenumbruch und Tabulator; jedes
+    andere Steuerzeichen (übrige C0-Zeichen samt ESC, DEL, die C1-Zeichen U+0080 bis U+009F)
+    wird zu „�“. So bringt ein Wert von außen keine Steuerfolge ans Terminal, etwa Fenstertitel
+    setzen oder Bildschirm löschen, und keine eigene Farbe: Farben kommen hier nur aus den
+    Stilen von rich. Bash-Lib (themeGuard) und Deno-Paket (guard) lassen zusätzlich Farbfolgen
+    durch, weil ihre Bausteine sie in Texte einbauen."""
+    return CONTROL.sub("\ufffd", text)
 
 
 def plain_requested() -> bool:
@@ -141,7 +154,12 @@ class Output:
         MIN_VALUE_WIDTH Zeichen, steht der Kopf allein und der Text darunter mit I_ROW.
         wrap=False: nie umbrechen, auch wenn die Zeile breiter ist als das Terminal; für
         Befehle und Pfade zum Kopieren. Farben und der Abschluss durch finish gelten weiter.
+        Steuerzeichen im Text entschärft guard; hier laufen alle Ausgaben durch.
         """
+        if (guarded := guard(text.plain)) != text.plain:
+            # Gleich viele Zeichen: Die Stile des Texts gelten weiter.
+            text = text.copy()
+            text.plain = guarded
         target = stream or self.stream
         if not any(target is seen for seen in self.written):
             self.written.append(target)
