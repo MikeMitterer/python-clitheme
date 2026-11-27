@@ -169,6 +169,13 @@ das. Die erwarteten Hilfen in `mod_test.ts` stammen aus `changelog --help`
 und dem `HelpFormatter` von ProjectTools; wie sie entstanden sind, steht
 dort über den Texten.
 
+`tests/test_cli_lib.py` prüft die Bash-Lib `src/cli_theme/bash/cli.lib.sh` mit
+den Fällen der Tests von BashLib (`_testTheme.sh`, `_testHelpFormat.sh`,
+cli-Teil von `_testBashVersion.sh`), dazu `clilib-path` im Checkout und das
+Zusammenspiel mit BashLib in beiden Reihenfolgen; die Fälle mit Bash < 5
+überspringt er ohne eine solche Bash. Installiert und editierbar prüft
+`tests/test_catalog.py` `clilib-path`, mit dem Wheel, das es ohnehin baut.
+
 Die Hilfe von `ArgumentParser` greift in argparse ein, und argparse ändert
 sich von Version zu Version. Ein Test startet deshalb eine Beispiel-App mit
 jedem vorhandenen `python3.11` bis `python3.15` und vergleicht die Ausgabe mit
@@ -217,6 +224,8 @@ weiterer baut ein Wheel und vergleicht dessen `.mo` mit der `.po`.
 | `src/cli_theme/locales/` | Übersetzungen (`.po`), dazu die `.mo` aus `make setup` |
 | `setup.py` | Paketbau: übersetzt die Kataloge in den Build-Ordner |
 | `src/cli_theme/templates/` | Vorlagen der neun Themes |
+| `src/cli_theme/bash/cli.lib.sh` | Bash-Lib für die Ausgabe im Theme, übernommen aus `cli.lib.sh` von BashLib (v0.19.0), ohne BashLib; kommt ins Wheel |
+| `bin/clilib-path` | Befehl, der den Ordner von `cli.lib.sh` nennt (nach `bashlib-path` von BashLib), reines Bash; `script-files` in `pyproject.toml` |
 | `src/cli_theme/deno/` | Deno-Paket `@mmit/clitheme` (aus ProjectTools übernommen): `mod.ts` mit `Theme`, `help.ts` mit der `--help` wie bei changelog, Tests in `mod_test.ts`; ins Wheel kommen `mod.ts`, `help.ts` und `deno.json` |
 | `tests/` | Tests über die echte CLI und die Bibliothek |
 

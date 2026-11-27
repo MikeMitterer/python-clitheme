@@ -48,23 +48,36 @@ def test_po_merges_by_union():
     assert result.stdout.strip().endswith(": merge: union"), result.stdout
 
 
-def test_wheel_brings_compiled_catalog_and_deno_package(tmp_path):
-    """Ein Wheel aus den Dateien, die git kennt, enthält die .mo genau zur .po und vom
-    Deno-Paket, was ein Verbraucher importiert, ohne dessen Tests (ein Wheel für beides: der
-    Bau ist der teure Schritt).
-
-    Die Kopie lässt von git ignorierte Dateien weg, also auch eine .mo aus make setup; die
-    Übersetzung muss deshalb aus dem Bauschritt kommen, nicht aus dem Quellbaum."""
+def git_copy(target: Path) -> Path:
+    """Die Dateien, die git kennt, unter target; ohne von git ignorierte, also auch ohne eine
+    .mo aus make setup."""
     listed = subprocess.run(
         ["git", "-C", str(ROOT), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
         capture_output=True,
         check=True,
     ).stdout.decode()
-    source = tmp_path / "source"
     for name in filter(None, listed.split("\0")):
         if (ROOT / name).is_file():
-            (source / name).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(ROOT / name, source / name)
+            (target / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(ROOT / name, target / name)
+    return target
+
+
+def clilib_path(prefix: Path) -> str:
+    """Ausgabe von clilib-path aus einer Installation unter prefix."""
+    command = [str(prefix / "bin" / "clilib-path")]
+    return subprocess.run(command, capture_output=True, text=True, check=True).stdout.strip()
+
+
+def test_wheel_brings_catalog_deno_package_and_bash_lib(tmp_path):
+    """Ein Wheel aus den Dateien, die git kennt, enthält die .mo genau zur .po, vom
+    Deno-Paket, was ein Verbraucher importiert, ohne dessen Tests, und die Bash-Lib; installiert
+    nennt clilib-path deren Ordner in site-packages (ein Wheel für alles: der Bau ist der teure
+    Schritt).
+
+    Die Kopie lässt von git ignorierte Dateien weg, also auch eine .mo aus make setup; die
+    Übersetzung muss deshalb aus dem Bauschritt kommen, nicht aus dem Quellbaum."""
+    source = git_copy(tmp_path / "source")
     assert not list(source.rglob("*.mo"))
     subprocess.run(
         [sys.executable, "-m", "pip", "wheel", "-q", "--no-deps", "--no-build-isolation"]
@@ -80,3 +93,45 @@ def test_wheel_brings_compiled_catalog_and_deno_package(tmp_path):
     compiled = read_mo(io.BytesIO(packed))
     with CATALOG.with_suffix(".po").open("rb") as stream:
         assert translations(compiled) == translations(read_po(stream))
+
+    prefix = tmp_path / "prefix"
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pip",
+            "install",
+            "-q",
+            "--no-deps",
+            "--no-index",
+            "--ignore-installed",
+        ]
+        + ["--prefix", str(prefix), str(wheel)],
+        check=True,
+        timeout=120,
+    )
+    (installed,) = prefix.glob("lib/python*/site-packages/cli_theme/bash")
+    assert clilib_path(prefix) == str(installed)
+    assert (installed / "cli.lib.sh").read_text() == (PACKAGE / "bash" / "cli.lib.sh").read_text()
+
+
+def test_editable_install_points_clilib_path_to_the_clone(tmp_path):
+    """Editierbar installiert (pip/pipx -e) nennt clilib-path den Ordner im Klon."""
+    source = git_copy(tmp_path / "it's a clone")
+    prefix = tmp_path / "prefix"
+    subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pip",
+            "install",
+            "-q",
+            "--no-deps",
+            "--no-index",
+            "--ignore-installed",
+        ]
+        + ["--no-build-isolation", "--prefix", str(prefix), "-e", str(source)],
+        check=True,
+        timeout=120,
+    )
+    assert clilib_path(prefix) == str(source / "src" / "cli_theme" / "bash")

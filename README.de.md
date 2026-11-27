@@ -73,6 +73,9 @@ damit der nächste Prompt nicht daran klebt.
 - **Deno-Paket:** `@mmit/clitheme` kommt mit clitheme und gibt
   Überschriften, Zeilen, Statuszeilen und eine `--help` wie `changelog` aus
   ProjectTools aus; `clitheme export --deno` nennt seine `mod.ts`.
+- **Bash-Bibliothek:** `cli.lib.sh` gibt Überschriften, Zeilen, Werte,
+  Hinweise und Statuszeilen im Theme aus, mit denselben Funktionen wie in
+  BashLib, aber ohne BashLib; `clilib-path` nennt ihren Ordner.
 - **Befehl `clitheme`:** `install`, `list`, `use`, `path`, `show` und
   `export`, je nach Locale auf Englisch oder Deutsch.
 - **Beschreibung für KI-Agenten:** `clitheme --skill` gibt die Befehle samt
@@ -361,6 +364,28 @@ console.log(theme.help({
     ],
   }],
 }));
+```
+
+**Bash-Bibliothek `cli.lib.sh`:** clitheme bringt die Ausgabe im Theme für
+Bash-Skripte mit, mit denselben Funktionen und derselben Ausgabe wie
+`cli.lib.sh` aus BashLib, aber ohne BashLib: `printThemeHeading`,
+`printThemeRow`, `printThemeValue`, `printThemeOption`, `printThemeExample`,
+`printThemeHint`, `printThemeStatus`, `usageLine`, `showMenu` und die
+Bausteine `themeStyle`, `themeAccent`, `themeMark` und `themeEscape`. Sie
+braucht Bash 5. Ohne Terminal, mit `NO_COLOR` oder `TERM=dumb` kommen die
+Zeilen ohne Escape-Folgen, ohne clitheme ohne Farben und mit den Abständen
+von classic. `clilib-path` gibt den Ordner von `cli.lib.sh` aus, im Klon,
+bei installiertem und bei editierbar installiertem clitheme, als reines Bash
+ohne Python. Ist `cli.lib.sh` aus BashLib schon geladen, tritt diese zurück;
+ein danach geladenes `tools.lib.sh` aus BashLib bringt weiter seine Palette.
+
+```bash
+CLI_LIBS="${CLI_LIBS:-$(clilib-path)}"
+if [[ "${__CLITHEME_CLI_LIB__:=""}" == "" ]]; then . "${CLI_LIBS}/cli.lib.sh"; fi
+
+printThemeHeading "Options"
+printThemeOption -o --output FILE "Output file"
+printThemeStatus ✓ "Report written" OK
 ```
 
 **Hilfe und Hinweise im Makefile:** `make.lib.sh` aus BashLib gibt

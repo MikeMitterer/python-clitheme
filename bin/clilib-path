@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+#------------------------------------------------------------------------------
+# clilib-path — gibt das Verzeichnis von cli.lib.sh aus (Wert für CLI_LIBS)
+#
+# Übernommen aus BashLib bin/bashlib-path. Reines Bash ohne Python, auch unter
+# Bash 3.2 (macOS /bin/bash): Skripte und Makefiles finden cli.lib.sh damit, auch
+# wenn der Interpreter der venv fehlt, etwa nach einem Python-Wechsel von
+# Homebrew. Gesucht wird vom Ort dieses Skripts aus (Links aufgelöst), in dieser
+# Reihenfolge:
+#     ../src/cli_theme/bash                    Checkout (bin/ neben src/)
+#     ../lib/python*/site-packages/cli_theme/bash
+#                                              Installation aus Wheel oder Git-Tag
+#     ../lib/python*/site-packages/mmit_clitheme-*.dist-info/direct_url.json
+#                                              editierbar (pip/pipx -e): src/ des Klons
+#
+# Einbinden:
+#     CLI_LIBS="${CLI_LIBS:-$(clilib-path)}"
+#     if [[ "${__CLITHEME_CLI_LIB__:=""}" == "" ]]; then . "${CLI_LIBS}/cli.lib.sh"; fi
+#
+# Exit: 0 Verzeichnis auf stdout, 1 nichts gefunden, 2 Aufruf falsch
+#------------------------------------------------------------------------------
+set -u
+# Ein exportiertes CDPATH ließe cd den Pfad ausgeben und in _root landen
+unset CDPATH
+
+# Pfad dieses Skripts ohne Links (readlink ohne -f, wie unter macOS vor 12.3)
+_self="${BASH_SOURCE[0]}"
+while [[ -L ${_self} ]]; do
+    _link="$(readlink "${_self}")"
+    case ${_link} in
+        /*) _self="${_link}" ;;
+        *) _self="$(dirname "${_self}")/${_link}" ;;
+    esac
+done
+_root="$(cd "$(dirname "${_self}")/.." && pwd -P)"
+
+# Verzeichnis der Lib auf stdout; Exit 1, wenn keine cli.lib.sh zu finden ist
+_findLibs() {
+    local _dir _info _url
+    if [[ -f ${_root}/src/cli_theme/bash/cli.lib.sh ]]; then
+        printf '%s\n' "${_root}/src/cli_theme/bash"
+        return 0
+    fi
+    for _dir in "${_root}"/lib/python*/site-packages/cli_theme/bash; do
+        if [[ -f ${_dir}/cli.lib.sh ]]; then
+            printf '%s\n' "${_dir}"
+            return 0
+        fi
+    done
+    # PEP 610: pip schreibt Ort und Art der Quelle; bei -e ist url der Klon als file://-URL
+    for _info in "${_root}"/lib/python*/site-packages/mmit_clitheme-*.dist-info/direct_url.json; do
+        if [[ ! -f ${_info} ]] || ! grep -q '"editable": *true' "${_info}"; then
+            continue
+        fi
+        _url="$(sed -n 's/.*"url": *"file:\/\/\([^"]*\)".*/\1/p' "${_info}")"
+        _url="${_url#localhost}"
+        # Prozent-Kodierung der URL (%20 für Leerzeichen …) auflösen
+        _dir="$(printf '%b' "${_url//%/\\x}")/src/cli_theme/bash"
+        if [[ -f ${_dir}/cli.lib.sh ]]; then
+            printf '%s\n' "${_dir}"
+            return 0
+        fi
+    done
+    return 1
+}
+
+if (( $# > 0 )); then
+    echo "Aufruf: clilib-path  (gibt das Verzeichnis von cli.lib.sh aus)" >&2
+    case $1 in -h | --help) exit 0 ;; *) exit 2 ;; esac
+fi
+if ! _findLibs; then
+    echo "clilib-path: keine cli.lib.sh unter ${_root} gefunden; clitheme neu installieren" >&2
+    exit 1
+fi
