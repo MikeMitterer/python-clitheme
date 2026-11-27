@@ -1,10 +1,11 @@
 # Konzept: ein Satz Ausgabefunktionen für Bash-Skripte und Makefiles
 
-Stand: 2026-11-27, CLITheme C-69.
+Stand: 2026-11-27, CLITheme C-69; nachgezogen mit T-76.
 
 **Bash-Skripte und Makefiles nutzen künftig denselben Satz: `printTheme*`,
 `usageLine` und die `theme*`-Bausteine aus `cli.lib.sh` von CLITheme.**
-`printMakeHeading` und `printMakeValue` aus BashLib gehen darin auf.
+`printMakeHeading` und `printMakeValue` aus BashLib gehen darin auf, und
+`make.lib.sh` von BashLib entfällt ganz.
 
 Möglich wird das durch eine kleine Änderung in `cli.lib.sh`: Die Helfer
 werten nur noch **Farbfolgen** aus und geben jeden anderen Text wörtlich
@@ -91,10 +92,11 @@ und Ausgabe bleiben, wie sie sind.
 | `themeStyle`, `themeAccent`, `themeMark`, `themeInline` | Bausteine für Farbe im Text | bleiben |
 | `themeEscape` | Backslashes schützen | bleibt ohne Wirkung, gilt als veraltet |
 | `showMenu` | Menü mit `echo -e` | entfällt: in keinem Production-Ordner aufgerufen |
-| `printMakeHeading`, `printMakeValue` (BashLib) | wie oben mit `themeEscape` | gehen auf; in BashLib für den Übergang als Weiterleitung |
+| `printMakeHeading`, `printMakeValue` (BashLib) | wie oben mit `themeEscape` | gehen auf; entfallen in BashLib mit `make.lib.sh` (bashlib:T-97) |
 | `showMakeTargets` (BashLib) | Target-Liste von `make help` | wandert nach CLITheme in eine eigene `make.lib.sh`, ohne BashLib; Aufruf `showMakeTargets NAME WERTE DATEI…` |
-| `showMakeHeader` (BashLib) | Kopf von `make help` | geht auf im ersten Parameter von `showMakeTargets`; in BashLib für den Übergang als Weiterleitung |
-| `showProjectVersion`, `showReleaseTags` (BashLib) | Version und Tags | bleiben in BashLib, geben über `printTheme*` aus |
+| `showMakeHeader` (BashLib) | Kopf von `make help` | geht auf im ersten Parameter von `showMakeTargets`; entfällt in BashLib mit `make.lib.sh` (bashlib:T-97) |
+| `showProjectVersion`, `showReleaseTags` (BashLib) | Version und Tags | bleiben in BashLib, aber nicht in `make.lib.sh`: den Ort entscheidet bashlib:T-97; Ausgabe über `printTheme*` |
+| `requireMakeSetup`, `installEditablePackage`, `uninstallPackage`, `installCliThemes` (BashLib) | Make-Werkzeuge ohne Ausgabe im Theme | neuer Ort oder Wegfall je Funktion: entscheidet bashlib:T-97 |
 
 Mit `printMake*` entfällt deren Prüfung der Argumente (Exit 2 ohne Text).
 Die `printTheme*`-Helfer geben eine leere Zeile aus; das ist hingenommen.
@@ -166,7 +168,7 @@ Die einzige Bindung an BashLib sind zwei Aufrufe in `showMakeTargets`:
 | Versionswerte | liest `showMakeTargets` nicht mehr selbst; der Aufrufer übergibt sie als zweiten Parameter |
 | Ohne Werte | die Ersatztexte von heute: `x.y.z`, `x.y.z → x.Y+1.0` … |
 | Woher die Werte kommen | von der Entwicklerseite, die die Version ohnehin kennt: ein Befehl aus ProjectTools oder BashLib gibt die vier Zeilen aus; das Makefile reicht sie durch |
-| `showProjectVersion`, `showReleaseTags` | bleiben in BashLib: Sie lesen Version und Git-Tags und geben nur über `printTheme*` aus |
+| `showProjectVersion`, `showReleaseTags` | bleiben in BashLib, weil sie Version und Git-Tags lesen; ihr Ort außerhalb von `make.lib.sh` ist Sache von bashlib:T-97 |
 
 Im Makefile bleibt es bei einer Zeile ohne Logik, siehe
 [Was im Makefile steht](#was-im-makefile-steht); `version-values` steht dort
@@ -225,11 +227,11 @@ ProjectTools. Für `info`, `hints` und Statuszeilen nicht mehr.
 
 **Nutzerprojekte:** die feste Palette (`colors.lib.sh`) und alles, was nicht
 Ausgabe im Theme ist: `tools.lib.sh`, `apps.lib.sh`, `logging.lib.sh`,
-`docker.lib.sh`, `build.lib.sh`, `version.lib.sh`, `python.lib.sh`,
-`make.lib.sh`.
+`docker.lib.sh`, `build.lib.sh`, `version.lib.sh`, `python.lib.sh`.
+`make.lib.sh` gehört nicht mehr dazu.
 
-**Umgekehrt braucht BashLib CLITheme:** `tools.lib.sh`, `apps.lib.sh` und
-`make.lib.sh` binden `cli.lib.sh` ein, damit die rund 230 `usageLine`-Aufrufe
+**Umgekehrt braucht BashLib CLITheme:** `tools.lib.sh` und `apps.lib.sh`
+binden `cli.lib.sh` ein, damit die rund 230 `usageLine`-Aufrufe
 über `tools.lib.sh` weiterlaufen. Gefunden wird sie über ein gesetztes
 `CLI_LIBS`, sonst über `clilib-path` (zehn Aufrufe: 0,1 s). Fehlt beides,
 bricht das Einbinden mit einer einzigen, gemeinsamen Meldung samt
@@ -244,41 +246,55 @@ außerhalb eines Projekts (BashTools) brauchen ein installiertes clitheme im
 
 ## Folgetickets und Reihenfolge
 
-1. **CLITheme:** `cli.lib.sh` wertet nur Farbfolgen aus, `themeEscape` ohne
-   Wirkung, `showMenu` entfällt; Tests für wörtliche Werte und fremde
-   Steuerfolgen; README und Sicherheitsprofil (T-70). Dazu die eigene
-   `make.lib.sh` mit `showMakeTargets NAME WERTE DATEI…` und den Tests dazu
-   aus BashLib (T-72). Danach ein Release, weil die
+**`make.lib.sh` von BashLib entfällt ganz** (Entscheidung des Menschen vom
+2026-11-27, Ziel: vollständige Migration aller Projekte). Es gibt deshalb
+keine dauerhaften Weiterleitungen in BashLib.
+
+1. **CLITheme, erledigt bis auf das Release:** `cli.lib.sh` wörtlich und nur
+   mit Farbfolgen (T-70), `make.lib.sh` mit `showMakeTargets` (T-72),
+   Steuerzeichen in Werten ersetzt (T-73). Danach ein Release, weil die
    Verbraucher es brauchen.
-2. **BashLib (T-96):** eigene `cli.lib.sh` entfernen und die aus CLITheme
+2. **BashLib T-96:** eigene `cli.lib.sh` entfernen und die aus CLITheme
    einbinden; `colors.lib.sh` in `tools.lib.sh` und `apps.lib.sh` selbst
-   laden; `printMakeHeading` und `printMakeValue` als Weiterleitung;
-   `showMakeTargets` aus `make.lib.sh` entfernen, `showMakeHeader` als
-   Weiterleitung, und den Befehl für die Versionswerte bereitstellen; die
-   Meldung ohne CLITheme; Mindestversion von CLITheme. Die im Ticket offene
-   Frage ist hier beantwortet: CLITheme wird Voraussetzung, ohne
-   Rückfallebene.
-3. **makefile-conventions (Skills-Repo, ohne Board):** `info` und `hints` mit
-   `printThemeHeading` und `printThemeValue`; `CLITHEME_TAG` als Pflicht in
-   `.dev-tools.conf.sh` samt Mindestversion; `clilib-path` neben
-   `bashlib-path`. Ebenso die Vorlagen `docker-build-script` und
-   `versioning.mk`.
-4. **Nutzerprojekte**, in beliebiger Reihenfolge nach 2: ProjectTools T-108,
-   agent-lessons T-778, StockPortfolio T-154, StockInfo T-157, BashTools T-3,
-   TSTools T-7, DevTools T-73, Darwin+Finanzen T-110. Die Tickets gelten
-   weiter. Dazu kommt je Projekt: `BASH_ENV` für `help`, `info` und `hints`
-   auf die `make.lib.sh` von CLITheme, in `help` eine Zeile
-   `showMakeTargets NAME WERTE DATEI…` statt der zwei heutigen; `printMake*` durch `printTheme*` ersetzen,
-   eigene `themeEscape`-Aufrufe streichen, `CLITHEME_TAG` eintragen. Eine
-   eigene `$(STATUS)`-Zeile bindet `cli.lib.sh` über `clilib-path` ein.
+   laden; die Meldung ohne CLITheme; Mindestversion von CLITheme. CLITheme
+   wird Voraussetzung, ohne Rückfallebene. `make.lib.sh` bleibt bis T-97
+   lauffähig.
+3. **BashLib T-97:** `make.lib.sh` auflösen: neuer Ort für
+   `showProjectVersion`, `showReleaseTags` und die vier Make-Werkzeuge, der
+   Befehl für die Versionswerte von `make help`, das eigene Makefile auf
+   die Libs von CLITheme.
+4. **makefile-conventions (Skills-Repo, ohne Board):** Zielbild und neue
+   Aufrufe stehen seit dem 2026-11-27 dort unter „Umstellung auf CLITheme“;
+   Rezepte und die Vorlage `versioning.mk` werden nach dem Release und
+   bashlib:T-97 umgeschrieben.
+5. **Projekte**, in beliebiger Reihenfolge nach 3, je Projekt zwei Tickets,
+   die sich in einer Runde liefern lassen:
 
-Die neun Tickets aus Schritt 2 und 4 sind am 2026-11-27 im Auftrag des
-Menschen ergänzt: Startbedingung (nach T-70 und T-72 samt Release, die
-Projekte zusätzlich nach bashlib:T-96), Verweis auf dieses Konzept und die
-Zusatzschritte als weitere Akzeptanzkriterien.
+   | Projekt | `cli.lib.sh` ablösen | `make.lib.sh` aus dem Makefile |
+   |---|---|---|
+   | ProjectTools | T-108 | T-109 |
+   | agent-lessons | T-778 | T-779 |
+   | StockPortfolio | T-154 | T-155 |
+   | StockInfo | T-157 | T-158 |
+   | TSTools | T-7 | T-8 |
+   | DevTools | T-73 | T-74 |
+   | Darwin+Finanzen | T-110 | T-111 |
+   | BashTools | T-3 | – (nutzt `make.lib.sh` nicht) |
+   | CLITheme | – (T-68 erledigt) | T-74 |
 
-Schritt 4 braucht keine zweite Umstellung: Nach Schritt 1 und 2 laufen alle
-Projekte unverändert weiter, weil Namen und Ausgabe gleich bleiben.
+   Je Projekt: `BASH_ENV` für `help`, `info` und `hints` auf die
+   `make.lib.sh` von CLITheme, in `help` eine Zeile
+   `showMakeTargets NAME WERTE DATEI…`, `printMake*` durch `printTheme*`
+   ersetzen, eigene `themeEscape`-Aufrufe streichen, `CLITHEME_TAG`
+   eintragen.
+6. **Daneben in CLITheme:** Beispiele für Bash und Makefile mit den eigenen
+   Libs (T-75); in agent-lessons der Schutz vor Steuerzeichen in der eigenen
+   Ausgabe (T-780).
+
+Die Tickets für `cli.lib.sh` sind am 2026-11-27 im Auftrag des Menschen um
+Startbedingung, Verweis auf dieses Konzept und Zusatzschritte ergänzt. Ein
+Projekt stellt nur einmal um: Nach Schritt 1 und 2 laufen alle Projekte
+unverändert weiter, weil Namen und Ausgabe der Funktionen gleich bleiben.
 
 ## Belege
 
