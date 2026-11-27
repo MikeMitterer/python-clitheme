@@ -92,7 +92,7 @@ und Ausgabe bleiben, wie sie sind.
 | `themeEscape` | Backslashes schützen | bleibt ohne Wirkung, gilt als veraltet |
 | `showMenu` | Menü mit `echo -e` | entfällt: in keinem Production-Ordner aufgerufen |
 | `printMakeHeading`, `printMakeValue` (BashLib) | wie oben mit `themeEscape` | gehen auf; entfallen in BashLib mit `make.lib.sh` (bashlib:T-97) |
-| `showMakeTargets` (BashLib) | Target-Liste von `make help` | wandert nach CLITheme in eine eigene `make.lib.sh`, ohne BashLib; Aufruf `showMakeTargets KOPF DATEI…`, ohne Platzhalter |
+| `showMakeTargets` (BashLib) | Target-Liste von `make help` | wandert nach CLITheme in eine eigene `make.lib.sh`, ohne BashLib; Aufruf `showMakeTargets PROJEKT DATEI…`, ohne Platzhalter, Kopf je Sprache aus `MAKE_TEXTS` |
 | `showMakeHeader` (BashLib) | Kopf von `make help` | geht auf im ersten Parameter von `showMakeTargets`; entfällt in BashLib mit `make.lib.sh` (bashlib:T-97) |
 | `showProjectVersion`, `showReleaseTags` (BashLib) | Version und Tags | bleiben in BashLib, aber nicht in `make.lib.sh`: den Ort entscheidet bashlib:T-97; Ausgabe über `printTheme*` |
 | `requireMakeSetup`, `installEditablePackage`, `uninstallPackage`, `installCliThemes` (BashLib) | Make-Werkzeuge ohne Ausgabe im Theme | neuer Ort oder Wegfall je Funktion: entscheidet bashlib:T-97 |
@@ -137,12 +137,34 @@ Dass das Entwickler-Makefile eines Projekts BashLib braucht, ist in Ordnung.
 Makefiles lesen und als Zeilen ausgeben.
 
 `showMakeHeader` ist keine eigene Aufgabe und geht in `showMakeTargets`
-auf. Der Satz „Verwende `make <target>`, wobei …“ und „Projekt:“ bzw.
-„Project:“ fallen weg, und mit ihnen die Spracherkennung (Entscheidungen
-des Menschen vom 2026-11-27). Die Lib enthält damit keinen Text, der von der
-Sprache abhängt.
+auf.
 
-**Der Kopf zeigt Projektname und aktuelle Version, Platzhalter entfallen**
+**Der Kopf zeigt den Aufruf und das Projekt mit Version, wie bisher bei
+agent-lessons** (Mike, 2026-11-27, T-79: „Die "Usage" sollt doch bei help
+angezeigt werden. … Farblich wie aktuell unter AgentLesson "make" +
+Versionsanzeige“). Das nimmt die frühere Entscheidung vom selben Tag zurück,
+Satz und Spracherkennung zu streichen:
+
+```text
+
+Please use `make <target>' where <target> is one of
+
+Project: AgentLessons 1.2.3
+```
+
+`target` und das Projekt stehen in der Gruppenfarbe, der übrige Text ohne
+Farbe.
+
+**Sprache: Englisch als Standard, Deutsch als zweite Sprache, weitere
+leicht einzufügen** (Mike, 2026-11-27: „Default-Sprache Englisch aber dann
+auch die deutsche Variante. Bei die Sprachabhängigen Teile so dass einfach
+weitere Sprachen eingefügt werden können“). Die Texte stehen im Array
+`MAKE_TEXTS` mit Schlüsseln wie `de.usage` und `de.project`; eine weitere
+Sprache sind zwei Einträge. `makeLanguage` erkennt die Sprache wie gettext
+(`LANGUAGE`, `LC_ALL`, `LC_MESSAGES`, `LANG`, sonst die Systemsprache unter
+macOS) und nimmt Englisch, wenn es für die Sprache keine Texte gibt.
+
+**Die Version steht im Projekt, Platzhalter entfallen**
 (Mike, 2026-11-27: „Die Hilfe kann auf {major}, {minor} und {patch}
 verzichten. Hilfe soll die aktuelle Version anzeigen und fertig“). Die Lib
 liest keine Version und ersetzt nichts; den Kopf setzt das Makefile mit
@@ -153,14 +175,14 @@ liest keine Version und ersetzt nichts; den Kopf setzt das Makefile mit
 
 | Parameter | Bedeutung |
 |---|---|
-| `$1` KOPF | Kopf in der Gruppenfarbe, etwa Projektname und Version; leer: kein Kopf |
+| `$1` PROJEKT | Projekt im Kopf, etwa Name und Version; leer: kein Kopf |
 | `$2…` DATEI | Makefiles in der Reihenfolge der Ausgabe |
 
 | Punkt | Festlegung |
 |---|---|
 | Ort | eigene `make.lib.sh` neben `cli.lib.sh` in CLITheme; sie bindet nur `cli.lib.sh` ein |
 | Beschreibungen | erscheinen wörtlich, auch `{version}` oder `{name}`; nichts wird ersetzt |
-| Ohne Versionsdatei | `readProjectVersion` liefert nichts, der Kopf ist dann nur der Name |
+| Ohne Versionsdatei | `readProjectVersion` liefert nichts, im Kopf steht dann nur der Name |
 | `showProjectVersion`, `showReleaseTags` | bleiben in BashLib, weil sie Version und Git-Tags lesen; ihr Ort außerhalb von `make.lib.sh` ist Sache von bashlib:T-97 |
 
 Ein Projekt, das im Kopf keine Version zeigt, braucht für `help`, `info`
@@ -274,7 +296,7 @@ keine dauerhaften Weiterleitungen in BashLib.
 
    Je Projekt: `BASH_ENV` für `help`, `info` und `hints` auf die
    `make.lib.sh` von CLITheme, in `help` eine Zeile
-   `showMakeTargets KOPF DATEI…` mit Name und Version im Kopf; Platzhalter
+   `showMakeTargets PROJEKT DATEI…` mit Name und Version; Platzhalter
    `{version}`, `{major}`, `{minor}`, `{patch}` aus den Beschreibungen
    streichen; `printMake*` durch `printTheme*`
    ersetzen, eigene `themeEscape`-Aufrufe streichen, `CLITHEME_TAG`

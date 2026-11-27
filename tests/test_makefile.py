@@ -67,20 +67,28 @@ pytestmark = pytest.mark.skipif(shutil.which("make") is None, reason="make fehlt
 
 
 def test_help_head_shows_name_and_version(tmp_path):
-    """Der Kopf von help ist Projektname und Version aus pyproject.toml, ohne Satz davor und
-    ohne Sprache; die Beschreibungen enthalten keine Platzhalter mehr, und keine Zeile ist
-    länger als 100 Zeichen."""
+    """Der Kopf von help nennt den Aufruf und „Projekt: Name Version“ (Version aus
+    pyproject.toml), deutsch bei deutscher Sprache; die Beschreibungen enthalten keine
+    Platzhalter, und keine Zeile ist länger als 100 Zeichen."""
+    env = dict(isolated_env(tmp_path), LANG="de_AT.UTF-8")
+    for name in ("LANGUAGE", "LC_ALL", "LC_MESSAGES"):
+        env.pop(name, None)
     result = subprocess.run(
         ["make", "--no-print-directory", "-C", str(ROOT), "help"],
         capture_output=True,
         text=True,
-        env=isolated_env(tmp_path),
+        env=env,
         check=True,
     )
     output = ANSI.sub("", result.stdout)
     version = re.search(r'(?m)^version = "(.+)"$', (ROOT / "pyproject.toml").read_text())[1]
-    assert output.splitlines()[:3] == ["", f"{ROOT.name} {version}", ""]
-    assert "{" not in output and "Verwende" not in output and "Maintainer" not in output
+    assert output.splitlines()[:4] == [
+        "",
+        "Verwende `make <target>', wobei <target> eines der folgenden ist",
+        "",
+        f"Projekt: {ROOT.name} {version}",
+    ]
+    assert "{" not in output and "Maintainer" not in output
     assert all(len(line) <= 100 for line in output.splitlines())
 
 

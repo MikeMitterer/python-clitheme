@@ -41,6 +41,8 @@ class Lib:
             XDG_CACHE_HOME=str(self.base / "cache"),
             CLI_LIBS=str(LIBS),
             TERM="xterm-256color",
+            # Sprache des Kopfes von showMakeTargets fest, sonst gälte die Systemsprache
+            LANG="en_US.UTF-8",
         )
         self.env.pop("BASH_LIBS", None)
         subprocess.run(
@@ -428,9 +430,10 @@ def make_lib(lib, code, **options):
 
 
 def test_make_targets_without_bashlib(lib):
-    """showMakeTargets KOPF DATEI… (aus BashLib _testMake.sh, ohne BashLib): Kopf wie
-    übergeben, Gruppen und Targets in Spalten, Beschreibungen wörtlich, auch Platzhalter wie
-    {version}; ##R und ##D in Server- und Danger-Farbe; nichts wird ausgewertet."""
+    """showMakeTargets PROJEKT DATEI… (aus BashLib _testMake.sh, ohne BashLib): Kopf mit
+    Aufruf und Projekt, Gruppen und Targets in Spalten, Beschreibungen wörtlich, auch
+    Platzhalter wie {version}; ##R und ##D in Server- und Danger-Farbe; nichts wird
+    ausgewertet."""
     (lib.base / "Makefile").write_text(MAKEFILE)
     (lib.base / "server.mk").write_text(SERVER)
     files = f"'{lib.base}/Makefile'"
@@ -438,7 +441,9 @@ def test_make_targets_without_bashlib(lib):
     assert (
         out
         == """
-demo 1.4.9
+Please use `make <target>' where <target> is one of
+
+Project: demo 1.4.9
 
   Setup
        setup                  Bereit zum Entwickeln
@@ -455,8 +460,8 @@ demo 1.4.9
     # Targets ohne Gruppe direkt nach dem Kopf: eine Leerzeile dazwischen
     (lib.base / "plain.mk").write_text("help: ## Hilfe\n##@ Setup\nsetup: ## Einrichten\n")
     out = make_lib(lib, f"showMakeTargets demo '{lib.base}/plain.mk'")
-    assert (
-        out == "\ndemo\n\n       help                   Hilfe\n"
+    assert out.endswith(
+        "\nProject: demo\n\n       help                   Hilfe\n"
         "\n  Setup\n       setup                  Einrichten\n\n"
     )
     loaded = make_lib(lib, "declare -F readProjectVersion makeFill showMakeHeader || true")
@@ -467,7 +472,7 @@ demo 1.4.9
     (lib.base / "name").write_text(hostile)
     both = f"{files} '{lib.base}/server.mk'"
     out = make_lib(lib, f'showMakeTargets "$(< "{lib.base}/name")" {both}')
-    assert out.startswith(f"\n{hostile}\n")
+    assert f"\nProject: {hostile}\n" in out
     assert f"       local                  Lokal {hostile}\n" in out
     assert out.index("tag-minor") < out.index("  Server\n")
     assert not (lib.base / "executed").exists() and not Path("executed").exists()
@@ -477,7 +482,9 @@ demo 1.4.9
     group, target, server, danger = (c.replace("\\x1B", "\x1b") for c in colors.split("|")[:4])
     assert len({group, target, server, danger}) == 4 and server.startswith("\x1b[")
     shown = make_lib(lib, f"showMakeTargets demo '{lib.base}/server.mk'", terminal=True)
-    assert f"\n{group}demo\x1b[0m\n" in shown
+    # Kopf wie showMakeHeader aus BashLib: target und Projekt in der Gruppenfarbe
+    assert f"Please use `make <{group}target\x1b[0m>' where <target> is one of" in shown
+    assert f"Project: {group}demo\x1b[0m" in shown
     for color, name in ((server, "server-update"), (danger, "server-DANGER-restore")):
         assert f"{color}{name}" in shown, name
     assert f"{target}local" in shown
@@ -485,12 +492,43 @@ demo 1.4.9
     assert ESC not in plain and "Bereit zum Entwickeln" in plain
 
 
+def test_make_head_language(lib):
+    """Kopf englisch als Standard, deutsch bei deutscher Sprache; LANGUAGE geht vor, außer die
+    Locale ist C; ohne Locale die Systemsprache (defaults); eine Sprache ohne Texte wird
+    englisch; eine weitere Sprache sind zwei Einträge in MAKE_TEXTS."""
+    (lib.base / "plain.mk").write_text("help: ## Hilfe\n")
+    call = f"showMakeTargets demo '{lib.base}/plain.mk'"
+    english = "Please use `make <target>' where <target> is one of"
+    german = "Verwende `make <target>', wobei <target> eines der folgenden ist"
+
+    def head(**extra: str) -> list[str]:
+        return make_lib(lib, call, extra=extra).splitlines()[1:4]
+
+    assert head() == [english, "", "Project: demo"]
+    assert head(LANG="de_AT.UTF-8") == [german, "", "Projekt: demo"]
+    assert head(LANG="fr_FR.UTF-8")[2] == "Project: demo"
+    assert head(LANG="en_US.UTF-8", LANGUAGE="de:en")[2] == "Projekt: demo"
+    assert head(LANG="C", LANGUAGE="de")[2] == "Project: demo"
+    # Ohne Locale: erste Systemsprache aus defaults (hier ein Ersatz, der de-AT nennt)
+    fake = lib.base / "fake-defaults"
+    fake.mkdir()
+    (fake / "defaults").write_text("#!/bin/sh\nprintf '(\\n    \"de-AT\",\\n    en\\n)\\n'\n")
+    (fake / "defaults").chmod(0o755)
+    system = {"LANG": "", "PATH": f"{fake}:{lib.with_clitheme}"}
+    assert head(**system)[2] == "Projekt: demo"
+    french = (
+        "MAKE_TEXTS[fr.usage]=\"Utilisez \\`make <{target}>'\"; MAKE_TEXTS[fr.project]='Projet :'; "
+    )
+    out = make_lib(lib, french + call, extra={"LANG": "fr_FR.UTF-8"}).splitlines()
+    assert out[1:4] == ["Utilisez `make <target>'", "", "Projet : demo"]
+
+
 def test_make_targets_refuses_wrong_calls(lib):
     """Weniger als zwei Argumente: Exit 2; eine fehlende Datei: Exit 1 ohne halbe Hilfe."""
     (lib.base / "Makefile").write_text(MAKEFILE)
     missing = f"showMakeTargets demo '{lib.base}/Makefile' '{lib.base}/missing.mk'"
     for call, code, message in (
-        ("showMakeTargets demo", 2, "KOPF DATEI… erwartet"),
+        ("showMakeTargets demo", 2, "PROJEKT DATEI… erwartet"),
         (missing, 1, "missing.mk"),
     ):
         result = subprocess.run(

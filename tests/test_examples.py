@@ -57,9 +57,10 @@ def example_env(tmp_path: Path) -> dict[str, str]:
         XDG_CACHE_HOME=str(tmp_path / "cache"),
         XDG_CONFIG_HOME=str(tmp_path / "config"),
         CLI_THEME="classic",
+        LANG="en_US.UTF-8",
         PATH=f"{Path(sys.executable).parent}{os.pathsep}{os.environ['PATH']}",
     )
-    for name in ("CLITHEME_EXPORT", "CLI_LIBS", "NO_COLOR"):
+    for name in ("CLITHEME_EXPORT", "CLI_LIBS", "NO_COLOR", "LANGUAGE", "LC_ALL", "LC_MESSAGES"):
         env.pop(name, None)
     subprocess.run(["clitheme", "install"], env=env, capture_output=True, check=True)
     return env
@@ -100,5 +101,6 @@ def test_lib_examples_in_a_terminal(tmp_path):
         text=True,
         env=env,
     )
-    assert result.stdout.splitlines()[:4] == ["", "examples", "", "  Example"], result.stdout
+    lines = result.stdout.splitlines()
+    assert lines[3:6] == ["Project: examples", "", "  Example"], result.stdout
     assert "report                 Print a short build report" in result.stdout
