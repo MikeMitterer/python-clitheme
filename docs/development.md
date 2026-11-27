@@ -6,13 +6,16 @@ Diese Seite beschreibt die Arbeit **an** CLITheme: Einrichten aus dem
 Checkout, Tests, Übersetzungen, Aufbau und Release. Alle Befehle zeigt
 `make help`, Installationsbefehle und Links zum Kopieren `make hints`.
 
-Das Makefile gibt nur über BashLib aus, MakeLib braucht es nicht:
-`make.lib.sh` schreibt `help`, `info`, `hints`, `version` und `tags`,
-`cli.lib.sh` die Statuszeilen. BashLib ist deshalb Voraussetzung. Den Kopf von
+Das Makefile kennt keine Farben, MakeLib braucht es nicht: `make.lib.sh`
+aus BashLib schreibt `help`, `info`, `hints`, `version` und `tags`, die
+eigene `src/cli_theme/bash/cli.lib.sh` die Statuszeilen, auch vor
+`make setup`. BashLib bleibt Voraussetzung für `make.lib.sh` und für die
+`tag-*`-Targets (`tag-version` aus ProjectTools). Den Kopf von
 `make help` („Verwende `make <target>' …“, „Projekt: …“) gibt es bei
 deutscher Sprache deutsch aus, sonst englisch. Farben und Abstände kommen
-von `clitheme export`; nach `make setup` gilt der eigene Code aus der
-`.venv`, sonst ein installiertes clitheme. Fehlt es, bleibt die Ausgabe
+von `clitheme export`; für `help`, `info`, `hints`, `version` und `tags`
+nach `make setup` vom eigenen Code aus der `.venv`, sonst und für die
+Statuszeilen von einem installierten clitheme. Fehlt es, bleibt die Ausgabe
 farblos.
 
 ## Übersicht
