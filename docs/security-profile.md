@@ -108,9 +108,12 @@ braucht dafür `--allow-run=clitheme`) und liest dessen Ausgabe mit
 `JSON.parse`; einen anderen Befehl startet es nur, wenn der Aufrufer ihn
 selbst übergibt (`LoadOptions.command`). Es liest und schreibt keine Dateien.
 
-Die mitgelieferte Bash-Lib (`src/cli_theme/bash/cli.lib.sh`, Ordner über
-`clilib-path`) läuft im Prozess des Skripts, das sie einbindet, mit demselben
-Vertrauen wie die installierte clitheme-Version. Beim Einbinden startet sie
+Die mitgelieferten Bash-Libs (`src/cli_theme/bash/cli.lib.sh` und
+`make.lib.sh` daneben, Ordner über
+`clilib-path`) laufen im Prozess des Skripts, das sie einbindet, mit demselben
+Vertrauen wie die installierte clitheme-Version. `make.lib.sh` liest dazu
+die Makefiles, die der Aufrufer nennt, und gibt deren Kommentare als Text
+aus. Beim Einbinden startet `cli.lib.sh`
 `clitheme export --bash` aus dem `PATH` und übernimmt dessen Ausgabe ohne
 `eval`: nur bekannte `THEME_*`-Namen, Farben nur als SGR-Folge, sonst gilt
 nichts davon; ein geerbtes `CLITHEME_EXPORT` prüft sie ebenso. Ausgegebene
