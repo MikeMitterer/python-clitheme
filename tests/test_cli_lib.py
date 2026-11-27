@@ -452,6 +452,13 @@ demo 1.4.9
 """
     )
     assert make_lib(lib, f"showMakeTargets '' {files}").startswith("\n  Setup\n")
+    # Targets ohne Gruppe direkt nach dem Kopf: eine Leerzeile dazwischen
+    (lib.base / "plain.mk").write_text("help: ## Hilfe\n##@ Setup\nsetup: ## Einrichten\n")
+    out = make_lib(lib, f"showMakeTargets demo '{lib.base}/plain.mk'")
+    assert (
+        out == "\ndemo\n\n       help                   Hilfe\n"
+        "\n  Setup\n       setup                  Einrichten\n\n"
+    )
     loaded = make_lib(lib, "declare -F readProjectVersion makeFill showMakeHeader || true")
     assert loaded == ""
 

@@ -31,8 +31,9 @@ __CLITHEME_MAKE_LIB__="make.lib.sh"
 # als Zeile, aus den Makefiles in der angegebenen Reihenfolge. Server-Targets mit `##R`
 # (schreibend) und `##D` (destruktiv) stehen ebenso da, der Name in der Server- bzw.
 # Danger-Farbe des Themes. Zuweisungen (NAME := …) und Targets ohne `##` zählen nicht.
-# Die Beschreibung erscheint als Text, wie sie dasteht. Die Ausgabe endet mit einer
-# Leerzeile.
+# Die Beschreibung erscheint als Text, wie sie dasteht. Nach dem Kopf steht eine
+# Leerzeile, außer es folgt eine Gruppe, die ihren Abstand selbst mitbringt. Die
+# Ausgabe endet mit einer Leerzeile.
 #
 # Usage:
 #     showMakeTargets "$${PROJECT_NAME}" Makefile
@@ -54,7 +55,7 @@ showMakeTargets() {
     fi
     local -r _head="${1}"
     shift
-    local _file _line _target _color
+    local _file _line _target _color _gap=no
     # Leerzeichen am Rand des Namens bzw. der Beschreibung fangen die Muster nicht ein
     local -r _GROUP='^##@[[:space:]]*(.*[^[:space:]])?[[:space:]]*$'
     local -r _TARGET='^([A-Za-z0-9_-]+):(.*)$'
@@ -71,11 +72,13 @@ showMakeTargets() {
         printf '\n'
         themeStyle "${_head}" "${THEME_COLOR_GROUP}"
         printf '\n'
+        _gap=yes
     fi
     for _file in "$@"; do
         while IFS= read -r _line || [[ -n ${_line} ]]; do
             _line="${_line%$'\r'}"
             if [[ ${_line} =~ ${_GROUP} ]]; then
+                _gap=no
                 printThemeHeading "${BASH_REMATCH[1]}"
             elif [[ ${_line} =~ ${_TARGET} && ${BASH_REMATCH[2]} != =* ]] \
                     && _target="${BASH_REMATCH[1]}" && [[ ${BASH_REMATCH[2]} =~ ${_MARKER} ]]; then
@@ -85,6 +88,8 @@ showMakeTargets() {
                     *) _color="" ;;
                 esac
                 [[ -z ${_color} ]] || _target="$(themeInline "${_color}" "${_target}" "")"
+                [[ ${_gap} == no ]] || printf '\n'
+                _gap=no
                 printThemeRow "${_target}" "${BASH_REMATCH[2]}"
             fi
         done < "${_file}"
