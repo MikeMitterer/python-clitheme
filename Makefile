@@ -82,18 +82,20 @@ SHELL_FILES := .githooks/pre-commit .dev-tools.conf.sh .docs-check.conf.sh .repo
 
 # ─── Ausgabe ─────────────────────────────────────────────────────────────────
 
-# Ausgabe im CLI-Theme nur über BashLib: make.lib.sh für help, info, hints, version und tags,
-# cli.lib.sh für Statuszeilen. Das Makefile kennt keine Farben. Die THEME_*-Werte gibt es
+# Ausgabe im CLI-Theme: make.lib.sh aus BashLib für help, info, hints, version und tags, die
+# eigene cli.lib.sh (src/cli_theme/bash) für Statuszeilen. Das Makefile kennt keine Farben. Die THEME_*-Werte gibt es
 # einmal je make-Lauf als CLITHEME_EXPORT weiter, aus dem clitheme dieses Checkouts (.venv),
 # sonst dem installierten.
 THEME_CMD := $(firstword $(wildcard $(VENV)/bin/clitheme) clitheme)
 clitheme_export = $(eval clitheme_export := $$(shell $(THEME_CMD) export --bash 2>/dev/null))$(clitheme_export)
 
-# Statuszeile „✓ Text“ über printThemeStatus, ohne BashLib schlicht; so bleiben die Meldungen
-# vor make setup und das Fehlen von BashLib selbst lesbar. Wie im Makefile von ProjectTools.
+# Statuszeile „✓ Text“ über printThemeStatus aus der eigenen cli.lib.sh, nicht aus BashLib
+# (T-68); sie liegt in jedem Checkout, auch vor make setup. Ohne clitheme (und ohne geerbten
+# CLITHEME_EXPORT) schlicht: Die Lib gäbe sonst in jeder Rezeptzeile ihren Hinweis aus.
 # Im Rezept: @$(STATUS); status ✓ "Text" OK   (Rolle OK, WARN oder ERR; Werte über die Umgebung)
 STATUS = status() { \
-	if [[ -r "$${BASH_LIBS}/cli.lib.sh" ]] && source "$${BASH_LIBS}/cli.lib.sh" 2>/dev/null; \
+	if { [[ -n $${CLITHEME_EXPORT:-} ]] || command -v clitheme >/dev/null; } && \
+		source "$${WORKSPACE}/src/cli_theme/bash/cli.lib.sh"; \
 	then printThemeStatus "$$@"; else printf '  %s %s\n' "$$1" "$$2"; fi; }
 
 # Bricht ab, wenn make.lib.sh fehlt; vor make setup gibt es BashLib noch nicht. Wie im Makefile

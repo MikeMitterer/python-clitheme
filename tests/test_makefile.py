@@ -562,6 +562,33 @@ def test_hints_point_tools_to_setup(tmp_path):
         assert not any(value.startswith("nicht abrufbar") for value in rows.values()), rows
 
 
+def test_status_lines_come_from_own_cli_lib_without_bashlib(tmp_path):
+    """Statuszeilen ($(STATUS)) kommen aus src/cli_theme/bash/cli.lib.sh des Checkouts, auch ohne
+    BashLib; erkennbar an der Einrückung aus einem geerbten Theme-Export. Ohne clitheme und ohne
+    Export bleibt die Zeile schlicht und ohne Hinweis auf stderr."""
+    checkout = scratch_repo(tmp_path, own_theme=False)
+    (checkout / "src" / "cli_theme" / "bash").mkdir(parents=True)
+    shutil.copy(ROOT / "src/cli_theme/bash/cli.lib.sh", checkout / "src/cli_theme/bash")
+    exported = subprocess.run(
+        [str(THEME_COMMAND), "export", "--bash"],
+        env=dict(os.environ, CLI_THEME="mono"),
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.replace("\n", " ")
+    wide = exported.replace("THEME_INDENT_GROUP='  '", "THEME_INDENT_GROUP='    '")
+    assert wide != exported
+    env = isolated_env(tmp_path)
+    env["BASH_LIBS"] = ""
+    env["PATH"] = minimal_path(tmp_path, "env", "rm")
+    message = "✓ Checkout zurückgesetzt, neu einrichten: make setup"
+    result = run_make(checkout, "clean", dict(env, CLITHEME_EXPORT=wide))
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == f"    {message}\n", result.stdout
+    result = run_make(checkout, "clean", env)
+    assert (result.returncode, result.stdout, result.stderr) == (0, f"  {message}\n", "")
+
+
 def test_makefile_prints_only_through_bashlib():
     """Nach der Makefile-Konvention: kein MakeLib, keine Farben oder THEME_*-Werte im Makefile,
     kein eigenes Rezept für help und hints, keine Kennzeichnung „— Maintainer“; help, info
