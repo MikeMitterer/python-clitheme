@@ -67,8 +67,6 @@ text appears without colors.
 Bash and Make lay out the report like the libraries do: status lines at the
 indent of the headings, and a label longer than the label width on its own
 line unless the first column is widened (Bash does that for the list).
-- **TypeScript and Deno** start `clitheme export --json` once and read the
-  JSON object. There is no separate package for them.
 
 All examples write colors only to a terminal; in a pipe the text stays
 plain.
