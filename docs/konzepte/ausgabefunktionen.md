@@ -83,7 +83,7 @@ und Ausgabe bleiben, wie sie sind.
 | `usageLine` | zweispaltige Hilfezeile der alten Skripte | bleibt, auch mit Palette im Text |
 | `themeStyle`, `themeAccent`, `themeMark`, `themeInline` | Bausteine für Farbe im Text | bleiben |
 | `themeEscape` | Backslashes schützen | bleibt ohne Wirkung, gilt als veraltet |
-| `showMenu` | Menü mit `echo -e` | entfällt: in keinem der sechs Production-Ordner aufgerufen |
+| `showMenu` | Menü mit `echo -e` | entfällt: in keinem Production-Ordner aufgerufen |
 | `printMakeHeading`, `printMakeValue` (BashLib) | wie oben mit `themeEscape` | gehen auf; in BashLib für den Übergang als Weiterleitung |
 | `showMakeHeader`, `showMakeTargets` (BashLib) | Kopf und Target-Liste von `make help` | bleiben in BashLib |
 | `showProjectVersion`, `showReleaseTags` (BashLib) | Version und Tags | bleiben in BashLib, geben über `printTheme*` aus |
