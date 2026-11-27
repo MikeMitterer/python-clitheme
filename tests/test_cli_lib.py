@@ -375,3 +375,29 @@ def test_clilib_path_in_checkout(tmp_path):
         assert result.stdout == f"{LIBS}\n"
     result = subprocess.run([str(CLILIB_PATH), "x"], capture_output=True, text=True)
     assert result.returncode == 2 and "Aufruf: clilib-path" in result.stderr
+
+
+def test_values_are_literal_and_only_color_sequences_count(lib):
+    """Werte erscheinen wörtlich, ohne themeEscape: Backslashes, $(…) und fremde Steuerfolgen
+    (Fenstertitel, Bildschirm löschen) stehen als Text da, in der Pipe und am Terminal. Nur
+    Farbfolgen als Escape-Text (\\x1B[…m, \\033[…m, \\e[…m) wirken am Terminal und fehlen in der
+    Pipe. themeEscape gibt seinen Text unverändert zurück; showMenu gibt es nicht mehr."""
+    run = lib.run
+    value = r"C:\new\table $(touch executed) \x07 \x1B]0;titel\x07 \x1B[2J"
+    script = lib.base / "value.sh"
+    script.write_text(f"printThemeValue Pfad '{value}'\nprintThemeStatus x '{value}' ERR\n")
+    call = f'source "{script}"'
+    piped = run(call)
+    assert piped == f"       Pfad                   {value}\n  x {value}\n"
+    shown = run(call, terminal=True)
+    assert shown.count(value) == 2, shown
+    assert "\x1b]" not in shown and "\x1b[2J" not in shown and "\x07" not in shown, shown
+    assert not (lib.base / "executed").exists() and not Path("executed").exists()
+
+    for code in (r"\x1B[35m", r"\x1b[35m", r"\033[35m", r"\e[35m"):
+        text = f"a {code}b\\x1B[0m c"
+        assert run(f"printThemeHint '{text}'") == "       a b c\n", code
+        assert "a \x1b[35mb\x1b[0m c" in run(f"printThemeHint '{text}'", terminal=True), code
+
+    assert run(r"themeEscape 'a\b\\c'") == r"a\b\\c"
+    assert run("declare -F showMenu || true") == ""

@@ -114,7 +114,10 @@ Vertrauen wie die installierte clitheme-Version. Beim Einbinden startet sie
 `clitheme export --bash` aus dem `PATH` und übernimmt dessen Ausgabe ohne
 `eval`: nur bekannte `THEME_*`-Namen, Farben nur als SGR-Folge, sonst gilt
 nichts davon; ein geerbtes `CLITHEME_EXPORT` prüft sie ebenso. Ausgegebene
-Texte wertet sie nicht aus. `clilib-path` sucht nur unter seinem eigenen
+Texte wertet sie nicht aus: Werte von außen erscheinen wörtlich, auch
+Backslash-Folgen und Steuerfolgen als Text (Fenstertitel, Bildschirm
+löschen). Umgesetzt werden am Terminal nur Farbfolgen der Form `[0-9;]*m`;
+steht eine solche als Text in einem fremden Wert, färbt sie, mehr nicht. `clilib-path` sucht nur unter seinem eigenen
 Installationsort und gibt einen Ordner aus; bei editierbarer Installation ist
 das der Klon, den pip in `direct_url.json` dieser Installation vermerkt hat.
 
