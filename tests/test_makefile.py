@@ -54,6 +54,7 @@ def isolated_env(folder: Path) -> dict[str, str]:
     XDG_CONFIG_HOME bleibt: auch git liest dort seine Einstellungen. pipx sieht über den Link
     cache/pipx seinen echten Venv-Cache, sonst baute pipx run devtools in jedem Test neu."""
     env = dict(os.environ, CLI_THEME=NO_THEME, XDG_CACHE_HOME=str(folder / "cache"))
+    env.pop("CLITHEME_EXPORT", None)
     env.setdefault("BASH_LIBS", bash_libs())
     pipx_cache = folder / "cache" / "pipx"
     if pipx_venv_cache() and not os.path.lexists(pipx_cache):
