@@ -375,7 +375,10 @@ gemacht hat, aber ohne BashLib: `printThemeHeading`,
 mit Backslashes, `$(…)` und Steuerfolgen in einem Wert stehen so da, wie
 sie sind, ohne sie vorher zu schützen. Nur Farbfolgen als Text (`\x1B[…m`,
 `\033[…m`, `\e[…m`) wirken, etwa aus `themeAccent` oder einer Palette wie
-`${YELLOW}…${NC}`. `themeEscape` ist veraltet und gibt seinen Text
+`${YELLOW}…${NC}`. Echte Steuerzeichen in einem Wert, etwa die Folgen
+für Fenstertitel setzen oder Bildschirm löschen, werden durch `�` ersetzt;
+Zeilenumbruch und Tabulator bleiben. Python-Bibliothek und Deno-Paket tun
+dasselbe. `themeEscape` ist veraltet und gibt seinen Text
 unverändert zurück; `showMenu` aus BashLib ist nicht enthalten. Sie braucht
 Bash 5. Ohne Terminal, mit `NO_COLOR` oder `TERM=dumb` kommen die
 Zeilen ohne Escape-Folgen, ohne clitheme ohne Farben und mit den Abständen

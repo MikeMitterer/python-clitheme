@@ -365,7 +365,10 @@ BashLib: `printThemeHeading`, `printThemeRow`, `printThemeValue`,
 control sequences in a value appear as they are, without escaping them
 first. Only color sequences written as text (`\x1B[…m`, `\033[…m`,
 `\e[…m`) take effect, such as those from `themeAccent` or a palette like
-`${YELLOW}…${NC}`. `themeEscape` is deprecated and returns its text
+`${YELLOW}…${NC}`. Real control characters in a value, such as the
+sequences that set the window title or clear the screen, are replaced by
+`�`; line break and tab stay. The Python library and the Deno package do
+the same. `themeEscape` is deprecated and returns its text
 unchanged; BashLib's `showMenu` is not included. It needs Bash 5. Without a terminal, with
 `NO_COLOR` or `TERM=dumb` the lines come without escape sequences; without
 clitheme without colors and with the spacing of classic. `clilib-path`

@@ -1,6 +1,7 @@
 """Ausgabe mit rich: Stile je Rolle, Abstände und Helfer für Überschrift, Zeile und Hinweis."""
 
 import os
+import re
 import shutil
 import sys
 from collections.abc import Iterable
@@ -12,6 +13,8 @@ from rich.text import Text
 
 from cli_theme.theme import Theme, ThemeError, fallback_theme, load_theme, theme_path
 
+# Steuerzeichen außer Zeilenumbruch und Tabulator: C0, DEL und C1 (U+0080 bis U+009F).
+CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
 # Annahme, wenn das Terminal seine Breite nicht nennt.
 FALLBACK_COLUMNS = 100
 # Schmaler darf die Wertspalte nicht werden; sonst steht der Wert unter seiner Bezeichnung.
@@ -46,6 +49,25 @@ def styles(theme: Theme | None = None) -> dict[str, str]:
     """rich-Stil je Rolle; leer heißt Terminalfarbe."""
     theme = theme or current_theme()
     return {role: rich_style(value) for role, value in theme.colors.items()}
+
+
+def guard(text: str) -> str:
+    """Entschärft Steuerzeichen in einem Text: Es bleiben Zeilenumbruch und Tabulator; jedes
+    andere Steuerzeichen (übrige C0-Zeichen samt ESC, DEL, die C1-Zeichen U+0080 bis U+009F)
+    wird zu „�“. So bringt ein Wert von außen keine Steuerfolge ans Terminal, etwa Fenstertitel
+    setzen oder Bildschirm löschen, und keine eigene Farbe: Farben kommen hier nur aus den
+    Stilen von rich. Bash-Lib (themeGuard) und Deno-Paket (guard) lassen zusätzlich Farbfolgen
+    durch, weil ihre Bausteine sie in Texte einbauen."""
+    return CONTROL.sub("\ufffd", text)
+
+
+def guarded(text: Text) -> Text:
+    """text mit entschärften Steuerzeichen (guard); gleich viele Zeichen, die Stile bleiben."""
+    if (clean := guard(text.plain)) == text.plain:
+        return text
+    text = text.copy()
+    text.plain = clean
+    return text
 
 
 def plain_requested() -> bool:
@@ -141,7 +163,11 @@ class Output:
         MIN_VALUE_WIDTH Zeichen, steht der Kopf allein und der Text darunter mit I_ROW.
         wrap=False: nie umbrechen, auch wenn die Zeile breiter ist als das Terminal; für
         Befehle und Pfade zum Kopieren. Farben und der Abschluss durch finish gelten weiter.
+        Steuerzeichen im Text entschärft guard. head, row, rows, hint und error tun das schon
+        vorher selbst: Eine Unterklasse, die write ersetzt, bekommt von ihnen geschützten Text
+        und ruft für eigene Ausgaben guard bzw. guarded auf.
         """
+        text = guarded(text)
         target = stream or self.stream
         if not any(target is seen for seen in self.written):
             self.written.append(target)
@@ -168,7 +194,8 @@ class Output:
             self.stream.write("\n" * self.spacing("space"))
         self.started = True
         indent = self.indent("i_head")
-        self.write(Text(indent) + Text(title, style=self.styles["head"]), hang=len(indent))
+        title_text = Text(guard(title), style=self.styles["head"])
+        self.write(Text(indent) + title_text, hang=len(indent))
 
     def row(self, label: str | Text, value: object, wrap: bool = True) -> None:
         """Bezeichnung (Rolle key) und Wert (Rolle val) in festen Spalten.
@@ -186,10 +213,7 @@ class Output:
         jeder Wert in seiner Zeile, und Listen fluchten untereinander. Bleiben daneben weniger
         als MIN_VALUE_WIDTH Zeichen, gilt W_KEY wie bei row.
         """
-        entries = [
-            (label if isinstance(label, Text) else Text(label, style=self.styles["key"]), value)
-            for label, value in entries
-        ]
+        entries = [(self._label(label), value) for label, value in entries]
         key, gap, step = self.spacing("w_key"), self.spacing("gap"), self.spacing("w_col")
         longest = max((label.cell_len for label, _ in entries), default=0)
         if longest > key:
@@ -200,13 +224,21 @@ class Output:
         for label, value in entries:
             self._row(label, value, key, wrap)
 
+    def _label(self, label: str | Text) -> Text:
+        """Bezeichnung als Text in der Rolle key, Steuerzeichen entschärft."""
+        if isinstance(label, Text):
+            return guarded(label)
+        return Text(guard(label), style=self.styles["key"])
+
     def _row(self, label: str | Text, value: object, key: int, wrap: bool) -> None:
         """row mit der Breite key für die Bezeichnung statt W_KEY."""
         self.started = True
         indent = self.indent("i_row")
-        label_text = label if isinstance(label, Text) else Text(label, style=self.styles["key"])
+        label_text = self._label(label)
         value_text = (
-            value if isinstance(value, Text) else Text(str(value), style=self.styles["val"])
+            guarded(value)
+            if isinstance(value, Text)
+            else Text(guard(str(value)), style=self.styles["val"])
         )
         width = key + self.spacing("gap")
         column = len(indent) + width
@@ -221,9 +253,9 @@ class Output:
         """Hinweistext, eingerückt um I_HINT, in der Rolle hint, Zeile für Zeile."""
         self.started = True
         indent = self.indent("i_hint")
-        for line in value.splitlines():
+        for line in guard(value).splitlines():
             self.write(Text(indent) + Text(line, style=self.styles["hint"]), hang=len(indent))
 
     def error(self, message: str) -> None:
         """Fehlermeldung in der Rolle err auf den Fehlerstrom."""
-        self.write(Text(message, style=self.styles["err"]), self.error_stream)
+        self.write(Text(guard(message), style=self.styles["err"]), self.error_stream)

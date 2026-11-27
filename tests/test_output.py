@@ -6,7 +6,16 @@ from pathlib import Path
 
 from rich.text import Text
 
-from cli_theme import Output, current_theme, parse_theme, rich_style, styles, template_text
+from cli_theme import (
+    Output,
+    current_theme,
+    guard,
+    guarded,
+    parse_theme,
+    rich_style,
+    styles,
+    template_text,
+)
 
 ESCAPE = re.compile(r"\x1b\[[0-9;]*m")
 
@@ -229,3 +238,46 @@ def test_write_without_wrap_counts_for_finish():
     out.write(Text("make setup"), wrap=False)
     out.finish()
     assert stream.getvalue() == "make setup\n\n"
+
+
+def test_control_characters_in_values_are_replaced():
+    """Echte Steuerzeichen in Überschrift, Bezeichnung, Wert, Hinweis und Fehlermeldung
+    (Fenstertitel, Bildschirm löschen, DEL, C1, fremde Farbfolge) erscheinen als „�“, auch in
+    einem übergebenen Text-Objekt; der Zeilenumbruch bleibt."""
+    evil = "x\x1b]0;titel \x1b[2J \x7f \x9b2J \x1b[31mrot ende"
+    safe = "x�]0;titel �[2J � �2J �[31mrot ende"
+    stream, errors = io.StringIO(), io.StringIO()
+    out = Output(stream, errors, theme=theme())
+    out.head(evil)
+    out.row(evil, evil)
+    out.row(Text(evil), Text(evil))
+    out.hint(evil)
+    out.error(evil)
+    assert stream.getvalue().count(safe) == 6 and errors.getvalue().count(safe) == 1
+    for text in (stream.getvalue(), errors.getvalue()):
+        assert not re.search(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]", text), repr(text)
+    stream = io.StringIO()
+    Output(stream, theme=theme()).hint("a b\nc")
+    assert stream.getvalue() == "       a b\n       c\n"
+
+
+def test_subclass_replacing_write_still_gets_guarded_text():
+    """Ersetzt eine Unterklasse write ganz (wie agent-lessons), bekommen head, row, rows, hint
+    und error trotzdem Text ohne Steuerzeichen; für eigene Ausgaben stehen guard und guarded
+    öffentlich bereit."""
+    evil = "x\x1b]0;titel \x1b[2J \x9b2J ende"
+    seen: list[str] = []
+
+    class Raw(Output):
+        def write(self, text, stream=None, hang=0, wrap=True):
+            seen.append(text.plain)
+
+    out = Raw(io.StringIO(), io.StringIO(), theme=theme())
+    out.head(evil)
+    out.row(evil, evil)
+    out.rows([(evil, Text(evil)), (Text(evil), evil)])
+    out.hint(evil)
+    out.error(evil)
+    assert len(seen) >= 6 and sum(line.count("x�]0;titel �[2J �2J ende") for line in seen) == 9
+    assert not any(re.search(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]", line) for line in seen), seen
+    assert guard(evil) == "x�]0;titel �[2J �2J ende" == guarded(Text(evil)).plain

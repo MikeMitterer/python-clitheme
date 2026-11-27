@@ -9,7 +9,7 @@ from typing import Any, NoReturn, TextIO
 
 from rich.text import Text
 
-from cli_theme.output import FALLBACK_COLUMNS, Output, current_theme, output_width
+from cli_theme.output import FALLBACK_COLUMNS, Output, current_theme, guard, output_width
 from cli_theme.theme import Theme
 
 # Platz der Kurzform „-x | “; ohne Kurzform bleibt er frei, damit die Langformen bündig stehen.
@@ -81,6 +81,15 @@ class HelpFormatter(argparse.HelpFormatter):
                 return items
             title = f"{self.heading}:"
             return formatter._render(lambda out: out.head(title)) + items
+
+    def _format_text(self, text: str) -> str:
+        """Freier Text (Beschreibung, Epilog) wie in argparse, Steuerzeichen entschärft: Er
+        läuft nicht über Output."""
+        return guard(super()._format_text(text))
+
+    def _format_usage(self, *args: Any, **kwargs: Any) -> str:
+        """Aufrufzeile wie in argparse, Steuerzeichen entschärft."""
+        return guard(super()._format_usage(*args, **kwargs))
 
     def add_rows(self, title: str | None, rows: Iterable[tuple[str, str]]) -> None:
         """Eigener Abschnitt, etwa eine Befehlsliste: Überschrift und Zeilen wie die Optionen."""
@@ -251,5 +260,6 @@ class ArgumentParser(argparse.ArgumentParser):
         return formatter.format_help() + "\n"
 
     def exit(self, status: int = 0, message: str | None = None) -> NoReturn:
-        """Wie argparse; eine Meldung (etwa von error) endet zusätzlich mit einer Leerzeile."""
-        super().exit(status, f"{message}\n" if message else message)
+        """Wie argparse; eine Meldung (etwa von error) endet zusätzlich mit einer Leerzeile,
+        Steuerzeichen darin (etwa aus einem falschen Argument) sind entschärft."""
+        super().exit(status, f"{guard(message)}\n" if message else message)

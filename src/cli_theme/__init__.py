@@ -5,7 +5,7 @@ legt die Vorlagen an.
 """
 
 from cli_theme.arguments import ArgumentParser, HelpFormatter
-from cli_theme.output import Output, current_theme, rich_style, styles
+from cli_theme.output import Output, current_theme, guard, guarded, rich_style, styles
 from cli_theme.theme import (
     DEFAULT_THEME,
     ROLES,
@@ -33,6 +33,8 @@ __all__ = [
     "ThemeError",
     "config_dir",
     "current_theme",
+    "guard",
+    "guarded",
     "install_themes",
     "load_theme",
     "parse_theme",

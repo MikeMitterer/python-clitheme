@@ -169,8 +169,8 @@ themeLoad
 # Gibt den Hinweis zur Theme-Datei einmal auf stderr aus, nur am Terminal.
 themeNotice() {
     [[ -n ${THEME_NOTICE} && -t 2 ]] || return 0
-    printf '%s⚠ %s\n%s%s\n' "${THEME_INDENT_GROUP}" "${THEME_NOTICE%%$'\n'*}" \
-        "${THEME_INDENT_HINT}" "${THEME_NOTICE#*$'\n'}" >&2
+    printf '%s⚠ %s\n%s%s\n' "${THEME_INDENT_GROUP}" "$(themeGuard "${THEME_NOTICE%%$'\n'*}")" \
+        "${THEME_INDENT_HINT}" "$(themeGuard "${THEME_NOTICE#*$'\n'}")" >&2
     THEME_NOTICE=""
 }
 
@@ -185,6 +185,51 @@ themeStyle() {
     fi
 }
 
+# Entschärft echte Steuerzeichen in einem Text: Es bleiben Zeilenumbruch, Tabulator und
+# Farbfolgen (ESC [ Ziffern ; m); jedes andere Steuerzeichen (übrige C0-Zeichen, DEL, die
+# C1-Zeichen U+0080 bis U+009F) wird zu „�“. So bringt ein Wert von außen keine Steuerfolge
+# ans Terminal, etwa Fenstertitel setzen oder Bildschirm löschen. Dieselbe Regel gilt in der
+# Python-Bibliothek (output.py) und im Deno-Paket (mod.ts).
+#
+# $1 Text
+themeGuard() {
+    # Der häufige Fall ohne Steuerzeichen kostet nur diese Prüfung (\302 leitet C1 in UTF-8 ein).
+    if [[ ${1} != *[[:cntrl:]]* && ${1} != *$'\302'* ]]; then
+        printf '%s' "${1}"
+        return 0
+    fi
+    # Byteweise, unabhängig von der Locale des Aufrufers
+    local LC_ALL=C
+    local -r _GUARD_TEXT="${1}" _SGR='^\[[0-9;]*m'
+    local _guarded="" _byte _index=0
+    while (( _index < ${#_GUARD_TEXT} )); do
+        _byte="${_GUARD_TEXT:_index:1}"
+        case "${_byte}" in
+            $'\n' | $'\t') _guarded+="${_byte}" ;;
+            $'\033')
+                if [[ ${_GUARD_TEXT:_index+1} =~ ${_SGR} ]]; then
+                    _guarded+="${_byte}${BASH_REMATCH[0]}"
+                    (( _index += ${#BASH_REMATCH[0]} ))
+                else
+                    _guarded+="�"
+                fi
+                ;;
+            $'\302')
+                if [[ ${_GUARD_TEXT:_index+1:1} == [$'\200'-$'\237'] ]]; then
+                    _guarded+="�"
+                    (( _index += 1 ))
+                else
+                    _guarded+="${_byte}"
+                fi
+                ;;
+            [$'\001'-$'\037'] | $'\177') _guarded+="�" ;;
+            *) _guarded+="${_byte}" ;;
+        esac
+        (( _index += 1 ))
+    done
+    printf '%s' "${_guarded}"
+}
+
 # Setzt nur Farbfolgen um, die als Escape-Text dastehen (\x1B[…m, \033[…m, \e[…m), etwa aus
 # themeAccent, THEME_COLOR_* oder einer Palette wie ${YELLOW}…${NC}. Jeder andere Text erscheint
 # wörtlich, auch jeder andere Backslash und jede andere Steuerfolge als Text: Werte von außen
@@ -192,7 +237,8 @@ themeStyle() {
 #
 # $1 Text
 themeDecode() {
-    local _rest="${1}" _result=""
+    local _rest _result=""
+    _rest="$(themeGuard "${1}")"
     local -r _SGR_TEXT='\\(x1[Bb]|033|[eE])\[([0-9;]*)m'
     while [[ ${_rest} =~ ${_SGR_TEXT} ]]; do
         _result+="${_rest%%"${BASH_REMATCH[0]}"*}"$'\033'"[${BASH_REMATCH[2]}m"
