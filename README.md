@@ -357,11 +357,16 @@ console.log(theme.help({
 ```
 
 **Bash library `cli.lib.sh`:** clitheme ships the theme output for Bash
-scripts, the same functions and output as `cli.lib.sh` in BashLib, but
-without BashLib: `printThemeHeading`, `printThemeRow`, `printThemeValue`,
+scripts, the functions known from `cli.lib.sh` in BashLib, but without
+BashLib: `printThemeHeading`, `printThemeRow`, `printThemeValue`,
 `printThemeOption`, `printThemeExample`, `printThemeHint`, `printThemeStatus`,
-`usageLine`, `showMenu` and the building blocks `themeStyle`, `themeAccent`,
-`themeMark` and `themeEscape`. It needs Bash 5. Without a terminal, with
+`usageLine` and the building blocks `themeStyle`, `themeAccent` and
+`themeMark`. Text is printed literally: paths with backslashes, `$(…)` and
+control sequences in a value appear as they are, without escaping them
+first. Only color sequences written as text (`\x1B[…m`, `\033[…m`,
+`\e[…m`) take effect, such as those from `themeAccent` or a palette like
+`${YELLOW}…${NC}`. `themeEscape` is deprecated and returns its text
+unchanged; BashLib's `showMenu` is not included. It needs Bash 5. Without a terminal, with
 `NO_COLOR` or `TERM=dumb` the lines come without escape sequences; without
 clitheme without colors and with the spacing of classic. `clilib-path`
 prints the folder of `cli.lib.sh`, in a clone, an installed and an editable
