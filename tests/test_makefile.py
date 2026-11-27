@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from conftest import Sandbox
 
 ROOT = Path(__file__).resolve().parents[1]
 ANSI = re.compile(r"\x1b\[[0-9;]*m|\x1b\(B")
@@ -614,6 +615,25 @@ def plain_tools(folder: Path) -> str:
         if shutil.which(tool):
             (bin_dir / tool).symlink_to(shutil.which(tool))
     return str(bin_dir)
+
+
+def test_missing_clitheme_notice_not_before_every_line(tmp_path):
+    """Ohne clitheme und ohne geerbten Export zeigen help, info und hints am Terminal den Hinweis
+    „clitheme fehlt“ höchstens einmal (T-78): Jede Rezeptzeile ist eine eigene Shell und lädt
+    die Lib neu; die Werte stehen farblos in den Spalten des Themes."""
+    checkout = scratch_repo(tmp_path, own_theme=False)
+    env = isolated_env(tmp_path)
+    env["PATH"] = f"{fake_pipx(tmp_path)}{os.pathsep}{plain_tools(tmp_path)}"
+    terminal = Sandbox(tmp_path, env).terminal
+    outputs = {}
+    for target in ("help", "info", "hints"):
+        command = [shutil.which("make"), "--no-print-directory", "-C", str(checkout), target]
+        code, outputs[target] = terminal(command, 200)
+        assert code == 0, outputs[target]
+        assert outputs[target].count("clitheme fehlt") <= 1, outputs[target]
+        assert ANSI.search(outputs[target]) is None, outputs[target]
+    info = outputs["info"].replace("\r\n", "\n")
+    assert re.search(r"\n {7}WORKSPACE {14}\S", info), info
 
 
 def test_help_and_hints_without_cli_theme_stay_plain(tmp_path):
