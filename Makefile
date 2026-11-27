@@ -6,6 +6,10 @@ SHELL := bash
 # eine Variable von der Kommandozeile und wertet sie dabei aus; aus „$HOME“ würde „OME“, und ein
 # $(shell …) in der Nachricht liefe. Im Rezept steht MSG nur als "$${MSG:-}".
 override MSG := $(value MSG)
+# Ebenso PYTHON_BOOTSTRAP (Interpreter für die .venv, unten), vor jedem $(shell …).
+ifdef PYTHON_BOOTSTRAP
+override PYTHON_BOOTSTRAP := $(value PYTHON_BOOTSTRAP)
+endif
 
 # CURDIR statt $(realpath $(shell pwd)): Make-Funktionen wie realpath und notdir zerlegen einen
 # Pfad mit Leerzeichen in Wörter.
@@ -50,41 +54,25 @@ BASH_LIBS = $(shell $(WORKSPACE_SQ)/.tools/bin/bashlib-path 2>/dev/null)
 endif
 export BASH_LIBS
 
-# Interpreter einer neuen .venv (T-65): findPythonFor aus BashLib (ab 0.18.0) wählt den neuesten
-# im PATH, der zu requires-python in pyproject.toml passt, der einzigen Quelle dafür; keine feste
-# Minor-Version, die beim nächsten Python-Wechsel durch Homebrew wieder bricht. PYTHON_BOOTSTRAP=…
-# geht vor; unausgewertet übernommen wie MSG, im Rezept nur als "$${PYTHON_BOOTSTRAP}".
-ifdef PYTHON_BOOTSTRAP
-override PYTHON_BOOTSTRAP := $(value PYTHON_BOOTSTRAP)
-endif
-export PYTHON_BOOTSTRAP
-# Lädt python.lib.sh und setzt py auf den Interpreter. Fehlt BashLib oder kennt sie findPythonFor
-# noch nicht, bricht es mit dem Befehl ab; setup holt BashLib vor der .venv nach .tools/. Bewusst
-# kein make setup von hier aus: Diese Zeile läuft auch in den Stempeln von setup.
-# Im Rezept: @$(STATUS); $(PICK_PYTHON); … "$$py" …
-PICK_PYTHON = { source "$${BASH_LIBS}/python.lib.sh" && declare -F findPythonFor; } >/dev/null 2>&1 || { \
-	status ✗ "BashLib ab 0.18.0 fehlt (findPythonFor): make setup" ERR >&2; exit 1; }; \
-	py="$${PYTHON_BOOTSTRAP:-$$(findPythonFor pyproject.toml)}" || exit 1
-# Fester Name, auch beim Aufruf nicht überschreibbar: DROP_DEAD_VENV löscht die .venv.
+# Interpreter für die .venv (makefile-conventions „Python für die .venv“, T-65): python3 aus dem
+# PATH, ein gesetztes PYTHON_BOOTSTRAP geht vor. Python ist Voraussetzung; das Makefile sucht kein
+# passendes und holt dafür vor setup nichts, auch keine BashLib. Interpreter und Mindestversion
+# (requires-python in pyproject.toml) setzt make selbst ein, PYTHON_BOOTSTRAP gequotet.
+PYTHON_BOOTSTRAP_SQ := '$(subst ',$(SQ_APOS),$(or $(PYTHON_BOOTSTRAP),python3))'
+PYTHON_MINIMUM := $(shell sed -nE 's/^requires-python *= *">= *([0-9]+\.[0-9]+)".*/\1/p' pyproject.toml 2>/dev/null)
+# Setzt $$py, in derselben Rezeptzeile zu nutzen; zu alt oder fehlend: Abbruch mit Grund.
+REQUIRE_PYTHON = py=$(PYTHON_BOOTSTRAP_SQ); \
+	found=$$("$$py" -c 'import sys; v = sys.version_info[:2]; print("%d.%d" % v); \
+	sys.exit(v < tuple(map(int, sys.argv[1].split("."))))' $(PYTHON_MINIMUM) 2>/dev/null) || { \
+	echo "  ✗ Python $(PYTHON_MINIMUM) oder neuer nötig, $$py ist $${found:-nicht installiert}$${found:+ ($$(command -v "$$py"))}: neueres Python installieren oder seinen Ordner im PATH vor /usr/bin stellen" >&2; \
+	exit 1; }
+# Fester Name, auch beim Aufruf nicht überschreibbar: Der Neubau einer toten .venv löscht sie.
 override VENV   := .venv
 override PYTHON := $(VENV)/bin/python
 RUFF   := $(VENV)/bin/ruff
-# Was setup herstellt und require-setup prüft: die Werkzeuge in .tools/ zu den Tags aus
-# .dev-tools.conf.sh, die .venv und die übersetzten Kataloge (.mo).
+# Was setup herstellt und require-setup prüft: die .venv und die übersetzten Kataloge (.mo).
 CATALOGS := $(patsubst %.po,%.mo,$(wildcard src/cli_theme/locales/*/LC_MESSAGES/*.po))
-TOOLS_STAMP := .tools/.installed
-SETUP_STAMPS := $(TOOLS_STAMP) $(VENV)/.installed $(CATALOGS)
-# Prüfbaustein (T-65, wie DevTools T-66 und makefile-conventions „Tote .venv“): Startet der
-# Interpreter der .venv nicht, etwa nachdem Homebrew eine Python-Version entfernt hat, ist sie
-# tot, und ihre Stempel gelten nicht; er entfernt sie, setup baut sie wie im frischen Klon neu.
-# Tot ist sie, wenn bin/python da ist (auch als toter Link) oder setup sie schon eingerichtet hat
-# (.installed); vor dem ersten setup liegt dort nur der Stempel der Abhängigkeiten, das ist nicht
-# tot. Erste Rezeptzeile von setup, install und require-setup, die Stempel prüft danach ein eigener
-# make-Lauf (install: nur die Kataloge). Fester Name .venv, damit die Löschung nicht über eine
-# Variable woandershin geht.
-DROP_DEAD_VENV = if [[ -L .venv/bin/python || -e .venv/bin/python || -e .venv/.installed ]] \
-	&& ! .venv/bin/python -c '' >/dev/null 2>&1; then rm -rf .venv; \
-	echo "  ! .venv startet nicht mehr (Python gewechselt?); make setup baut sie neu" >&2; fi
+SETUP_STAMPS := $(VENV)/.installed $(CATALOGS)
 # Paketname aus pyproject.toml, für pipx (uninstall). Bewusst nicht readPackageName aus
 # BashLib: uninstall muss auch in einem Checkout ohne make setup laufen, in dem es BashLib
 # noch nicht gibt.
@@ -140,7 +128,7 @@ info: ## Umgebung, Pfade und Werkzeugversionen anzeigen
 	@echo
 	@printMakeValue PROJECT_NAME     "$${PROJECT_NAME}"
 	@printMakeValue WORKSPACE        "$${WORKSPACE}"
-	@printMakeValue PYTHON_BOOTSTRAP "$${PYTHON_BOOTSTRAP:-findPythonFor (requires-python)}"
+	@printMakeValue PYTHON_BOOTSTRAP $(PYTHON_BOOTSTRAP_SQ)
 	@printMakeValue VENV             '$(VENV)'
 	@printMakeValue BASH_LIBS        "$${BASH_LIBS}"
 	@printMakeValue THEME_CMD        '$(THEME_CMD)'
@@ -213,23 +201,16 @@ require-tools:
 # Nach Konzept DevTools T-43: editierbar, Änderungen im Checkout wirken ohne Neuinstallation;
 # --force ersetzt eine Release-Installation. Über devtools exec kommen Git-Abhängigkeiten mit
 # rechnerlokaler Zuordnung aus den lokalen Repos, sonst von GitHub. Die deutschen Texte liest
-# die Installation aus dem Quellbaum, deshalb vorher die .mo. Vor den Katalogen: Hauptcheckout
-# und Starter, denn die .mo verlangen die .venv und die wiederum devtools. Die Kataloge als
-# eigener make-Lauf nach DROP_DEAD_VENV statt als Vorbedingung, sonst gälten die Stempel einer
-# toten .venv (T-65).
+# die Installation aus dem Quellbaum, deshalb vorher die .mo. Die Stempel erst nach Hauptcheckout
+# und Starter als eigener, stiller make-Lauf: Als Vorbedingung richteten sie in einem Worktree
+# (oder mit -j) vor dem Abbruch ein; die .mo verlangen die .venv und die wiederum devtools.
 .PHONY: install
 install: require-main-checkout install-starter ## clitheme für den User aus dieser Arbeitskopie installieren
-	@$(DROP_DEAD_VENV)
-	@$(MAKE) --no-print-directory catalogs
+	@$(MAKE) --no-print-directory --silent $(SETUP_STAMPS)
 	@# Bewusst nicht installEditablePackage aus BashLib: Es ruft pipx selbst auf und käme so
 	@# nicht unter devtools exec. Dieselbe Zeile steht im Makefile von ProjectTools, das die
 	@# Zuordnung ebenso braucht; BashLib braucht sie nicht und nutzt darum die Funktion.
 	@devtools exec -- pipx install --force -e "$${WORKSPACE}"
-
-# Ohne Hilfeeintrag: die Kataloge für install samt .venv.
-.PHONY: catalogs
-catalogs: $(CATALOGS)
-	@:
 
 # Ohne Hilfeeintrag: install nur im Hauptcheckout; ein Worktree verschwindet beim Aufräumen und
 # hinterließe eine kaputte Installation. Ohne Git (Kopie des Makefiles) gibt es nichts zu prüfen.
@@ -249,26 +230,13 @@ install-starter:
 	@command -v devtools >/dev/null || pipx install '$(DEVTOOLS_SOURCE)@$(DEVTOOLS_TAG)'
 
 # Der einzige Einrichtungsweg, auch für agent-lessons (worktree_setup). Wiederholbar: die .venv
-# gleicht er nur ab, wenn sich die Abhängigkeiten geändert haben. Die Werkzeuge kommen nach
-# .tools/ im Checkout; außerhalb ändert setup nichts, auch nicht in parallelen Worktrees.
-# Werkzeuge vor der .venv: findPythonFor aus BashLib wählt ihren Interpreter, und devtools baut
-# dabei kaputte Venvs in .tools/ neu (T-65). Die Stempel danach als eigener make-Lauf, nach
-# DROP_DEAD_VENV und mit BASH_LIBS aus dem frischen .tools/.
+# gleicht er nur ab, wenn sich die Abhängigkeiten geändert haben oder ihr Python nicht mehr
+# startet ($(VENV)/.installed). Die Werkzeuge kommen
+# nach .tools/ im Checkout; außerhalb ändert setup nichts, auch nicht in parallelen Worktrees.
 .PHONY: setup
-setup: ## Bereit zum Entwickeln: .venv, .tools/, Kataloge, Git-Hooks
-	@$(DROP_DEAD_VENV)
+setup: $(SETUP_STAMPS) ## Bereit zum Entwickeln: .venv, .tools/, Kataloge, Git-Hooks
 	@git config core.hooksPath .githooks   # pre-commit: make docs-check
-	@$(REQUIRE_STARTER); $(DEV_TOOLS) install && touch $(TOOLS_STAMP)
-	@$(MAKE) --no-print-directory setup-stamps
-
-# Ohne Hilfeeintrag: die Stempel von setup, als eigener make-Lauf nach DROP_DEAD_VENV.
-.PHONY: setup-stamps
-setup-stamps: $(SETUP_STAMPS)
-	@:
-
-# Werkzeuge zu den Tags aus .dev-tools.conf.sh; ein neuer Tag dort lässt require-setup einrichten.
-$(TOOLS_STAMP): .dev-tools.conf.sh
-	@$(REQUIRE_STARTER); $(DEV_TOOLS) install && touch "$@"
+	@$(REQUIRE_STARTER); $(DEV_TOOLS) install
 
 .PHONY: uninstall
 uninstall: ## clitheme für den User entfernen (Gegenstück zu install)
@@ -283,31 +251,37 @@ clean: ## Checkout zurücksetzen: .venv, .tools/, dist/ und build/ entfernen
 	@rm -rf -- "$${WORKSPACE}/$(VENV)" "$${WORKSPACE}/.tools" "$${WORKSPACE}/dist" "$${WORKSPACE}/build"
 	@$(STATUS); status ✓ "Checkout zurückgesetzt, neu einrichten: make setup" OK
 
-# Stempeldatei: nur setup legt sie an. Nicht .venv/bin/python als Ziel nehmen; es ist ein Link
-# aufs System-Python und hätte dessen Zeitstempel.
+# Stempeldatei: nur setup legt sie an. Hängt auch an .venv/bin/python (makefile-conventions
+# „Tote .venv“, T-65): Fehlt der Link oder zeigt er ins Leere, etwa nachdem Homebrew eine
+# Python-Version entfernt hat, ist die Einrichtung veraltet, auch für require-setup. Sein
+# Zeitstempel ist der des Pythons dahinter; nach einem Update installiert setup die Pakete einmal neu.
 #
-# Interpreter und venv über BashLib python.lib.sh (T-65): ensurePythonVenv prüft Interpreter und
-# eine vorhandene .venv gegen die Mindestversion aus readRequiresPython und legt die .venv an.
-# pip ruft es hier nicht, das läuft unter devtools exec. BashLib steht schon in .tools/: setup
-# installiert die Werkzeuge vor den Stempeln (order-only, ein neuer Tag baut die .venv nicht neu).
+# Bewusst nicht ensurePythonVenv aus BashLib python.lib.sh: Diese Regel läuft vor make setup und
+# bei toter .venv, BashLib kommt erst mit setup nach .tools/. Außerdem ruft ensurePythonVenv pip
+# selbst auf und käme nicht unter devtools exec.
 #
-# Der Stempel hängt an den Abhängigkeiten ohne Version (devtools tstamp ab DevTools v0.10.0,
-# Konvention makefile-conventions „Einrichtungsstempel“), nicht an der ganzen pyproject.toml:
-# Sonst gälte die Einrichtung nach jedem Versionssprung als veraltet. tstamp schreibt
-# .venv/.dependencies nur, wenn sich Abhängigkeiten oder Befehle ändern; beim Einlesen, damit
-# make -q (require-setup) den neuen Stand sieht. Fehlt devtools dabei, legt die Regel darunter
-# den Stempel an und meldet den fehlenden Starter. Über $(DEV_TOOLS), damit der Starter auch im
-# pre-commit-Hook keine Git-Variablen weitergibt.
+# Der Stempel der Abhängigkeiten hängt an ihnen ohne Version (devtools tstamp ab DevTools v0.10.0,
+# makefile-conventions „Einrichtungsstempel“), nicht an der ganzen pyproject.toml: Sonst gälte die
+# Einrichtung nach jedem Versionssprung als veraltet. tstamp schreibt .venv/.dependencies nur, wenn
+# sich Abhängigkeiten oder Befehle ändern; beim Einlesen, damit make -q (require-setup) den neuen
+# Stand sieht. Fehlt devtools dabei, legt die Regel darunter den Stempel an und meldet den
+# fehlenden Starter. Über $(DEV_TOOLS), damit der Starter auch im pre-commit-Hook keine
+# Git-Variablen weitergibt.
 DEPENDENCIES := $(VENV)/.dependencies
+TSTAMP = $(REQUIRE_STARTER); $(DEV_TOOLS) tstamp $(DEPENDENCIES) pyproject.toml
 $(shell $(DEV_TOOLS) tstamp $(DEPENDENCIES) pyproject.toml 2>/dev/null)
 
 $(DEPENDENCIES):
-	@$(REQUIRE_STARTER); $(DEV_TOOLS) tstamp "$@" pyproject.toml
+	@$(TSTAMP)
 
-$(VENV)/.installed: $(DEPENDENCIES) | $(TOOLS_STAMP)
+$(VENV)/.installed: $(DEPENDENCIES) $(PYTHON)
 	@$(REQUIRE_STARTER)
-	@$(STATUS); $(PICK_PYTHON); bounds="$$(readRequiresPython pyproject.toml)" || exit 1; \
-		ensurePythonVenv --python "$$py" --venv $(VENV) --min "$${bounds%% *}"
+	@# Ist die venv ein Link oder startet ihr Python nicht, neu anlegen: pip schriebe sonst ins
+	@# Ziel des Links. rm -rf entfernt bei einem Link nur den Link, nie sein Ziel. Mit der venv geht
+	@# auch der Stempel der Abhängigkeiten; im selben Rezept neu schreiben. Scheitert ein Schritt,
+	@# scheitert das Rezept.
+	@[[ ! -L $(VENV) ]] && $(PYTHON) -c '' 2>/dev/null || { $(REQUIRE_PYTHON); rm -rf $(VENV) && \
+		"$$py" -m venv $(VENV) && { $(TSTAMP); }; }
 	@# Über devtools exec: Mit rechnerlokaler Zuordnung kämen Git-Abhängigkeiten aus den lokalen
 	@# Repos, auch ungepusht.
 	@$(STATUS); devtools exec -- $(PYTHON) -m pip install -q --disable-pip-version-check -e '.[dev]' || { \
@@ -315,18 +289,21 @@ $(VENV)/.installed: $(DEPENDENCIES) | $(TOOLS_STAMP)
 	@touch "$@"
 	@$(STATUS); status ✓ ".venv eingerichtet" OK
 
+# Leere Regel: Fehlt .venv/bin/python, ist die Einrichtung veraltet, statt dass make mit „keine
+# Regel“ abbricht. Mit Rezept installierte setup die Pakete erst beim zweiten Aufruf.
+$(PYTHON): ;
+
 # Die .mo sind nicht im Git, damit parallele Tickets nicht an Binärdateien kollidieren; der
 # Paketbau übersetzt sie selbst (setup.py).
 %.mo: %.po $(VENV)/.installed
 	@$(VENV)/bin/pybabel -q compile -i "$<" -o "$@"
 	@$(STATUS); status ✓ "$@" OK
 
-# Ohne Hilfeeintrag: Fehlt die Einrichtung, ist sie veraltet oder die .venv tot, läuft make setup;
-# sonst nichts. Braucht kein BashLib, das im frischen Klon erst mit setup kommt (makefile-
-# conventions, „Einrichtungsvertrag für setup“).
+# Ohne Hilfeeintrag: Fehlt die Einrichtung oder ist sie veraltet, läuft make setup; sonst
+# nichts. Braucht kein BashLib, das im frischen Klon erst mit setup kommt (makefile-conventions,
+# „Einrichtungsvertrag für setup“).
 .PHONY: require-setup
 require-setup:
-	@$(DROP_DEAD_VENV)
 	@$(MAKE) --no-print-directory --question $(SETUP_STAMPS) 2>/dev/null || \
 		$(MAKE) --no-print-directory setup
 
@@ -382,7 +359,7 @@ messages: require-setup ## Markierte Texte (_ und N_) zum Vergleich in build/cli
 # Paket für externe User: Wheel und sdist unter dist/; devtools prüft danach die Metadaten auf
 # lokale Pfade (Fehler) und ungepushte Git-Tags (Hinweis), Konzept DevTools T-20.
 .PHONY: build
-build: require-setup ## Wheel und sdist für externe User unter dist/ bauen und prüfen
+build: $(SETUP_STAMPS) ## Wheel und sdist für externe User unter dist/ bauen und prüfen
 	@rm -rf dist
 	@out=$$($(PYTHON) -m build --outdir dist . 2>&1) || { printf '%s\n' "$$out" >&2; \
 		$(STATUS); status ✗ "Paket nicht gebaut: Netz und Paketindex prüfen" ERR >&2; exit 1; }
@@ -390,14 +367,13 @@ build: require-setup ## Wheel und sdist für externe User unter dist/ bauen und 
 
 # Wie ein externer User oder CI (DevTools T-50): devtools build-check installiert das Wheel aus
 # dist/ in eine frische venv ohne rechnerlokale Zuordnung und startet clitheme; --pypi bricht bei
-# einer direkten URL-Abhängigkeit ab, die PyPI ablehnt. Den Interpreter wählt PICK_PYTHON wie für
-# die .venv; BashLib dafür verlangt precheck (build-check) bzw. build (publish). Im Rezept:
-# @$(BUILD_CHECK)
-BUILD_CHECK = $(REQUIRE_STARTER); $(PICK_PYTHON); $(DEV_TOOLS) build-check --pypi --python "$$py" \
+# einer direkten URL-Abhängigkeit ab, die PyPI ablehnt. Python wie für die .venv (REQUIRE_PYTHON).
+# Im Rezept: @$(BUILD_CHECK)
+BUILD_CHECK = $(REQUIRE_STARTER); $(REQUIRE_PYTHON); $(DEV_TOOLS) build-check --pypi --python "$$py" \
 	-- clitheme --version
 
 .PHONY: build-check
-build-check: precheck ## Gebautes Paket wie von PyPI prüfen, ohne lokale Repos
+build-check: ## Gebautes Paket wie von PyPI prüfen, ohne lokale Repos
 	@$(BUILD_CHECK)
 
 # Hochladen mit publish aus ProjectTools (ab v0.14.0, T-60): twine aus der .venv, die Zugangsdaten

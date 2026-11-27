@@ -26,11 +26,12 @@ farblos.
 
 ## Voraussetzungen
 
-Python 3.11 oder neuer. Für die `.venv` wählt `findPythonFor` aus BashLib
-den neuesten Interpreter im `PATH`, der zu `requires-python` in
-`pyproject.toml` passt; ein bestimmter geht mit `PYTHON_BOOTSTRAP=…`. Ein zu
-alter Interpreter und eine `.venv` mit zu altem Python brechen ab und nennen
-die verlangte Version.
+Python 3.11 oder neuer (`requires-python` in `pyproject.toml`); `make setup`
+nimmt `python3` aus dem `PATH`, ein anderer Interpreter geht mit
+`PYTHON_BOOTSTRAP=…`. Ist er zu alt oder fehlt er, bricht `make setup` ab,
+bevor eine `.venv` entsteht, und nennt Mindestversion, gefundene Version und
+Pfad. Unter macOS steht `/usr/bin/python3` oft vor dem Python von Homebrew;
+`eval "$(brew shellenv)"` stellt `/opt/homebrew/bin` davor.
 Einzige Laufzeitabhängigkeit ist rich. Für das Deno-Paket braucht es Deno 2;
 ohne `deno` überspringen Tests und Lint es.
 
@@ -77,13 +78,11 @@ und `make tags` rufen es selbst auf. Ein zweiter Aufruf
 ist schnell; neu installiert wird nur, wenn sich in `pyproject.toml`
 Abhängigkeiten oder Befehle geändert haben (`devtools tstamp` schreibt sie
 ohne Version nach `.venv/.dependencies`), nicht nach einem reinen
-Versionssprung; neu übersetzt wird nur eine geänderte `.po`. Ein neuer Tag in
-`.dev-tools.conf.sh` lässt die Prüfungen über `require-setup` neu einrichten.
-Startet `.venv/bin/python` nicht mehr, etwa weil Homebrew eine
-Python-Version entfernt hat, entfernen `setup`, `install` und die Prüfungen
-die `.venv` mit einem Hinweis und bauen sie neu, auch wenn ihre Stempel
-aktuell sind; kaputte Werkzeuge in `.tools/` baut `devtools install` dabei
-ebenso neu. Danach steht `.venv/bin/clitheme` bereit. Die eigenen Theme-Dateien unter
+Versionssprung; neu übersetzt wird nur eine geänderte `.po`. Zeigt
+`.venv/bin/python` ins Leere, etwa weil Homebrew eine Python-Version entfernt
+hat, gilt die Einrichtung als veraltet: `make setup` und die Prüfungen (über
+`require-setup`) bauen die `.venv` neu, auch wenn ihre Stempel aktuell sind.
+Danach steht `.venv/bin/clitheme` bereit. Die eigenen Theme-Dateien unter
 `~/.config/clitheme/` bleiben dabei unberührt. `make clean` setzt den
 Checkout zurück: Es entfernt `.venv`, `.tools/`, `dist/` und `build/`, nichts
 außerhalb; danach richtet `make setup` alles neu ein.
@@ -120,8 +119,8 @@ prüft das Wheel aus `dist/` mit `devtools build-check` so, wie PyPI und ein
 externer User es sehen: Es bricht bei einer direkten URL-Abhängigkeit
 (`name @ git+…`) ab, die PyPI ablehnt, installiert das Wheel in eine frische
 venv ohne rechnerlokale Zuordnung und ruft dann `clitheme --version` auf. Das
-Python wählt `findPythonFor` wie für die `.venv`; `PYTHON_BOOTSTRAP` nimmt ein
-bestimmtes, etwa `PYTHON_BOOTSTRAP=python3.11` für die Mindestfassung.
+Python ist dasselbe wie für die `.venv`; `PYTHON_BOOTSTRAP` wählt ein anderes,
+etwa `PYTHON_BOOTSTRAP=python3.11` für die Mindestfassung.
 Hochladen auf PyPI gehört nicht dazu; wie es geht, steht unter
 [Auf PyPI veröffentlichen](#auf-pypi-veröffentlichen).
 
