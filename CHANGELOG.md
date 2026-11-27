@@ -2,6 +2,56 @@
 
 Generated from release tags and Conventional Commits.
 
+## v0.14.0+261127.2030.9d8f4 — 2026-11-27
+
+Bash-Libs cli.lib.sh und make.lib.sh mit clilib-path, Deno-Paket, Steuerzeichen in Ausgaben entschärft
+
+### Breaking changes
+
+- cli.lib.sh gibt Werte wörtlich aus, nur Farbfolgen wirken (T-70) (`a2242d8`)
+- showMakeTargets KOPF DATEI…, ohne Platzhalter (T-77) (`036d726`)
+
+### Features
+
+- Paket @mmit/clitheme aus ProjectTools übernommen (T-66) (`790f1e3`)
+- Hilfe wie changelog im Deno-Paket, clitheme export --deno (T-66) (`b7d11f1`)
+- cli.lib.sh aus BashLib übernehmen, ohne BashLib, mit clilib-path (T-67) (`d529a75`)
+- make.lib.sh mit showMakeTargets ohne BashLib (T-72) (`bee473f`)
+- make.lib.sh ausliefern, prüfen und beschreiben (T-72) (`adf86e4`)
+- make help mit Aufruf und „Project: Name Version“, englisch und deutsch (T-79) (`de6a8f1`)
+
+### Fixes
+
+- Hilfe bei WIDTH=0 wie changelog, Import-Map mit Datei-URL (T-66, R1-F1, R1-F2) (`2a4c863`)
+- tote .venv erkennen und neu bauen, Interpreter über findPythonFor (T-65) (`d2f084f`)
+- Steuerzeichen in ausgegebenen Werten ersetzen, in Bash, Python und Deno (T-73) (`847d17c`)
+- Schutz auch für Unterklassen von Output, Breiten im Deno-Paket geprüft (T-73, R1-F1, R1-F2) (`c0203f4`)
+- Leerzeile nach dem Kopf von showMakeTargets, wenn Targets ohne Gruppe folgen (T-77) (`bd52122`)
+- Hinweis zu clitheme nicht vor jeder Rezeptzeile (T-78) (`b024e88`)
+
+### Other changes
+
+- tote .venv nach makefile-conventions statt BashLib vor setup (T-65) (`e14ed33`)
+- Statuszeilen über die eigene cli.lib.sh statt BashLib (T-68) (`478c964`)
+- help, info und hints über die eigenen Libs, Kopf mit Name und Version (T-74) (`086eb87`)
+
+### Documentation
+
+- @mmit/clitheme als bekannter Name der Skill-Ausgabe (T-66) (`e4c9375`)
+- Deno-Paket unter Ausführung im Sicherheitsprofil (T-66) (`f1f8c01`)
+- Entfernen einer toten .venv im Sicherheitsprofil (T-65) (`660e175`)
+- ein Satz Ausgabefunktionen für Bash-Skripte und Makefiles (C-69) (`7f00054`)
+- Suchumfang für showMenu richtig benennen (C-69, R1-F2) (`b7c949d`)
+- Make-Hilfe nach CLITheme ohne BashLib, showMakeHeader geht in showMakeTargets auf (C-69) (`59197b1`)
+- Makefile-Zeilen nach makefile-conventions, Export ohne Makro (C-69) (`91e2c4f`)
+- Kopfsatz und Spracherkennung der Make-Hilfe entfallen (C-69) (`0c0eee8`)
+- showMakeTargets mit Positionsparametern, Kopf nur der Name (C-69) (`7adf110`)
+- Ablöse-Tickets ergänzt vermerkt (C-69, R1-F1) (`1e8fcb3`)
+- make.lib.sh von BashLib entfällt ganz, Tickets der Migration (T-76) (`a1e1666`)
+- Makefile-Beispiel im README läuft wörtlich (SHELL, PROJECT\_NAME) (T-77, R1-F1) (`e13d5a4`)
+- Bash- und Makefile-Beispiel über cli.lib.sh und make.lib.sh (T-75) (`9d16d75`)
+- doppelten Absatz zu TypeScript und Deno entfernt (T-75, R1-F1) (`2c70745`)
+
 ## v0.13.1+261125.1339.6853c — 2026-11-25
 
 Makefile: frischer Klon richtet selbst mit make setup ein, publish und build-check über ProjectTools und DevTools, Einrichtungsstempel ohne Version
