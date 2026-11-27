@@ -82,12 +82,17 @@ SHELL_FILES := .githooks/pre-commit .dev-tools.conf.sh .docs-check.conf.sh .repo
 
 # ─── Ausgabe ─────────────────────────────────────────────────────────────────
 
-# Ausgabe im CLI-Theme: make.lib.sh aus BashLib für help, info, hints, version und tags, die
-# eigene cli.lib.sh (src/cli_theme/bash) für Statuszeilen. Das Makefile kennt keine Farben. Die THEME_*-Werte gibt es
-# einmal je make-Lauf als CLITHEME_EXPORT weiter, aus dem clitheme dieses Checkouts (.venv),
-# sonst dem installierten.
+# Ausgabe im CLI-Theme über die eigenen Libs dieses Checkouts (src/cli_theme/bash): make.lib.sh
+# für help, cli.lib.sh für info, hints und Statuszeilen; sie liegen auch vor make setup im
+# Checkout. Das Makefile kennt keine Farben. Die THEME_*-Werte holt make einmal je Lauf aus dem
+# clitheme dieses Checkouts (.venv), sonst dem installierten; ein geerbter Export (etwa aus dem
+# make-Lauf darüber) gilt, wie bei BASH_LIBS.
+export CLI_LIBS := $(WORKSPACE)/src/cli_theme/bash
 THEME_CMD := $(firstword $(wildcard $(VENV)/bin/clitheme) clitheme)
-clitheme_export = $(eval clitheme_export := $$(shell $(THEME_CMD) export --bash 2>/dev/null))$(clitheme_export)
+ifndef CLITHEME_EXPORT
+CLITHEME_EXPORT := $(shell $(THEME_CMD) export --bash 2>/dev/null)
+endif
+export CLITHEME_EXPORT
 
 # Statuszeile „✓ Text“ über printThemeStatus aus der eigenen cli.lib.sh, nicht aus BashLib
 # (T-68); sie liegt in jedem Checkout, auch vor make setup. Ohne clitheme (und ohne geerbten
@@ -95,51 +100,41 @@ clitheme_export = $(eval clitheme_export := $$(shell $(THEME_CMD) export --bash 
 # Im Rezept: @$(STATUS); status ✓ "Text" OK   (Rolle OK, WARN oder ERR; Werte über die Umgebung)
 STATUS = status() { \
 	if { [[ -n $${CLITHEME_EXPORT:-} ]] || command -v clitheme >/dev/null; } && \
-		source "$${WORKSPACE}/src/cli_theme/bash/cli.lib.sh"; \
+		source "$${CLI_LIBS}/cli.lib.sh"; \
 	then printThemeStatus "$$@"; else printf '  %s %s\n' "$$1" "$$2"; fi; }
-
-# Bricht ab, wenn make.lib.sh fehlt; vor make setup gibt es BashLib noch nicht. Wie im Makefile
-# von ProjectTools. Im Rezept als erste Zeile: @$(REQUIRE_MAKE_LIB)
-REQUIRE_MAKE_LIB = $(STATUS); [[ -r "$${BASH_LIBS}/make.lib.sh" ]] || { \
-	status ✗ "BashLib fehlt, erst einrichten: make setup" ERR >&2; exit 1; }
 
 # Liste der Makefiles unausgewertet über die Umgebung.
 export HELP_FILES = $(value MAKEFILE_LIST)
 
-# help, info und hints laden make.lib.sh über BASH_ENV in jede Rezeptzeile; so ergibt eine
-# Rezeptzeile eine Ausgabezeile. Bash wertet BASH_ENV aus, darum der Verweis auf BASH_LIBS statt
-# des Pfads. version und tags laden es im Rezept: Ein BASH_ENV dort gälte auch für ihre
-# Vorbedingung require-bash-libs und das make setup darin.
-help info hints: export BASH_ENV := $${BASH_LIBS}/make.lib.sh
-help info hints version tags: export CLITHEME_EXPORT = $(clitheme_export)
+# help, info und hints laden make.lib.sh (samt cli.lib.sh) über BASH_ENV in jede Rezeptzeile; so
+# ergibt eine Rezeptzeile eine Ausgabezeile. Bash wertet BASH_ENV aus, darum der Verweis auf
+# CLI_LIBS statt des Pfads.
+help info hints: export BASH_ENV := $${CLI_LIBS}/make.lib.sh
 
 # ─── Hilfe ───────────────────────────────────────────────────────────────────
 
-# Kopf (bei deutscher Sprache deutsch) und Targets; {major}, {minor} und {patch} füllt
-# showMakeTargets mit „<jetzt> → <danach>“.
+# Kopf mit Projektname und Version (readProjectVersion aus BashLib, daher require-bash-libs),
+# darunter die Targets.
 .PHONY: help
-help: ## Alle verfügbaren Befehle anzeigen
-	@$(REQUIRE_MAKE_LIB)
-	@showMakeHeader "$${PROJECT_NAME}"
-	@echo
-	@showMakeTargets $${HELP_FILES}
+help: require-bash-libs ## Alle verfügbaren Befehle anzeigen
+	@showMakeTargets "$${PROJECT_NAME} $$(source "$${BASH_LIBS}/version.lib.sh" && readProjectVersion)" $${HELP_FILES}
 
 .PHONY: info
 info: ## Umgebung, Pfade und Werkzeugversionen anzeigen
-	@$(REQUIRE_MAKE_LIB)
 	@echo
-	@printMakeValue PROJECT_NAME     "$${PROJECT_NAME}"
-	@printMakeValue WORKSPACE        "$${WORKSPACE}"
-	@printMakeValue PYTHON_BOOTSTRAP $(PYTHON_BOOTSTRAP_SQ)
-	@printMakeValue VENV             '$(VENV)'
-	@printMakeValue BASH_LIBS        "$${BASH_LIBS}"
-	@printMakeValue THEME_CMD        '$(THEME_CMD)'
-	@printMakeHeading "Werkzeuge"
+	@printThemeValue PROJECT_NAME     "$${PROJECT_NAME}"
+	@printThemeValue WORKSPACE        "$${WORKSPACE}"
+	@printThemeValue PYTHON_BOOTSTRAP $(PYTHON_BOOTSTRAP_SQ)
+	@printThemeValue VENV             '$(VENV)'
+	@printThemeValue BASH_LIBS        "$${BASH_LIBS}"
+	@printThemeValue CLI_LIBS         "$${CLI_LIBS}"
+	@printThemeValue THEME_CMD        '$(THEME_CMD)'
+	@printThemeHeading "Werkzeuge"
 	@# devtools status gibt je Werkzeug „  Name  Stand“ aus, ohne Format für Maschinen; Name und
-	@# Stand gehen einzeln an printMakeValue, so stehen sie in den Spalten des Themes.
+	@# Stand gehen einzeln an printThemeValue, so stehen sie in den Spalten des Themes.
 	@set -o pipefail; $(DEV_TOOLS) status | while read -r name value; do \
-		[[ -z "$$name" ]] || printMakeValue "$$name" "$$value"; done || \
-		printMakeValue "Stand" "nicht abrufbar: devtools starter"
+		[[ -z "$$name" ]] || printThemeValue "$$name" "$$value"; done || \
+		printThemeValue "Stand" "nicht abrufbar: devtools starter"
 	@echo
 
 # Repo-Adresse (https) und letzter Release-Tag (v[0-9]*) über repo-info aus ProjectTools; es
@@ -152,18 +147,17 @@ NO_REPO_INFO := nicht abrufbar: make require-tools
 
 .PHONY: hints
 hints: ## Installationsbefehle, Werkzeuge und Links zum Kopieren anzeigen
-	@$(REQUIRE_MAKE_LIB)
-	@printMakeHeading "Installieren"
-	@printMakeValue   "Aus Git" "$(if $(filter http://% https://%,$(firstword $(REPO_URL))),pipx install 'git+$(REPO_URL).git@$(RELEASE_TAG)',$(or $(REPO_URL),$(NO_REPO_INFO)))"
-	@printMakeValue   "Arbeitskopie" "make -C $${WORKSPACE_SQ} install"
-	@printMakeHeading "Werkzeuge"
+	@printThemeHeading "Installieren"
+	@printThemeValue   "Aus Git" "$(if $(filter http://% https://%,$(firstword $(REPO_URL))),pipx install 'git+$(REPO_URL).git@$(RELEASE_TAG)',$(or $(REPO_URL),$(NO_REPO_INFO)))"
+	@printThemeValue   "Arbeitskopie" "make -C $${WORKSPACE_SQ} install"
+	@printThemeHeading "Werkzeuge"
 	@# Die Werkzeuge kommen mit den Tags aus .dev-tools.conf.sh über make setup nach .tools/.
-	@printMakeValue   "$(PROJECTTOOLS_LABEL), $(BASHLIB_LABEL)" "make setup"
+	@printThemeValue   "$(PROJECTTOOLS_LABEL), $(BASHLIB_LABEL)" "make setup"
 	@# Wer ProjectTools oder BashLib selbst entwickelt, installiert deren Arbeitskopie im
 	@# jeweiligen Repo; make hints nennt dort den Befehl. Kein Erkennen fremder Checkouts hier.
-	@printMakeValue   "Selbst entwickeln" "make hints im Repo des Werkzeugs"
-	@printMakeHeading "Links"
-	@printMakeValue   "Repository" "$(or $(REPO_URL),$(NO_REPO_INFO))"
+	@printThemeValue   "Selbst entwickeln" "make hints im Repo des Werkzeugs"
+	@printThemeHeading "Links"
+	@printThemeValue   "Repository" "$(or $(REPO_URL),$(NO_REPO_INFO))"
 	@echo
 
 # ─── Precheck ────────────────────────────────────────────────────────────────
@@ -387,7 +381,7 @@ publish-test: build require-tools ## Paket auf TestPyPI veröffentlichen, Probel
 	@$(BUILD_CHECK)
 	@publish testpypi dist/*
 
-publish: build require-tools ## Paket {version} auf PyPI veröffentlichen, nur vom Release-Tag
+publish: build require-tools ## Paket auf PyPI veröffentlichen, nur vom Release-Tag
 	@$(BUILD_CHECK)
 	@publish pypi dist/*
 
@@ -425,9 +419,9 @@ changelog: require-tools ## Vorschau des Changelogs aus Tags und Commits
 # den Befehl dafür. require-tools vor precheck: ohne ProjectTools bricht ein Release vor dem Bump
 # ab.
 .PHONY: tag-major tag-minor tag-patch
-tag-major: require-tools precheck ## Major-Release {major}, inkompatibel  [MSG="..."]
-tag-minor: require-tools precheck ## Minor-Release {minor}, neue Funktion  [MSG="..."]
-tag-patch: require-tools precheck ## Patch-Release {patch}, Fehlerbehebung  [MSG="..."]
+tag-major: require-tools precheck ## Major-Release, inkompatibel  [MSG="..."]
+tag-minor: require-tools precheck ## Minor-Release, neue Funktion  [MSG="..."]
+tag-patch: require-tools precheck ## Patch-Release, Fehlerbehebung  [MSG="..."]
 tag-major tag-minor tag-patch:
 	@tag-version "$(patsubst tag-%,%,$@)" --message "$${MSG:-}"
 	@LANGUAGE="$${CHANGELOG_LANGUAGE}" changelog --commit

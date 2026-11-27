@@ -20,8 +20,19 @@ COMMAND = Path(sys.executable).parent / "clitheme"
 # Orte, die ein Lauf von außen auf echte Ordner des Users lenken würde; clitheme liest
 # XDG_CONFIG_HOME und XDG_CACHE_HOME.
 XDG_LOCATIONS = ("XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME")
-# Umgebungsvariablen, die Sprache, Farben oder Theme-Wahl verändern würden.
-NEUTRAL = ("CLI_THEME", "NO_COLOR", "TERM", "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG", "COLUMNS")
+# Umgebungsvariablen, die Sprache, Farben oder Theme-Wahl verändern würden; CLITHEME_EXPORT
+# reicht das Makefile an jedes Rezept weiter, auch an make check.
+NEUTRAL = (
+    "CLI_THEME",
+    "CLITHEME_EXPORT",
+    "NO_COLOR",
+    "TERM",
+    "LANGUAGE",
+    "LC_ALL",
+    "LC_MESSAGES",
+    "LANG",
+    "COLUMNS",
+)
 # Katalogordner ohne Kataloge, gesetzt vor dem ersten Import von cli_theme: Bibliothek und
 # Befehl lesen nie eine .mo des Quellbaums, die make setup erzeugt hat.
 os.environ["CLI_THEME_LOCALE_DIR"] = str(Path(__file__).parent / "no-locale")

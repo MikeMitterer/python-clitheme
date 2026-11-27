@@ -14,9 +14,8 @@ Aufrufe mit der BashLib-Palette laufen unverändert weiter. Ein Prototyp
 belegt das (siehe [Belege](#belege)).
 
 `showMakeTargets` wandert ebenfalls nach CLITheme und braucht dort keine
-BashLib; `showMakeHeader` geht darin auf (der Projektname wird erster
-Parameter): Die Versionswerte für `{version}`, `{minor}` …
-bekommt `showMakeTargets` vom Aufrufer
+BashLib; `showMakeHeader` geht darin auf. Die Hilfe zeigt im Kopf Projektname
+und aktuelle Version, Platzhalter in Beschreibungen gibt es nicht mehr
 (siehe [Make-Hilfe](#make-hilfe-wandert-nach-clitheme-ohne-bashlib)).
 
 ## Übersicht
@@ -93,7 +92,7 @@ und Ausgabe bleiben, wie sie sind.
 | `themeEscape` | Backslashes schützen | bleibt ohne Wirkung, gilt als veraltet |
 | `showMenu` | Menü mit `echo -e` | entfällt: in keinem Production-Ordner aufgerufen |
 | `printMakeHeading`, `printMakeValue` (BashLib) | wie oben mit `themeEscape` | gehen auf; entfallen in BashLib mit `make.lib.sh` (bashlib:T-97) |
-| `showMakeTargets` (BashLib) | Target-Liste von `make help` | wandert nach CLITheme in eine eigene `make.lib.sh`, ohne BashLib; Aufruf `showMakeTargets NAME WERTE DATEI…` |
+| `showMakeTargets` (BashLib) | Target-Liste von `make help` | wandert nach CLITheme in eine eigene `make.lib.sh`, ohne BashLib; Aufruf `showMakeTargets KOPF DATEI…`, ohne Platzhalter |
 | `showMakeHeader` (BashLib) | Kopf von `make help` | geht auf im ersten Parameter von `showMakeTargets`; entfällt in BashLib mit `make.lib.sh` (bashlib:T-97) |
 | `showProjectVersion`, `showReleaseTags` (BashLib) | Version und Tags | bleiben in BashLib, aber nicht in `make.lib.sh`: den Ort entscheidet bashlib:T-97; Ausgabe über `printTheme*` |
 | `requireMakeSetup`, `installEditablePackage`, `uninstallPackage`, `installCliThemes` (BashLib) | Make-Werkzeuge ohne Ausgabe im Theme | neuer Ort oder Wegfall je Funktion: entscheidet bashlib:T-97 |
@@ -138,44 +137,34 @@ Dass das Entwickler-Makefile eines Projekts BashLib braucht, ist in Ordnung.
 Makefiles lesen und als Zeilen ausgeben.
 
 `showMakeHeader` ist keine eigene Aufgabe und geht in `showMakeTargets`
-auf. Der Kopf ist nur noch der Projektname in der Gruppenfarbe, ohne
-Bezeichnung davor.
+auf. Der Satz „Verwende `make <target>`, wobei …“ und „Projekt:“ bzw.
+„Project:“ fallen weg, und mit ihnen die Spracherkennung (Entscheidungen
+des Menschen vom 2026-11-27). Die Lib enthält damit keinen Text, der von der
+Sprache abhängt.
 
-Der Satz „Verwende `make <target>`, wobei …“ und „Projekt:“ bzw. „Project:“
-fallen weg, und mit ihnen die Spracherkennung (Entscheidungen des Menschen
-vom 2026-11-27). Die Lib enthält damit keinen Text, der von der Sprache
-abhängt.
+**Der Kopf zeigt Projektname und aktuelle Version, Platzhalter entfallen**
+(Mike, 2026-11-27: „Die Hilfe kann auf {major}, {minor} und {patch}
+verzichten. Hilfe soll die aktuelle Version anzeigen und fertig“). Die Lib
+liest keine Version und ersetzt nichts; den Kopf setzt das Makefile mit
+`readProjectVersion` aus BashLib zusammen, das es schon gibt.
 
 **Der Aufruf hat nur Positionsparameter** (Entscheidung des Menschen vom
 2026-11-27), wie die übrigen Ausgabefunktionen:
 
 | Parameter | Bedeutung |
 |---|---|
-| `$1` NAME | Projektname für den Kopf; leer: kein Kopf |
-| `$2` WERTE | Werte für Platzhalter, je Zeile ein `NAME=WERT`; leer: keine |
-| `$3…` DATEI | Makefiles in der Reihenfolge der Ausgabe |
-
-Die Option `--set NAME=WERT` entfällt: Ein eigener Platzhalter ist eine
-weitere Zeile in WERTE.
-
-Die einzige Bindung an BashLib sind zwei Aufrufe in `showMakeTargets`:
-`readProjectVersion` und `semVerNext` füllen `{version}`, `{major}`,
-`{minor}` und `{patch}`. Sie entfallen so:
+| `$1` KOPF | Kopf in der Gruppenfarbe, etwa Projektname und Version; leer: kein Kopf |
+| `$2…` DATEI | Makefiles in der Reihenfolge der Ausgabe |
 
 | Punkt | Festlegung |
 |---|---|
-| Ort | eigene `make.lib.sh` neben `cli.lib.sh` in CLITheme, mit `showMakeTargets` und seinen Helfern; sie bindet nur `cli.lib.sh` ein |
-| Versionswerte | liest `showMakeTargets` nicht mehr selbst; der Aufrufer übergibt sie als zweiten Parameter |
-| Ohne Werte | die Ersatztexte von heute: `x.y.z`, `x.y.z → x.Y+1.0` … |
-| Woher die Werte kommen | von der Entwicklerseite, die die Version ohnehin kennt: ein Befehl aus ProjectTools oder BashLib gibt die vier Zeilen aus; das Makefile reicht sie durch |
+| Ort | eigene `make.lib.sh` neben `cli.lib.sh` in CLITheme; sie bindet nur `cli.lib.sh` ein |
+| Beschreibungen | erscheinen wörtlich, auch `{version}` oder `{name}`; nichts wird ersetzt |
+| Ohne Versionsdatei | `readProjectVersion` liefert nichts, der Kopf ist dann nur der Name |
 | `showProjectVersion`, `showReleaseTags` | bleiben in BashLib, weil sie Version und Git-Tags lesen; ihr Ort außerhalb von `make.lib.sh` ist Sache von bashlib:T-97 |
 
-Im Makefile bleibt es bei einer Zeile ohne Logik, siehe
-[Was im Makefile steht](#was-im-makefile-steht); `version-values` steht dort
-für den noch zu benennenden Befehl.
-
-Ein Projekt ohne Versions-Platzhalter in seiner Hilfe übergibt `""` als
-Werte und braucht für `help`, `info` und `hints` dann gar keine BashLib.
+Ein Projekt, das im Kopf keine Version zeigt, braucht für `help`, `info`
+und `hints` gar keine BashLib.
 
 ## Was im Makefile steht
 
@@ -197,7 +186,7 @@ export CLITHEME_EXPORT := $(shell clitheme export --bash 2>/dev/null)
 help info hints: export BASH_ENV := $${CLI_LIBS}/make.lib.sh
 
 help: require-bash-libs
-	@showMakeTargets "$${PROJECT_NAME}" "$$(version-values)" $${HELP_FILES}
+	@showMakeTargets "$${PROJECT_NAME} $$(source "$${BASH_LIBS}/version.lib.sh" && readProjectVersion)" $${HELP_FILES}
 
 info: require-bash-libs
 	@printThemeValue WORKSPACE "$${WORKSPACE}"
@@ -220,7 +209,7 @@ Makefiles.
 **Das ausgelieferte clitheme:** gar nicht. Python-Bibliothek, Befehl,
 Deno-Paket, `cli.lib.sh` und die neue `make.lib.sh` laufen ohne BashLib.
 
-**Das Entwickler-Makefile von CLITheme:** für die Versionswerte in
+**Das Entwickler-Makefile von CLITheme:** für die Version im Kopf von
 `make help`, für `version` und `tags` (`showProjectVersion`,
 `showReleaseTags`) und für die `tag-*`-Targets über `tag-version` aus
 ProjectTools. Für `info`, `hints` und Statuszeilen nicht mehr.
@@ -260,9 +249,10 @@ keine dauerhaften Weiterleitungen in BashLib.
    wird Voraussetzung, ohne Rückfallebene. `make.lib.sh` bleibt bis T-97
    lauffähig.
 3. **BashLib T-97:** `make.lib.sh` auflösen: neuer Ort für
-   `showProjectVersion`, `showReleaseTags` und die vier Make-Werkzeuge, der
-   Befehl für die Versionswerte von `make help`, das eigene Makefile auf
-   die Libs von CLITheme.
+   `showProjectVersion`, `showReleaseTags` und die vier Make-Werkzeuge, das
+   eigene Makefile auf die Libs von CLITheme. Ein eigener Befehl für
+   Versionswerte entfällt: Die Hilfe zeigt nur die aktuelle Version
+   (`readProjectVersion`).
 4. **makefile-conventions (Skills-Repo, ohne Board):** Zielbild und neue
    Aufrufe stehen seit dem 2026-11-27 dort unter „Umstellung auf CLITheme“;
    Rezepte und die Vorlage `versioning.mk` werden nach dem Release und
@@ -284,7 +274,9 @@ keine dauerhaften Weiterleitungen in BashLib.
 
    Je Projekt: `BASH_ENV` für `help`, `info` und `hints` auf die
    `make.lib.sh` von CLITheme, in `help` eine Zeile
-   `showMakeTargets NAME WERTE DATEI…`, `printMake*` durch `printTheme*`
+   `showMakeTargets KOPF DATEI…` mit Name und Version im Kopf; Platzhalter
+   `{version}`, `{major}`, `{minor}`, `{patch}` aus den Beschreibungen
+   streichen; `printMake*` durch `printTheme*`
    ersetzen, eigene `themeEscape`-Aufrufe streichen, `CLITHEME_TAG`
    eintragen.
 6. **Daneben in CLITheme:** Beispiele für Bash und Makefile mit den eigenen

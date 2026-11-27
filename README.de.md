@@ -397,12 +397,11 @@ printThemeStatus ✓ "Report written" OK
 ```
 
 **Hilfe im Makefile:** `make.lib.sh`, neben `cli.lib.sh`, bringt
-`showMakeTargets NAME VALUES FILE…` für `make help` mit, ohne BashLib. Es
-gibt den Projektnamen aus, danach die Gruppen (`##@ Group`) und Targets
-(`target: ## description`, `##R` und `##D` für Server-Targets) aus den
-Makefiles. VALUES füllt Platzhalter wie `{version}` in einer Beschreibung,
-je Zeile ein `NAME=value`; ohne Wert zeigen `{version}`, `{major}`, `{minor}`
-und `{patch}` einen lesbaren Ersatz. `make info` und `make hints` nutzen
+`showMakeTargets HEAD FILE…` für `make help` mit, ohne BashLib. Es gibt
+den Kopf aus, etwa Projektname und Version, danach die Gruppen
+(`##@ Group`) und Targets (`target: ## description`, `##R` und `##D` für
+Server-Targets) aus den Makefiles; Beschreibungen stehen da, wie sie sind.
+`make info` und `make hints` nutzen
 `printThemeHeading` und `printThemeValue`. `BASH_ENV` lädt die Bibliothek in
 jede Rezeptzeile:
 
@@ -412,7 +411,7 @@ export HELP_FILES = $(value MAKEFILE_LIST)
 help info hints: export BASH_ENV := $${CLI_LIBS}/make.lib.sh
 
 help:
-	@showMakeTargets "$${PROJECT_NAME}" "" $${HELP_FILES}
+	@showMakeTargets "$${PROJECT_NAME}" $${HELP_FILES}
 ```
 
 **Beispiele:** In [examples](https://github.com/MikeMitterer/python-clitheme/blob/master/examples/README.md) liegt je ein kleiner,
