@@ -106,10 +106,12 @@ Fenstertitel setzen oder Bildschirm löschen. In allen drei Fassungen werden
 die C0-Zeichen außer Zeilenumbruch und Tabulator, DEL und die C1-Zeichen
 U+0080 bis U+009F durch `�` ersetzt:
 
-- Python: `guard` in `output.py`, angewandt in `Output.write`, durch das jede
-  Ausgabe läuft, dazu Aufrufzeile, freier Text und Fehlermeldung des
-  `ArgumentParser`. Auch ESC wird ersetzt; Farben kommen nur aus den Stilen
-  von rich.
+- Python: `guard` in `output.py`, angewandt in `head`, `row`, `rows`, `hint`
+  und `error` und noch einmal in `Output.write`, dazu Aufrufzeile, freier
+  Text und Fehlermeldung des `ArgumentParser`. Auch ESC wird ersetzt; Farben
+  kommen nur aus den Stilen von rich. Eine Unterklasse, die `write` ersetzt,
+  bekommt von den fünf Methoden geschützten Text; für eigene Ausgaben ruft
+  sie `guard` bzw. `guarded` auf, beide sind öffentlich (`cli_theme.guard`).
 - Bash: `themeGuard` in `cli.lib.sh`, angewandt in `themeDecode`, durch das
   die Ausgabefunktionen der Lib und von `make.lib.sh` laufen, und auf den
   Hinweis von clitheme (`themeNotice`).
@@ -124,8 +126,8 @@ einzelnes Byte 0x80 bis 0x9F außerhalb einer gültigen UTF-8-Kodierung bleibt
 stehen; ersetzt wird dort nur die UTF-8-Form der C1-Zeichen.
 
 Das Deno-Paket übernimmt aus `clitheme export --json` Farben nur leer oder
-als Farbfolge und Einrückungen nur aus Leerzeichen; sonst gilt keine Farbe
-bzw. die Einrückung von classic. Die Bash-Lib prüft den Export ebenso
+als Farbfolge, Einrückungen nur aus Leerzeichen und Breiten nur als ganze
+Zahlen von 0 bis 999; sonst gilt keine Farbe bzw. der Wert von classic. Die Bash-Lib prüft den Export ebenso
 (`themeImport`), die Python-Bibliothek die Theme-Datei beim Lesen.
 
 Das mitgelieferte Deno-Paket (`src/cli_theme/deno/`, Pfad über

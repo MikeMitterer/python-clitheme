@@ -505,4 +505,21 @@ Deno.test("Werte aus dem Export: Farbe nur als Farbfolge, Einrückung nur Leerze
   assertEquals(theme.hint("Hinweis"), "       Hinweis");
   assertEquals(theme.notice(), "  ⚠ Befund �]0;x�\n       clitheme install");
   assertEquals(theme.code("TARGET"), CLASSIC.THEME_COLOR_TARGET);
+  // Breiten: nur ganze Zahlen von 0 bis 999, sonst die Werte von classic
+  const expected = new Theme(CLASSIC, false, false);
+  for (const bad of [-5, 1e9, 2.5, "abc", null]) {
+    const odd = new Theme(
+      {
+        ...CLASSIC,
+        THEME_WIDTH_TARGET: bad,
+        THEME_COLUMN_GAP: bad,
+        THEME_WIDTH_HELP: bad,
+        THEME_GROUP_SPACING: bad,
+      } as unknown as ThemeValues,
+      false,
+      false,
+    );
+    assertEquals(odd.heading("Titel"), expected.heading("Titel"), String(bad));
+    assertEquals(odd.row("opt", "Text"), expected.row("opt", "Text"), String(bad));
+  }
 });

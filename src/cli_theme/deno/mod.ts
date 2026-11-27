@@ -69,6 +69,13 @@ const ANSI = /\x1b\[[0-9;]*m/g;
 const CONTROL = /\x1b\[[0-9;]*m|[\x00-\x08\x0b-\x1f\x7f-\x9f]/g;
 // deno-lint-ignore no-control-regex -- Farbwert aus dem Export: leer oder eine Farbfolge.
 const COLOR = /^(\x1b\[[0-9;]+m)?$/;
+/** Breiten und Abstände ohne brauchbaren Wert aus dem Export, wie die classic-Vorlage. */
+const NUMBERS: Record<string, number> = {
+  THEME_WIDTH_TARGET: 21,
+  THEME_COLUMN_GAP: 2,
+  THEME_WIDTH_HELP: 120,
+  THEME_GROUP_SPACING: 1,
+};
 /** Einrückungen ohne brauchbaren Wert aus dem Export, wie die classic-Vorlage. */
 const INDENTS: Record<string, string> = {
   THEME_INDENT_GROUP: "  ",
@@ -89,8 +96,8 @@ export function guard(text: string): string {
 
 /**
  * Werte aus dem Export, geprüft wie themeImport der Bash-Lib: Farben nur leer oder als
- * Farbfolge, sonst ohne Farbe; Einrückungen nur aus Leerzeichen, sonst die von classic;
- * übrige Texte ohne Steuerzeichen. Zahlen bleiben; wer sie liest, fängt Unbrauchbares ab.
+ * Farbfolge, sonst ohne Farbe; Einrückungen nur aus Leerzeichen und Breiten nur als ganze
+ * Zahlen von 0 bis 999, sonst die Werte von classic; übrige Texte ohne Steuerzeichen.
  */
 function checked(values: ThemeValues): ThemeValues {
   const result: ThemeValues = { ...values };
@@ -99,6 +106,11 @@ function checked(values: ThemeValues): ThemeValues {
       result[name] = typeof value === "string" && COLOR.test(value) ? value : "";
     } else if (name in INDENTS) {
       result[name] = typeof value === "string" && /^ *$/.test(value) ? value : INDENTS[name];
+    } else if (name in NUMBERS) {
+      // Wie themeNumber der Bash-Lib: nur ganze Zahlen von 0 bis 999.
+      const usable = typeof value === "number" && Number.isInteger(value) && value >= 0 &&
+        value <= 999;
+      result[name] = usable ? value : NUMBERS[name];
     } else if (typeof value === "string") {
       result[name] = guard(value);
     }
