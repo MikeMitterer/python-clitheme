@@ -412,13 +412,13 @@ NAME:= 1 ## auch kein Target
 .PHONY: setup
 
 ##@ Release
-tag-major: precheck ## Major-Release {major} — Maintainer
-tag-minor: ## Minor-Release {minor}, {unknown} bleibt
+tag-major: precheck ## Major-Release, inkompatibel — Maintainer
+tag-minor: ## Minor-Release {minor}, {version} bleibt
 """
 SERVER = """##@ Server
-server-update: ##R Stack aktualisieren {major}
+server-update: ##R Stack aktualisieren
 server-DANGER-restore: ##D Backup einspielen
-local: ## Lokal {host}
+local: ## Lokal $(touch executed) `touch executed` it's & \\n %s
 """
 
 
@@ -428,17 +428,17 @@ def make_lib(lib, code, **options):
 
 
 def test_make_targets_without_bashlib(lib):
-    """showMakeTargets NAME WERTE DATEI… (aus BashLib _testMake.sh, ohne BashLib): Kopf nur der
-    Projektname, Gruppen und Targets in Spalten, Platzhalter aus WERTE, ohne Werte der Ersatz;
-    ##R und ##D in Server- und Danger-Farbe; Werte und Name erscheinen wörtlich."""
+    """showMakeTargets KOPF DATEI… (aus BashLib _testMake.sh, ohne BashLib): Kopf wie
+    übergeben, Gruppen und Targets in Spalten, Beschreibungen wörtlich, auch Platzhalter wie
+    {version}; ##R und ##D in Server- und Danger-Farbe; nichts wird ausgewertet."""
     (lib.base / "Makefile").write_text(MAKEFILE)
     (lib.base / "server.mk").write_text(SERVER)
     files = f"'{lib.base}/Makefile'"
-    out = make_lib(lib, f"showMakeTargets demo 'major=1.4.9 → 2.0.0' {files}")
+    out = make_lib(lib, f"showMakeTargets 'demo 1.4.9' {files}")
     assert (
         out
         == """
-demo
+demo 1.4.9
 
   Setup
        setup                  Bereit zum Entwickeln
@@ -446,26 +446,22 @@ demo
                               Länger als W_KEY
 
   Release
-       tag-major              Major-Release 1.4.9 → 2.0.0 — Maintainer
-       tag-minor              Minor-Release x.y.z → x.Y+1.0, {unknown} bleibt
+       tag-major              Major-Release, inkompatibel — Maintainer
+       tag-minor              Minor-Release {minor}, {version} bleibt
 
 """
     )
-    assert make_lib(lib, f"showMakeTargets '' '' {files}").startswith("\n  Setup\n")
-    loaded = make_lib(lib, "declare -F readProjectVersion semVerNext showMakeHeader || true")
+    assert make_lib(lib, f"showMakeTargets '' {files}").startswith("\n  Setup\n")
+    loaded = make_lib(lib, "declare -F readProjectVersion makeFill showMakeHeader || true")
     assert loaded == ""
 
-    # Mehrere Dateien in ihrer Reihenfolge; eigene Platzhalter als weitere Zeile; wörtlich
+    # Mehrere Dateien in ihrer Reihenfolge; Kopf und Beschreibung wörtlich
     hostile = "$(touch executed) `touch executed` it's & \\n %s"
-    (lib.base / "values").write_text(f"major=1 → 2\nkein Wert\nhost={hostile}\n")
     (lib.base / "name").write_text(hostile)
     both = f"{files} '{lib.base}/server.mk'"
-    out = make_lib(
-        lib, f'showMakeTargets "$(< "{lib.base}/name")" "$(< "{lib.base}/values")" {both}'
-    )
+    out = make_lib(lib, f'showMakeTargets "$(< "{lib.base}/name")" {both}')
     assert out.startswith(f"\n{hostile}\n")
     assert f"       local                  Lokal {hostile}\n" in out
-    assert "       server-update          Stack aktualisieren 1 → 2\n" in out
     assert out.index("tag-minor") < out.index("  Server\n")
     assert not (lib.base / "executed").exists() and not Path("executed").exists()
 
@@ -473,23 +469,21 @@ demo
     colors = make_lib(lib, "".join(f'printf "%s|" "$THEME_COLOR_{name}";' for name in names))
     group, target, server, danger = (c.replace("\\x1B", "\x1b") for c in colors.split("|")[:4])
     assert len({group, target, server, danger}) == 4 and server.startswith("\x1b[")
-    shown = make_lib(lib, f"showMakeTargets demo '' '{lib.base}/server.mk'", terminal=True)
+    shown = make_lib(lib, f"showMakeTargets demo '{lib.base}/server.mk'", terminal=True)
     assert f"\n{group}demo\x1b[0m\n" in shown
     for color, name in ((server, "server-update"), (danger, "server-DANGER-restore")):
         assert f"{color}{name}" in shown, name
     assert f"{target}local" in shown
-    plain = make_lib(
-        lib, f"showMakeTargets demo '' {files}", terminal=True, extra={"NO_COLOR": "1"}
-    )
+    plain = make_lib(lib, f"showMakeTargets demo {files}", terminal=True, extra={"NO_COLOR": "1"})
     assert ESC not in plain and "Bereit zum Entwickeln" in plain
 
 
 def test_make_targets_refuses_wrong_calls(lib):
-    """Weniger als drei Argumente: Exit 2; eine fehlende Datei: Exit 1 ohne halbe Hilfe."""
+    """Weniger als zwei Argumente: Exit 2; eine fehlende Datei: Exit 1 ohne halbe Hilfe."""
     (lib.base / "Makefile").write_text(MAKEFILE)
-    missing = f"showMakeTargets demo '' '{lib.base}/Makefile' '{lib.base}/missing.mk'"
+    missing = f"showMakeTargets demo '{lib.base}/Makefile' '{lib.base}/missing.mk'"
     for call, code, message in (
-        ("showMakeTargets demo ''", 2, "NAME WERTE DATEI… erwartet"),
+        ("showMakeTargets demo", 2, "KOPF DATEI… erwartet"),
         (missing, 1, "missing.mk"),
     ):
         result = subprocess.run(
@@ -513,7 +507,8 @@ def test_control_characters_in_values_are_replaced(lib):
     showMakeTargets; Zeilenumbruch, Tabulator und Umlaute bleiben. Eine fremde Farbfolge wirkt
     nur am Terminal."""
     safe = "x�]0;titel� �[2J � �2J ende"
-    (lib.base / "evil.mk").write_text("##@ G\nziel: ## {v}\n")
+    evil = "x\x1b]0;titel\x07 \x1b[2J \x7f \x9b2J ende"
+    (lib.base / "evil.mk").write_text(f"##@ G\nziel: ## {evil}\n")
     script = lib.base / "evil.sh"
     script.write_text(
         'source "$CLI_LIBS/make.lib.sh"\n'
@@ -522,7 +517,7 @@ def test_control_characters_in_values_are_replaced(lib):
         'printThemeHeading "$evil"; printThemeValue "$evil" "$evil"; printThemeHint "$evil"\n'
         'printThemeStatus x "$evil" ERR; usageLine "$evil" "$evil"\n'
         'printThemeOption -o --out "$evil" "$evil"\n'
-        f'showMakeTargets "$evil" "v=$evil" "{lib.base}/evil.mk"\n'
+        f'showMakeTargets "$evil" "{lib.base}/evil.mk"\n'
     )
     for terminal in (False, True):
         out = lib.run(f'source "{script}"', terminal=terminal)
