@@ -45,18 +45,24 @@ clitheme = "cli_theme.cli:main"
 # Name bis 0.5; bleibt für bestehende Skripte und Makefiles
 cli-theme = "cli_theme.cli:main"
 
+[tool.setuptools]
+# Befehl ohne Python-Starter wie bashlib-path: nennt das Verzeichnis von cli.lib.sh, auch nach
+# einem Python-Wechsel; pipx verlinkt ihn wie Einträge aus [project.scripts]
+script-files = ["bin/clilib-path"]
+
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
 # Die .mo kommen nur aus dem Bauschritt (setup.py), nie aus dem Quellbaum. Vom Deno-Paket
-# nur, was ein Verbraucher importiert, ohne die Tests.
+# nur, was ein Verbraucher importiert, ohne die Tests; dazu die Bash-Lib (clilib-path).
 cli_theme = [
     "templates/*.theme",
     "locales/*/LC_MESSAGES/*.po",
     "deno/mod.ts",
     "deno/help.ts",
     "deno/deno.json",
+    "bash/cli.lib.sh",
 ]
 
 [tool.pytest.ini_options]
