@@ -24,6 +24,7 @@ bekommt `showMakeTargets` vom Aufrufer
 - [Der eine Satz](#der-eine-satz)
 - [Alte Aufrufe mit Palette](#alte-aufrufe-mit-palette)
 - [Make-Hilfe wandert nach CLITheme, ohne BashLib](#make-hilfe-wandert-nach-clitheme-ohne-bashlib)
+- [Was im Makefile steht](#was-im-makefile-steht)
 - [Wofür BashLib danach noch gebraucht wird](#wofür-bashlib-danach-noch-gebraucht-wird)
 - [Folgetickets und Reihenfolge](#folgetickets-und-reihenfolge)
 - [Belege](#belege)
@@ -149,16 +150,50 @@ Die einzige Bindung an BashLib sind zwei Aufrufe in `showMakeTargets`:
 | Woher die Werte kommen | von der Entwicklerseite, die die Version ohnehin kennt: ein Befehl aus ProjectTools oder BashLib gibt die vier Zeilen aus; das Makefile reicht sie durch |
 | `showProjectVersion`, `showReleaseTags` | bleiben in BashLib: Sie lesen Version und Git-Tags und geben nur über `printTheme*` aus |
 
-Im Makefile bleibt es bei einer Zeile ohne Logik; `version-values` steht
-für den noch zu benennenden Befehl:
-
-```makefile
-help: require-bash-libs
-	@showMakeTargets --project "$${PROJECT_NAME}" --values "$$(version-values)" $${HELP_FILES}
-```
+Im Makefile bleibt es bei einer Zeile ohne Logik, siehe
+[Was im Makefile steht](#was-im-makefile-steht); `version-values` steht dort
+für den noch zu benennenden Befehl.
 
 Ein Projekt ohne Versions-Platzhalter in seiner Hilfe lässt `--values` weg
 und braucht für `help`, `info` und `hints` dann gar keine BashLib.
+
+## Was im Makefile steht
+
+**Die Makefiles bleiben bei der Makefile-Konvention: je Aufgabe eine
+einfache Zeile, keine mehrzeiligen Konstrukte, keine Makrofunktionen**
+(Vorgabe des Menschen vom 2026-11-27). Was mehr braucht, gehört in die Lib
+oder in einen Befehl.
+
+Für die Ausgabe braucht ein Makefile danach diese Zeilen; der Block für
+`CLI_LIBS` hat dieselbe Form wie der für `BASH_LIBS` im Standard-Header:
+
+```makefile
+ifndef CLI_LIBS
+CLI_LIBS = $(shell $(WORKSPACE_SQ)/.tools/bin/clilib-path 2>/dev/null)
+endif
+export CLI_LIBS
+
+export CLITHEME_EXPORT := $(shell clitheme export --bash 2>/dev/null)
+help info hints: export BASH_ENV := $${CLI_LIBS}/make.lib.sh
+
+help: require-bash-libs
+	@showMakeTargets --project "$${PROJECT_NAME}" --values "$$(version-values)" $${HELP_FILES}
+
+info: require-bash-libs
+	@printThemeValue WORKSPACE "$${WORKSPACE}"
+```
+
+Die Zeile mit `CLITHEME_EXPORT` ersetzt das heutige Makro
+`clitheme_export = $(eval …)` (in vier Makefiles: BashLib, CLITheme,
+DevTools, StockInfo). Sie holt das Theme einmal je make-Lauf, auch für
+Targets ohne Ausgabe im Theme. Gemessen an diesem Makefile: `make help` und
+`make info` gleich schnell oder schneller (433 gegen 498 ms, 1431 gegen
+1516 ms), andere Targets rund 65 ms langsamer (305 gegen 240 ms).
+
+Das Makro `STATUS` für Statuszeilen (heute vier Zeilen mit Rückfallebene)
+wird zu einer Zeile, sobald `CLI_LIBS` gesetzt ist; die Rückfallebene ohne
+clitheme übernimmt die Lib. Das gehört in das Ticket des jeweiligen
+Makefiles.
 
 ## Wofür BashLib danach noch gebraucht wird
 
@@ -236,6 +271,7 @@ Repositorys (nur Farbfolgen auswerten, `themeEscape` ohne Wirkung).
 | Text mit Fenstertitel- und Bildschirm-löschen-Folge am Terminal | heute als Steuerfolge umgesetzt; Prototyp: wörtlich |
 | Suche nach `\n`, `\t` und anderen Backslash-Folgen in Aufrufen der Helfer | kein Aufrufer |
 | Prototyp der `make.lib.sh` ohne BashLib mit `--values`: Kopf und Targets dieses Makefiles, Pipe und Terminal | Byte für Byte wie heute über BashLib; ohne Versionsdatei dieselben Ersatztexte; keine BashLib-Funktion geladen; die Versionswerte zu holen kostet 0,04 s |
+| Eine Zeile `export CLITHEME_EXPORT := $(shell …)` statt des Makros mit `$(eval …)` | Ausgabe von `make help` und `make info` gleich; Laufzeiten siehe [Was im Makefile steht](#was-im-makefile-steht) |
 | Theme-Export einmal je make-Lauf gegen clitheme je Zeile | `make help` 482 gegen 690 ms, `make info` 1533 gegen 2160 ms; der Export über `CLITHEME_EXPORT` und seine Prüfung bleiben |
 
 [↑ Übersicht](#übersicht)
