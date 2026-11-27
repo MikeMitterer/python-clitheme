@@ -387,10 +387,14 @@ printThemeStatus ✓ "Report written" OK
 ```
 
 **Makefile help:** `make.lib.sh`, next to `cli.lib.sh`, has
-`showMakeTargets HEAD FILE…` for `make help`, without BashLib. It prints
-the head, such as project name and version, then the groups (`##@ Group`)
-and targets (`target: ## description`, `##R` and `##D` for server targets)
-from the Makefiles; descriptions appear as they are. `make info` and
+`showMakeTargets PROJECT FILE…` for `make help`, without BashLib. It prints
+a head with the usage line and the project (such as name and version),
+then the groups
+(`##@ Group`) and targets (`target: ## description`, `##R` and `##D` for
+server targets) from the Makefiles; descriptions appear as they are. The
+head is English by default and German with a German locale (`LANGUAGE`,
+`LC_ALL`, `LC_MESSAGES`, `LANG`, else the system language); its texts sit in
+the array `MAKE_TEXTS`, so another language is two more entries. `make info` and
 `make hints` use
 `printThemeHeading` and `printThemeValue`. `BASH_ENV` loads the library
 into every recipe line:

@@ -9,7 +9,8 @@ Checkout, Tests, Übersetzungen, Aufbau und Release. Alle Befehle zeigt
 Das Makefile kennt keine Farben, MakeLib braucht es nicht: Die eigenen
 Libs in `src/cli_theme/bash` schreiben `help` (`make.lib.sh`), `info`,
 `hints` und die Statuszeilen (`cli.lib.sh`); sie liegen im Checkout, auch
-vor `make setup`. Der Kopf von `make help` ist Projektname und Version; die
+vor `make setup`. Der Kopf von `make help` nennt den Aufruf und
+„Projekt: Name Version“, englisch oder bei deutscher Sprache deutsch; die
 Version liest `readProjectVersion` aus BashLib. BashLib braucht das Makefile
 dafür, für `make version` und `make tags` (`make.lib.sh` von BashLib) und für
 die `tag-*`-Targets (`tag-version` aus ProjectTools). Farben und Abstände
@@ -230,7 +231,7 @@ weiterer baut ein Wheel und vergleicht dessen `.mo` mit der `.po`.
 | `setup.py` | Paketbau: übersetzt die Kataloge in den Build-Ordner |
 | `src/cli_theme/templates/` | Vorlagen der neun Themes |
 | `src/cli_theme/bash/cli.lib.sh` | Bash-Lib für die Ausgabe im Theme, übernommen aus `cli.lib.sh` von BashLib (v0.19.0), ohne BashLib; Text wörtlich, nur Farbfolgen wirken ([Konzept](konzepte/ausgabefunktionen.md)); kommt ins Wheel |
-| `src/cli_theme/bash/make.lib.sh` | `showMakeTargets KOPF DATEI…` für `make help`, übernommen aus `make.lib.sh` von BashLib (v0.19.0), ohne BashLib, ohne Versionsabfrage und ohne Platzhalter; kommt ins Wheel |
+| `src/cli_theme/bash/make.lib.sh` | `showMakeTargets PROJEKT DATEI…` für `make help`, Texte des Kopfes je Sprache in `MAKE_TEXTS`, übernommen aus `make.lib.sh` von BashLib (v0.19.0), ohne BashLib, ohne Versionsabfrage und ohne Platzhalter; kommt ins Wheel |
 | `bin/clilib-path` | Befehl, der den Ordner von `cli.lib.sh` nennt (nach `bashlib-path` von BashLib), reines Bash; `script-files` in `pyproject.toml` |
 | `src/cli_theme/deno/` | Deno-Paket `@mmit/clitheme` (aus ProjectTools übernommen): `mod.ts` mit `Theme`, `help.ts` mit der `--help` wie bei changelog, Tests in `mod_test.ts`; ins Wheel kommen `mod.ts`, `help.ts` und `deno.json` |
 | `tests/` | Tests über die echte CLI und die Bibliothek |
