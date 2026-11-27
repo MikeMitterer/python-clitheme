@@ -130,13 +130,18 @@ Dass das Entwickler-Makefile eines Projekts BashLib braucht, ist in Ordnung.
 **Nötig bleibt nur `showMakeTargets`.** Etwas muss die `##`-Kommentare der
 Makefiles lesen und als Zeilen ausgeben.
 
-`showMakeHeader` ist keine eigene Aufgabe: vier Zeilen Kopf („Verwende
-`make <target>` …“, „Projekt: NAME“), die nur vor der Target-Liste stehen.
-Es geht in `showMakeTargets` auf: Mit `--project NAME` steht der Kopf von
-heute davor, in derselben Sprache und Farbe; ohne die Option entfällt er.
-Die Hilfe sieht damit aus wie bisher. Unter Vorbehalt: Ob der Satz
-„Verwende `make <target>` …“ überhaupt bleiben soll, entscheidet der Mensch;
-ohne ihn bräuchte die Lib auch die Spracherkennung nicht.
+`showMakeHeader` ist keine eigene Aufgabe und geht in `showMakeTargets`
+auf: Mit `--project NAME` steht der Projektname vor der Target-Liste; ohne
+die Option entfällt der Kopf.
+
+Der Satz „Verwende `make <target>`, wobei …“ fällt weg, und mit ihm die
+Spracherkennung (Entscheidung des Menschen vom 2026-11-27). Die Lib enthält
+damit keinen Text, der von der Sprache abhängt.
+
+Unter Vorbehalt steht die Form der verbleibenden Zeile: heute „Projekt:
+NAME“ bzw. „Project: NAME“, also ebenfalls sprachabhängig. Vorgesehen ist
+„Project: NAME“ in jeder Sprache, der Name in der Gruppenfarbe. Es fehlt
+die Aussage des Menschen, ob die Bezeichnung bleiben soll oder nur der Name.
 
 Die einzige Bindung an BashLib sind zwei Aufrufe in `showMakeTargets`:
 `readProjectVersion` und `semVerNext` füllen `{version}`, `{major}`,
@@ -270,7 +275,7 @@ Repositorys (nur Farbfolgen auswerten, `themeEscape` ohne Wirkung).
 | `printThemeValue Pfad 'C:\new\table $(touch x) \x07'` ohne `themeEscape` | heute: Zeilenumbruch, Tabulator und Klingelzeichen in der Ausgabe; Prototyp: der Text wörtlich; nichts ausgeführt |
 | Text mit Fenstertitel- und Bildschirm-löschen-Folge am Terminal | heute als Steuerfolge umgesetzt; Prototyp: wörtlich |
 | Suche nach `\n`, `\t` und anderen Backslash-Folgen in Aufrufen der Helfer | kein Aufrufer |
-| Prototyp der `make.lib.sh` ohne BashLib mit `--values`: Kopf und Targets dieses Makefiles, Pipe und Terminal | Byte für Byte wie heute über BashLib; ohne Versionsdatei dieselben Ersatztexte; keine BashLib-Funktion geladen; die Versionswerte zu holen kostet 0,04 s |
+| Prototyp der `make.lib.sh` ohne BashLib mit `--values`: Kopf (noch mit dem Satz „Verwende …“) und Targets dieses Makefiles, Pipe und Terminal | Byte für Byte wie heute über BashLib; ohne Versionsdatei dieselben Ersatztexte; keine BashLib-Funktion geladen; die Versionswerte zu holen kostet 0,04 s |
 | Eine Zeile `export CLITHEME_EXPORT := $(shell …)` statt des Makros mit `$(eval …)` | Ausgabe von `make help` und `make info` gleich; Laufzeiten siehe [Was im Makefile steht](#was-im-makefile-steht) |
 | Theme-Export einmal je make-Lauf gegen clitheme je Zeile | `make help` 482 gegen 690 ms, `make info` 1533 gegen 2160 ms; der Export über `CLITHEME_EXPORT` und seine Prüfung bleiben |
 
