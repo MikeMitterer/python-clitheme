@@ -383,10 +383,24 @@ printThemeOption -o --output FILE "Output file"
 printThemeStatus ✓ "Report written" OK
 ```
 
-**Makefile help and hints:** BashLib's `make.lib.sh` prints `make help`,
-`make info` and `make hints` in the theme of clitheme (`showMakeHeader`,
-`showMakeTargets`, `printMakeHeading`, `printMakeValue`); see the
-[BashLib README](https://github.com/MikeMitterer/bash-lib#help-and-hints-in-makefiles).
+**Makefile help:** `make.lib.sh`, next to `cli.lib.sh`, has
+`showMakeTargets NAME VALUES FILE…` for `make help`, without BashLib. It
+prints the project name, then the groups (`##@ Group`) and targets
+(`target: ## description`, `##R` and `##D` for server targets) from the
+Makefiles. VALUES fills placeholders such as `{version}` in a description,
+one `NAME=value` per line; without a value `{version}`, `{major}`, `{minor}`
+and `{patch}` show a readable substitute. `make info` and `make hints` use
+`printThemeHeading` and `printThemeValue`. `BASH_ENV` loads the library
+into every recipe line:
+
+```makefile
+export CLI_LIBS := $(shell clilib-path)
+export HELP_FILES = $(value MAKEFILE_LIST)
+help info hints: export BASH_ENV := $${CLI_LIBS}/make.lib.sh
+
+help:
+	@showMakeTargets "$${PROJECT_NAME}" "" $${HELP_FILES}
+```
 
 **Examples:** [examples](https://github.com/MikeMitterer/python-clitheme/blob/master/examples/README.md) holds a small, runnable report
 for Bash, Make, TypeScript (Node.js), Deno and Python.

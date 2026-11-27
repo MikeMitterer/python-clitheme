@@ -401,3 +401,102 @@ def test_values_are_literal_and_only_color_sequences_count(lib):
 
     assert run(r"themeEscape 'a\b\\c'") == r"a\b\\c"
     assert run("declare -F showMenu || true") == ""
+
+
+MAKEFILE = """##@ Setup
+setup: .venv ## Bereit zum Entwickeln
+install-from-working-copy: ## Länger als W_KEY
+VERSION := 1.0 ## kein Target
+NAME:= 1 ## auch kein Target
+.PHONY: setup
+
+##@ Release
+tag-major: precheck ## Major-Release {major} — Maintainer
+tag-minor: ## Minor-Release {minor}, {unknown} bleibt
+"""
+SERVER = """##@ Server
+server-update: ##R Stack aktualisieren {major}
+server-DANGER-restore: ##D Backup einspielen
+local: ## Lokal {host}
+"""
+
+
+def make_lib(lib, code, **options):
+    """code nach dem Einbinden von make.lib.sh (die cli.lib.sh selbst lädt)."""
+    return lib.run(f'source "$CLI_LIBS/make.lib.sh"\n{code}', **options)
+
+
+def test_make_targets_without_bashlib(lib):
+    """showMakeTargets NAME WERTE DATEI… (aus BashLib _testMake.sh, ohne BashLib): Kopf nur der
+    Projektname, Gruppen und Targets in Spalten, Platzhalter aus WERTE, ohne Werte der Ersatz;
+    ##R und ##D in Server- und Danger-Farbe; Werte und Name erscheinen wörtlich."""
+    (lib.base / "Makefile").write_text(MAKEFILE)
+    (lib.base / "server.mk").write_text(SERVER)
+    files = f"'{lib.base}/Makefile'"
+    out = make_lib(lib, f"showMakeTargets demo 'major=1.4.9 → 2.0.0' {files}")
+    assert (
+        out
+        == """
+demo
+
+  Setup
+       setup                  Bereit zum Entwickeln
+       install-from-working-copy
+                              Länger als W_KEY
+
+  Release
+       tag-major              Major-Release 1.4.9 → 2.0.0 — Maintainer
+       tag-minor              Minor-Release x.y.z → x.Y+1.0, {unknown} bleibt
+
+"""
+    )
+    assert make_lib(lib, f"showMakeTargets '' '' {files}").startswith("\n  Setup\n")
+    loaded = make_lib(lib, "declare -F readProjectVersion semVerNext showMakeHeader || true")
+    assert loaded == ""
+
+    # Mehrere Dateien in ihrer Reihenfolge; eigene Platzhalter als weitere Zeile; wörtlich
+    hostile = "$(touch executed) `touch executed` it's & \\n %s"
+    (lib.base / "values").write_text(f"major=1 → 2\nkein Wert\nhost={hostile}\n")
+    (lib.base / "name").write_text(hostile)
+    both = f"{files} '{lib.base}/server.mk'"
+    out = make_lib(
+        lib, f'showMakeTargets "$(< "{lib.base}/name")" "$(< "{lib.base}/values")" {both}'
+    )
+    assert out.startswith(f"\n{hostile}\n")
+    assert f"       local                  Lokal {hostile}\n" in out
+    assert "       server-update          Stack aktualisieren 1 → 2\n" in out
+    assert out.index("tag-minor") < out.index("  Server\n")
+    assert not (lib.base / "executed").exists() and not Path("executed").exists()
+
+    names = ("GROUP", "TARGET", "SERVER", "DANGER")
+    colors = make_lib(lib, "".join(f'printf "%s|" "$THEME_COLOR_{name}";' for name in names))
+    group, target, server, danger = (c.replace("\\x1B", "\x1b") for c in colors.split("|")[:4])
+    assert len({group, target, server, danger}) == 4 and server.startswith("\x1b[")
+    shown = make_lib(lib, f"showMakeTargets demo '' '{lib.base}/server.mk'", terminal=True)
+    assert f"\n{group}demo\x1b[0m\n" in shown
+    for color, name in ((server, "server-update"), (danger, "server-DANGER-restore")):
+        assert f"{color}{name}" in shown, name
+    assert f"{target}local" in shown
+    plain = make_lib(
+        lib, f"showMakeTargets demo '' {files}", terminal=True, extra={"NO_COLOR": "1"}
+    )
+    assert ESC not in plain and "Bereit zum Entwickeln" in plain
+
+
+def test_make_targets_refuses_wrong_calls(lib):
+    """Weniger als drei Argumente: Exit 2; eine fehlende Datei: Exit 1 ohne halbe Hilfe."""
+    (lib.base / "Makefile").write_text(MAKEFILE)
+    missing = f"showMakeTargets demo '' '{lib.base}/Makefile' '{lib.base}/missing.mk'"
+    for call, code, message in (
+        ("showMakeTargets demo ''", 2, "NAME WERTE DATEI… erwartet"),
+        (missing, 1, "missing.mk"),
+    ):
+        result = subprocess.run(
+            ["bash", "-c", f'source "$CLI_LIBS/make.lib.sh"; {call}'],
+            env=lib.env,
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        assert (result.returncode, result.stdout) == (code, ""), call
+        assert message in result.stderr, result.stderr

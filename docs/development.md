@@ -175,7 +175,8 @@ dort über den Texten.
 `tests/test_cli_lib.py` prüft die Bash-Lib `src/cli_theme/bash/cli.lib.sh` mit
 den Fällen der Tests von BashLib (`_testTheme.sh`, `_testHelpFormat.sh`,
 cli-Teil von `_testBashVersion.sh`), dazu `clilib-path` im Checkout und das
-Zusammenspiel mit BashLib in beiden Reihenfolgen; die Fälle mit Bash < 5
+Zusammenspiel mit BashLib in beiden Reihenfolgen, dazu `make.lib.sh` mit
+den Fällen für `showMakeTargets` aus `_testMake.sh`; die Fälle mit Bash < 5
 überspringt er ohne eine solche Bash. Installiert und editierbar prüft
 `tests/test_catalog.py` `clilib-path`, mit dem Wheel, das es ohnehin baut.
 
@@ -228,6 +229,7 @@ weiterer baut ein Wheel und vergleicht dessen `.mo` mit der `.po`.
 | `setup.py` | Paketbau: übersetzt die Kataloge in den Build-Ordner |
 | `src/cli_theme/templates/` | Vorlagen der neun Themes |
 | `src/cli_theme/bash/cli.lib.sh` | Bash-Lib für die Ausgabe im Theme, übernommen aus `cli.lib.sh` von BashLib (v0.19.0), ohne BashLib; Text wörtlich, nur Farbfolgen wirken ([Konzept](konzepte/ausgabefunktionen.md)); kommt ins Wheel |
+| `src/cli_theme/bash/make.lib.sh` | `showMakeTargets NAME WERTE DATEI…` für `make help`, übernommen aus `make.lib.sh` von BashLib (v0.19.0), ohne BashLib und ohne Versionsabfrage; kommt ins Wheel |
 | `bin/clilib-path` | Befehl, der den Ordner von `cli.lib.sh` nennt (nach `bashlib-path` von BashLib), reines Bash; `script-files` in `pyproject.toml` |
 | `src/cli_theme/deno/` | Deno-Paket `@mmit/clitheme` (aus ProjectTools übernommen): `mod.ts` mit `Theme`, `help.ts` mit der `--help` wie bei changelog, Tests in `mod_test.ts`; ins Wheel kommen `mod.ts`, `help.ts` und `deno.json` |
 | `tests/` | Tests über die echte CLI und die Bibliothek |

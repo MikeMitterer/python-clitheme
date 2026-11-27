@@ -63,6 +63,7 @@ cli_theme = [
     "deno/help.ts",
     "deno/deno.json",
     "bash/cli.lib.sh",
+    "bash/make.lib.sh",
 ]
 
 [tool.pytest.ini_options]

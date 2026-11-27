@@ -78,7 +78,7 @@ SETUP_STAMPS := $(VENV)/.installed $(CATALOGS)
 # noch nicht gibt.
 PACKAGE := $(shell sed -n 's/^name = "\(.*\)"$$/\1/p' pyproject.toml 2>/dev/null)
 SHELL_FILES := .githooks/pre-commit .dev-tools.conf.sh .docs-check.conf.sh .repo-status.conf.sh \
-	examples/report.sh src/cli_theme/bash/cli.lib.sh bin/clilib-path
+	examples/report.sh src/cli_theme/bash/cli.lib.sh src/cli_theme/bash/make.lib.sh bin/clilib-path
 
 # ─── Ausgabe ─────────────────────────────────────────────────────────────────
 

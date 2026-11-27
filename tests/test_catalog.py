@@ -112,7 +112,8 @@ def test_wheel_brings_catalog_deno_package_and_bash_lib(tmp_path):
     )
     (installed,) = prefix.glob("lib/python*/site-packages/cli_theme/bash")
     assert clilib_path(prefix) == str(installed)
-    assert (installed / "cli.lib.sh").read_text() == (PACKAGE / "bash" / "cli.lib.sh").read_text()
+    for name in ("cli.lib.sh", "make.lib.sh"):
+        assert (installed / name).read_text() == (PACKAGE / "bash" / name).read_text()
 
 
 def test_editable_install_points_clilib_path_to_the_clone(tmp_path):
