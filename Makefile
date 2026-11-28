@@ -158,6 +158,7 @@ hints: ## Installationsbefehle, Werkzeuge und Links zum Kopieren anzeigen
 	@printThemeValue   "Selbst entwickeln" "make hints im Repo des Werkzeugs"
 	@printThemeHeading "Links"
 	@printThemeValue   "Repository" "$(or $(REPO_URL),$(NO_REPO_INFO))"
+	@printThemeValue   "Letzter Release" "$(or $(RELEASE_TAG),$(NO_REPO_INFO))"
 	@echo
 
 # ─── Precheck ────────────────────────────────────────────────────────────────
@@ -388,22 +389,11 @@ publish: build require-tools ## Paket auf PyPI veröffentlichen, nur vom Release
 
 # ─── Versionierung ───────────────────────────────────────────────────────────
 
-# Nach versioning-conventions: Die Version steht nur in pyproject.toml; anzeigen über BashLib
-# (showProjectVersion, showReleaseTags), erhöhen über tag-version (ProjectTools).
+# Nach versioning-conventions: Die Version steht nur in pyproject.toml und im Kopf von make help
+# (readProjectVersion aus BashLib), der letzte Release-Tag in make hints; erhöht wird über
+# tag-version (ProjectTools). Eigene Targets version und tags gibt es nicht (bashlib q-62).
 
 ##@ Versionierung
-
-.PHONY: version
-version: require-bash-libs ## Version in pyproject.toml und letzter Release-Tag
-	@echo
-	@source "$${BASH_LIBS}/make.lib.sh" && showProjectVersion
-	@echo
-
-.PHONY: tags
-tags: require-bash-libs ## Die letzten 10 Release-Tags mit Nachricht
-	@echo
-	@source "$${BASH_LIBS}/make.lib.sh" && showReleaseTags 10
-	@echo
 
 # Sprache von CHANGELOG.md, unabhängig von LANG; sonst schriebe jeder Release den ganzen Changelog
 # in der Sprache dessen, der ihn auslöst. CHANGELOG_LANGUAGE=de überschreibt.
