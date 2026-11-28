@@ -2,6 +2,19 @@
 
 Generated from release tags and Conventional Commits.
 
+## v0.15.0+261128.1402.bf757 — 2026-11-28
+
+Beispiele nach pipx install lauffähig, Make-Beispiel mit info, hints und Server-Targets, make install ohne pipx-Meldungen, Targets version und tags entfernt
+
+### Fixes
+
+- report.py über das Python von pipx, Makefile mit info, hints und Server-Targets (T-80) (`1aca5f6`)
+- install und uninstall zeigen Meldungen von pipx nur im Fehlerfall (T-82) (`8e02a4d`)
+
+### Other changes
+
+- Targets version und tags entfernt, keine make.lib.sh aus BashLib mehr (T-81) (`7638661`)
+
 ## v0.14.0+261127.2030.9d8f4 — 2026-11-27
 
 Bash-Libs cli.lib.sh und make.lib.sh mit clilib-path, Deno-Paket, Steuerzeichen in Ausgaben entschärft
