@@ -1,9 +1,13 @@
 """A short build report in the colors and spacing of the chosen clitheme theme.
 It shows headings, rows, status lines in all colors, a list and a hint.
 
-Run:  python3 report.py
-Needs the package mmit-clitheme (pipx install mmit-clitheme, or pip install it
-into your venv).
+Needs the package mmit-clitheme in the Python that runs this file. pipx installs
+it into a Python of its own, which also brings rich; run the report with it:
+
+    "$(pipx environment --value PIPX_LOCAL_VENVS)/mmit-clitheme/bin/python" report.py
+
+A plain python3 sees the package only when it is installed there, for example
+in a venv of your project.
 """
 
 from rich.text import Text
