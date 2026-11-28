@@ -206,7 +206,8 @@ install: require-main-checkout install-starter ## clitheme für den User aus die
 	@# Bewusst nicht installEditablePackage aus BashLib: Es ruft pipx selbst auf und käme so
 	@# nicht unter devtools exec. Dieselbe Zeile steht im Makefile von ProjectTools, das die
 	@# Zuordnung ebenso braucht; BashLib braucht sie nicht und nutzt darum die Funktion.
-	@devtools exec -- pipx install --force -e "$${WORKSPACE}"
+	@# --quiet: Meldungen von pipx nur im Fehlerfall (makefile-conventions, setup.md).
+	@devtools exec -- pipx install --force --quiet --editable "$${WORKSPACE}"
 
 # Ohne Hilfeeintrag: install nur im Hauptcheckout; ein Worktree verschwindet beim Aufräumen und
 # hinterließe eine kaputte Installation. Ohne Git (Kopie des Makefiles) gibt es nichts zu prüfen.
@@ -223,7 +224,7 @@ require-main-checkout:
 .PHONY: install-starter
 install-starter:
 	@$(REQUIRE_PIPX)
-	@command -v devtools >/dev/null || pipx install '$(DEVTOOLS_SOURCE)@$(DEVTOOLS_TAG)'
+	@command -v devtools >/dev/null || pipx install --quiet '$(DEVTOOLS_SOURCE)@$(DEVTOOLS_TAG)'
 
 # Der einzige Einrichtungsweg, auch für agent-lessons (worktree_setup). Wiederholbar: die .venv
 # gleicht er nur ab, wenn sich die Abhängigkeiten geändert haben oder ihr Python nicht mehr
@@ -237,7 +238,7 @@ setup: $(SETUP_STAMPS) ## Bereit zum Entwickeln: .venv, .tools/, Kataloge, Git-H
 .PHONY: uninstall
 uninstall: ## clitheme für den User entfernen (Gegenstück zu install)
 	@$(REQUIRE_PIPX)
-	@$(STATUS); if pipx list --short 2>/dev/null | grep -q '^$(PACKAGE) '; then pipx uninstall '$(PACKAGE)'; \
+	@$(STATUS); if pipx list --short 2>/dev/null | grep -q '^$(PACKAGE) '; then pipx uninstall --quiet '$(PACKAGE)'; \
 		else status ✓ "$(PACKAGE) ist nicht installiert" OK; fi
 
 # Nach Konzept DevTools T-43: setzt den Checkout zurück; make setup richtet ihn wieder ein. Die
