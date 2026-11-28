@@ -1,5 +1,5 @@
-"""Makefile: help, hints, install und Werkzeugprüfung; Ausgabe über BashLib (make.lib.sh), Theme
-über clitheme."""
+"""Makefile: help, hints, install und Werkzeugprüfung; Ausgabe über make.lib.sh und cli.lib.sh
+von CLITheme, Theme über clitheme."""
 
 import functools
 import os
@@ -91,6 +91,8 @@ def test_help_head_shows_name_and_version(tmp_path):
     ]
     assert "{" not in output and "Maintainer" not in output
     assert all(len(line) <= 100 for line in output.splitlines())
+    # version und tags entfallen: die Version steht im Kopf, der Release-Tag in make hints.
+    assert not re.search(r"(?m)^ +(version|tags) ", output), output
 
 
 def fake_pipx(folder: Path) -> Path:
@@ -383,9 +385,10 @@ def setup_env(folder: Path, installs: Path) -> dict[str, str]:
 
 def test_fresh_checkout_sets_up_instead_of_aborting(tmp_path):
     """Im frischen Checkout ohne .tools/ und ohne BASH_LIBS richten require-setup (vor check,
-    test, lint), version (wie tags) und require-tools (wie precheck vor tag-*) über make setup
-    ein, statt abzubrechen; genau einmal, solange die Einrichtung aktuell ist. Reicht setup
-    nicht, bricht require-tools mit dem Grund von devtools ab (devtools-Ersatz: setup_env)."""
+    test, lint), help (Version im Kopf über BashLib) und require-tools (wie precheck vor tag-*)
+    über make setup ein, statt abzubrechen; genau einmal, solange die Einrichtung aktuell ist.
+    Reicht setup nicht, bricht require-tools mit dem Grund von devtools ab (devtools-Ersatz:
+    setup_env)."""
     checkout = scratch_repo(tmp_path, own_theme=False)
     (checkout / "VERSION").write_text("1.2.3\n")
     (checkout / ".venv" / "bin").mkdir(parents=True)
@@ -405,8 +408,8 @@ def test_fresh_checkout_sets_up_instead_of_aborting(tmp_path):
     assert (checkout / ".venv" / ".installed").exists()
     make("require-setup", 1)
     shutil.rmtree(checkout / ".tools")
-    assert "1.2.3" in make("version", 2)
-    make("version", 2)
+    assert "1.2.3" in make("help", 2)
+    make("help", 2)
     shutil.rmtree(checkout / ".tools")
     make("require-tools", 3)
     make("require-tools", 3)
@@ -499,12 +502,14 @@ def hint_rows(checkout: Path, path: str) -> dict[str, str]:
 
 def test_hints_install_from_git_uses_release_tag_not_deploy_tag(tmp_path):
     """make hints holt Adresse und Tag über repo-info: aus einem SSH-Remote wird https, und ein
-    näherer deploy-Tag zählt nicht, der Installationsbefehl nennt den v-Tag."""
+    näherer deploy-Tag zählt nicht; der Installationsbefehl und „Letzter Release“ nennen den
+    v-Tag."""
     checkout = scratch_repo(tmp_path)
     git(checkout, "remote", "add", "origin", "git@github.com:Example/scratch.git")
     rows = hint_rows(checkout, os.environ["PATH"])
     assert rows["Aus Git"] == "pipx install 'git+https://github.com/Example/scratch.git@v1.2.3'"
     assert rows["Repository"] == "https://github.com/Example/scratch"
+    assert rows["Letzter Release"] == "v1.2.3"
 
 
 def test_hints_without_remote_show_repo_info_replacement(tmp_path):

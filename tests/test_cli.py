@@ -188,7 +188,7 @@ def test_output_and_help_end_with_one_blank_line(sandbox):
 
 def test_help_names_only_theme_commands(sandbox):
     """clitheme kennt nur Befehle für das Theme; make-help und rows für Makefiles liefert
-    BashLib (make.lib.sh)."""
+    make.lib.sh, die Bash-Lib von CLITheme."""
     listed = re.findall(r"(?m)^ {9}(\S+) ", sandbox.run("--help").stdout)
     assert listed == ["install", "list", "use", "path", "show", "export"], listed
     for command in ("make-help", "rows"):

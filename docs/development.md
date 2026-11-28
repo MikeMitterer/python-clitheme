@@ -12,8 +12,8 @@ Libs in `src/cli_theme/bash` schreiben `help` (`make.lib.sh`), `info`,
 vor `make setup`. Der Kopf von `make help` nennt den Aufruf und
 „Projekt: Name Version“, englisch oder bei deutscher Sprache deutsch; die
 Version liest `readProjectVersion` aus BashLib. BashLib braucht das Makefile
-dafür, für `make version` und `make tags` (`make.lib.sh` von BashLib) und für
-die `tag-*`-Targets (`tag-version` aus ProjectTools). Farben und Abstände
+dafür und für die `tag-*`-Targets (`tag-version` aus ProjectTools); eine
+`make.lib.sh` von BashLib lädt es nicht. Farben und Abstände
 kommen von `clitheme export`, einmal je make-Lauf: nach `make setup` vom
 eigenen Code aus der `.venv`, sonst von einem installierten clitheme. Fehlt
 es, bleibt die Ausgabe farblos.
@@ -42,14 +42,12 @@ Einmal je Rechner braucht es DevTools (`devtools`), den Starter:
 `pipx install git+https://github.com/MikeMitterer/python-devtools.git@<tag>`
 oder `make install` im DevTools-Repo. Alles Weitere bringt `make setup` in
 den Checkout: ProjectTools (`docs-check`, `repo-status`, `changelog`,
-`tag-version`) und BashLib (Version in `make help`, `make version`,
-`make tags`). Die
+`tag-version`) und BashLib (Version im Kopf von `make help`). Die
 Release-Tags dieser Werkzeuge und von DevTools selbst (`DEVTOOLS_TAG`,
 `DEVTOOLS_SOURCE`) stehen nur in `.dev-tools.conf.sh`; weicht der Starter
 von `DEVTOOLS_TAG` ab, gibt er an diesen Tag weiter. Ist ein Werkzeug zu alt
 oder fehlt es, richten die Prüfungen und die Release-Targets zuerst mit
-`make setup` ein, `make help`, `make version` und `make tags`, wenn BashLib
-fehlt; reicht
+`make setup` ein, `make help`, wenn BashLib fehlt; reicht
 das nicht, etwa bei einem Tag, den es nicht gibt, brechen sie mit dem Grund
 von devtools ab. Ein von außen gesetztes `BASH_LIBS` geht vor der
 BashLib in `.tools/` vor; ein global installiertes BashLib zählt nicht.
@@ -78,8 +76,8 @@ Commit die Doku prüft. Außerhalb des Checkouts ändert `setup` nichts, auch
 nicht in parallelen Worktrees; nur die Caches von pip und pipx füllen sich.
 Das Paket installiert es über `devtools exec`, damit die rechnerlokale
 Zuordnung von DevTools greift. Vor `make setup` gibt es kein BashLib:
-`make info` und `make hints` laufen trotzdem, `make help`, `make version`
-und `make tags` rufen `make setup` selbst auf. Ein zweiter Aufruf
+`make info` und `make hints` laufen trotzdem, `make help` ruft
+`make setup` selbst auf. Ein zweiter Aufruf
 ist schnell; neu installiert wird nur, wenn sich in `pyproject.toml`
 Abhängigkeiten oder Befehle geändert haben (`devtools tstamp` schreibt sie
 ohne Version nach `.venv/.dependencies`), nicht nach einem reinen
@@ -245,7 +243,8 @@ sich nur in den Farben und der Titelzeile; ein Test hält das fest. Eine
 ## Version und Release
 
 Die Version steht nur in `pyproject.toml`; `clitheme --version` liest sie
-aus den Paketdaten, `make version` zeigt sie zusammen mit dem letzten Tag.
+aus den Paketdaten, der Kopf von `make help` zeigt sie, `make hints` den
+letzten Release-Tag.
 
 Ein Release läuft über `tag-version` aus ProjectTools: Es erhöht die
 Version, committet und setzt den annotierten Tag
@@ -263,9 +262,9 @@ Gepusht wird nichts; `tag-version` nennt am Ende den Befehl dafür, etwa
 Make und Shell werten darin nichts aus, auch kein `$HOME` oder `$(shell …)`.
 `CHANGELOG.md` entsteht auf Englisch, unabhängig von `LANG`;
 `CHANGELOG_LANGUAGE=de` ändert das.
-`tag-minor` und `tag-major` erhöhen die jeweilige Stelle. `make help` zeigt
-bei jedem der drei Targets, welche Version danach gilt, etwa
-`Patch-Release 0.2.0 → 0.2.1`.
+`tag-minor` und `tag-major` erhöhen die jeweilige Stelle; `make help`
+beschreibt die drei Targets mit ihrer Wirkung, die aktuelle Version steht im
+Kopf.
 `make changelog` zeigt vorher eine Vorschau.
 
 ### Auf PyPI veröffentlichen
