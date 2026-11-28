@@ -100,8 +100,9 @@ make install
 ```
 
 `install` installiert den Checkout über pipx editierbar (`devtools exec --
-pipx install --force -e`); Änderungen wirken ohne Neuinstallation, und eine
-vorhandene Release-Installation wird ersetzt. Über `devtools exec` kommen
+pipx install --force --quiet --editable`); Änderungen wirken ohne
+Neuinstallation, und eine vorhandene Release-Installation wird ersetzt.
+Meldungen von pipx erscheinen nur, wenn es scheitert. Über `devtools exec` kommen
 Git-Abhängigkeiten mit rechnerlokaler Zuordnung aus den lokalen Repos, sonst
 von GitHub. Fehlt `devtools`, installiert `install` zuerst den Starter aus
 `.dev-tools.conf.sh`. Nur im Hauptcheckout: In einem verknüpften Worktree
