@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="https://raw.githubusercontent.com/MikeMitterer/python-clitheme/master/docs/images/logo.svg" alt="CLITheme" width="492">
+
 # CLITheme
 
 **Eine Theme-Datei für Farben und Abstände der Ausgabe von Python, Bash und Make**
