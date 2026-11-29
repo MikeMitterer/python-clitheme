@@ -13,11 +13,15 @@
 </div>
 
 CLITheme hält Farben und Abstände der Kommandozeilen-Ausgabe in einer
-kleinen Datei je Theme. Python-Werkzeuge lesen sie über das Paket
-`mmit-clitheme`; Bash-Skripte und Makefiles bekommen die aufgelösten Werte
-von `clitheme export`, geprüft nach denselben Regeln. Der Befehl
-`clitheme` legt die mitgelieferten Themes an, nennt den Ort des gewählten,
-zeigt dessen Rollen und Abstände und exportiert sie für Bash und Make.
+kleinen Datei je Theme.
+
+Python-Werkzeuge lesen sie über das Paket `mmit-clitheme`. Bash-Skripte und
+Makefiles bekommen die aufgelösten Werte von `clitheme export`, geprüft nach
+denselben Regeln.
+
+Der Befehl `clitheme` legt die mitgelieferten Themes an, nennt den Ort des
+gewählten, zeigt dessen Rollen und Abstände und exportiert sie für Bash und
+Make.
 
 ## Inhalt
 
@@ -44,7 +48,9 @@ with Output() as out:
 Im Terminal erscheinen Überschrift, Bezeichnungen und Werte in den Farben
 des gewählten Themes, in zwei Spalten ausgerichtet. In Pipes, mit `NO_COLOR`
 oder mit `TERM=dumb` erscheint derselbe Text ohne Farben und mit denselben
-Abständen. Am Ende des `with`-Blocks schließt eine Leerzeile die Ausgabe ab,
+Abständen.
+
+Am Ende des `with`-Blocks schließt eine Leerzeile die Ausgabe ab,
 damit der nächste Prompt nicht daran klebt.
 
 [↑ Inhalt](#inhalt)
@@ -98,10 +104,17 @@ clitheme show
 ```
 
 `install` legt jede fehlende Theme-Datei an und lässt vorhandene unverändert;
-eigene Änderungen bleiben also erhalten. **Aktualisieren:** `pipx upgrade
-mmit-clitheme`. Wer an CLITheme selbst arbeitet, installiert die Arbeitskopie
-wie in der [Entwicklerdoku](https://github.com/MikeMitterer/python-clitheme/blob/master/docs/development.md#einrichten) beschrieben;
-Änderungen wirken dann ohne Neuinstallation.
+eigene Änderungen bleiben also erhalten.
+
+**Aktualisieren:**
+
+```bash
+pipx upgrade mmit-clitheme
+```
+
+Wer an CLITheme selbst arbeitet, installiert die Arbeitskopie wie in der
+[Entwicklerdoku](https://github.com/MikeMitterer/python-clitheme/blob/master/docs/development.md#einrichten)
+beschrieben; Änderungen wirken dann ohne Neuinstallation.
 
 **Ein bestimmtes Release aus Git:** Tags folgen dem Schema
 `vX.Y.Z+YYMMDD.HHMM.hash`, und pipx braucht den vollen Tag. Dieser Befehl
@@ -141,10 +154,13 @@ clitheme use ocean
 ```
 
 `use` speichert den Namen in `${XDG_CONFIG_HOME:-~/.config}/clitheme/selected`
-und legt die Datei einer noch fehlenden Vorlage an. Der Name kommt zuerst
-aus der Umgebungsvariable `CLI_THEME`, dann aus dieser gespeicherten Wahl,
-sonst gilt `classic`. Ist `CLI_THEME` gesetzt, speichert `use` die Wahl
-trotzdem und weist darauf hin, dass sie erst nach `unset CLI_THEME` wirkt.
+und legt die Datei einer noch fehlenden Vorlage an.
+
+Der Name kommt zuerst aus der Umgebungsvariable `CLI_THEME`, dann aus dieser
+gespeicherten Wahl, sonst gilt `classic`. Ist `CLI_THEME` gesetzt, speichert
+`use` die Wahl trotzdem und weist darauf hin, dass sie erst nach
+`unset CLI_THEME` wirkt.
+
 Ein Name darf Buchstaben, Ziffern, `-` und `_` enthalten; ein unbekannter
 oder ungültiger Name endet mit einem Fehler, die bisherige Wahl bleibt. Ist
 die gespeicherte Wahl beschädigt, melden `show`, `list` und `THEME_NOTICE`
@@ -152,10 +168,13 @@ das, und es gilt `classic`.
 
 **Format:** ein `NAME=value` je Zeile, ohne Anführungszeichen und ohne
 Leerzeichen um das `=`, damit Make und Bash die Datei direkt einbinden.
-Zeilen mit `#` sind Kommentare. Eine Farbe ist eine Nummer von 0 bis 255,
-davor optional `bold+` oder `dim+`; `bold` oder `dim` allein sind erlaubt,
-leer heißt Terminalfarbe. Die Datei muss alle Einträge außer `W_COL`
-enthalten; ohne ihn gilt 12, ältere Theme-Dateien laden also weiter.
+Zeilen mit `#` sind Kommentare.
+
+Eine Farbe ist eine Nummer von 0 bis 255, davor optional `bold+` oder
+`dim+`; `bold` oder `dim` allein sind erlaubt, leer heißt Terminalfarbe.
+
+Die Datei muss alle Einträge außer `W_COL` enthalten; ohne ihn gilt 12,
+ältere Theme-Dateien laden also weiter.
 
 | Rolle | Wofür | classic |
 |---|---|---|
@@ -184,46 +203,44 @@ enthalten; ohne ihn gilt 12, ältere Theme-Dateien laden also weiter.
 **Ohne gültige Datei:** Fehlt die Datei, hat die Ausgabe keine Farben und
 die Abstände von classic. Eine ungültige Datei ist ein Fehler mit Datei,
 Zeile und Eintrag; `clitheme show` meldet ihn, die Ausgabehelfer zeigen dann
-keine Farben. Theme-Ordner und Datei dürfen keine symbolischen Links sein;
-CLITheme liest und schreibt nicht über sie.
+keine Farben.
+
+Theme-Ordner und Datei dürfen keine symbolischen Links sein; CLITheme liest und schreibt nicht über sie.
 
 [↑ Inhalt](#inhalt)
 
 ## Einbinden
 
-**Python:** `Output` schreibt Überschriften, Zeilen und Hinweise wie im
-[Beispiel](#beispiel). Für eigene Ausgaben liefert `load_theme()` das Theme
-mit Farben und Abständen, `styles()` den rich-Stil je Rolle, und
-`rich_style()` wandelt einen einzelnen Wert wie `bold+11` in
-`bold color(11)`. Fehler sind `ThemeError` mit stabiler Kennung `code` und
-deren `params`; eine Anwendung kann sie so im eigenen Katalog übersetzen.
+### Python
+
+`Output` schreibt Überschriften, Zeilen und Hinweise wie im
+[Beispiel](#beispiel).
+
+Für eigene Ausgaben liefert `load_theme()` das Theme mit Farben und
+Abständen, `styles()` den rich-Stil je Rolle, und `rich_style()` wandelt
+einen einzelnen Wert wie `bold+11` in `bold color(11)`.
+
+```python
+from cli_theme import load_theme, styles
+
+theme = load_theme()
+indent = " " * theme.spacing["i_row"]
+style = styles(theme)["warn"]
+```
+
+Fehler sind `ThemeError` mit stabiler Kennung `code` und deren `params`;
+eine Anwendung kann sie so im eigenen Katalog übersetzen.
+
+### Abschließende Leerzeile
 
 **Regel für alle Apps: Ausgabe endet mit einer Leerzeile.** `Output.finish()`
 oder das Ende eines `with Output() as out:`-Blocks schreibt genau eine
 Leerzeile auf jeden Strom, der Ausgabe bekam (stdout, stderr), und nichts,
-wenn es keine gab. `ArgumentParser` ersetzt `argparse.ArgumentParser`; seine
-Hilfe (`-h`, `--help`, `print_help()`) und Fehlermeldungen enden ebenso,
-Unterparser erben ihn. Maschinenausgaben wie ein Pfad oder ein Befehl zum
-Kopieren gehen mit `print()` statt über `Output` und bleiben ohne Leerzeile,
-so wie `clitheme path`.
+wenn es keine gab.
 
-**Zeilen zum Kopieren:** Ein Befehl oder Pfad, der Teil der Ausgabe ist und
-in den Farben des Themes erscheint, geht über
-`out.write(Text(...), wrap=False)`. Die Zeile wird nie umbrochen, auch wenn
-sie breiter ist als das Terminal, und lässt sich so in einem Stück kopieren;
-mit `NO_COLOR` ist sie reiner Text. Sie zählt als Ausgabe, `finish()` schließt
-also wie gewohnt mit der Leerzeile ab. `out.row(label, value, wrap=False)` tut
-dasselbe für den Wert einer Zeile.
-
-**Listen:** `out.rows(entries)` schreibt mehrere Zeilen aus Bezeichnung und
-Wert, alle Werte in einer Spalte. Es kennt alle Bezeichnungen vorher: Ist
-eine länger als `W_KEY`, wird die erste Spalte samt `GAP` das kleinste
-Vielfache von `W_COL`, in das sie passt. So bleibt jeder Wert in seiner
-Zeile, und Listen fluchten untereinander. Beispiel: `W_KEY` 21, `W_COL` 12
-und eine längste Bezeichnung von 31 Zeichen ergeben die Spalte 36. Bleiben
-dann innerhalb von `WIDTH` bzw. der Terminalbreite weniger als 20 Zeichen
-für den Wert, setzt `rows` wie `row` mit `W_KEY`. Ein einzelnes `row` nutzt
-immer `W_KEY`.
+`ArgumentParser` ersetzt `argparse.ArgumentParser`; seine Hilfe (`-h`,
+`--help`, `print_help()`) und Fehlermeldungen enden ebenso, Unterparser
+erben ihn.
 
 ```python
 from cli_theme import ArgumentParser, Output
@@ -234,24 +251,56 @@ with Output() as out:
     out.head("Result")
 ```
 
-**Hilfe in Theme-Farben:** Die Hilfe von `ArgumentParser` folgt demselben
-Aufbau wie `Output`. Gruppenüberschriften wie `options:` erscheinen wie
-`head()`, Optionen wie die Bezeichnung von `row()`, und Beschreibungen
-beginnen in derselben Spalte wie ein Wert von `row()`. Eine Option zeigt
-Kurz- und Langform als `-i | --info`; ohne Kurzform bleibt deren Platz frei,
-sodass alle Langformen bündig stehen (`     --restore FILE`). Optionsnamen
-stehen in `C_KEY`, eine Metavariable wie `FILE` in `C_ACC`, im selben Aufbau
-wie die Hilfe von Bash-Skripten mit BashLib. Eine Bezeichnung länger als
-`W_KEY` steht in eigener Zeile. In
-Pipes, mit `NO_COLOR` oder `TERM=dumb` bleiben die Spalten, die Farben
-entfallen; die argparse-eigenen Farben (Python 3.14) sind aus. `add_rows()`
-fügt einen eigenen Abschnitt an, etwa eine Befehlsliste, nach den
-Argumentgruppen und vor dem Epilog. Er setzt `HelpFormatter` oder eine
+Maschinenausgaben wie ein Pfad oder ein Befehl zum Kopieren gehen mit
+`print()` statt über `Output` und bleiben ohne Leerzeile, so wie
+`clitheme path`.
+
+### Zeilen zum Kopieren
+
+Ein Befehl oder Pfad, der Teil der Ausgabe ist und in den Farben des Themes
+erscheint, geht über `out.write(Text(...), wrap=False)`.
+`out.row(label, value, wrap=False)` tut dasselbe für den Wert einer Zeile.
+
+Die Zeile wird nie umbrochen, auch wenn sie breiter ist als das Terminal, und
+lässt sich so in einem Stück kopieren; mit `NO_COLOR` ist sie reiner Text.
+Sie zählt als Ausgabe, `finish()` schließt also wie gewohnt mit der Leerzeile
+ab.
+
+### Listen
+
+`out.rows(entries)` schreibt mehrere Zeilen aus Bezeichnung und Wert, alle
+Werte in einer Spalte.
+
+Es kennt alle Bezeichnungen vorher: Ist eine länger als `W_KEY`, wird die
+erste Spalte samt `GAP` das kleinste Vielfache von `W_COL`, in das sie passt.
+So bleibt jeder Wert in seiner Zeile, und Listen fluchten untereinander.
+Beispiel: `W_KEY` 21, `W_COL` 12 und eine längste Bezeichnung von 31 Zeichen
+ergeben die Spalte 36.
+
+Bleiben dann innerhalb von `WIDTH` bzw. der Terminalbreite weniger als 20
+Zeichen für den Wert, setzt `rows` wie `row` mit `W_KEY`. Ein einzelnes `row`
+nutzt immer `W_KEY`.
+
+### Hilfe in Theme-Farben
+
+Die Hilfe von `ArgumentParser` folgt demselben Aufbau wie `Output`.
+Gruppenüberschriften wie `options:` erscheinen wie `head()`, Optionen wie die
+Bezeichnung von `row()`, und Beschreibungen beginnen in derselben Spalte wie
+ein Wert von `row()`.
+
+Eine Option zeigt Kurz- und Langform als `-i | --info`; ohne Kurzform bleibt
+deren Platz frei, sodass alle Langformen bündig stehen (`     --restore FILE`).
+Optionsnamen stehen in `C_KEY`, eine Metavariable wie `FILE` in `C_ACC`, im
+selben Aufbau wie die Hilfe von Bash-Skripten mit BashLib. Eine Bezeichnung
+länger als `W_KEY` steht in eigener Zeile.
+
+In Pipes, mit `NO_COLOR` oder `TERM=dumb` bleiben die Spalten, die Farben
+entfallen; die argparse-eigenen Farben (Python 3.14) sind aus.
+
+`add_rows()` fügt einen eigenen Abschnitt an, etwa eine Befehlsliste, nach
+den Argumentgruppen und vor dem Epilog. Er setzt `HelpFormatter` oder eine
 Unterklasse als `formatter_class` voraus; mit jedem anderen Formatter bricht
-`add_rows()` mit `TypeError` ab, statt den Abschnitt wegzulassen. Die App
-liest das Theme nie selbst; mit
-dem einfachen `argparse.ArgumentParser` gibt man
-`formatter_class=HelpFormatter` an.
+`add_rows()` mit `TypeError` ab, statt den Abschnitt wegzulassen.
 
 ```python
 from cli_theme import ArgumentParser
@@ -262,29 +311,31 @@ parser.add_rows("Commands", [("build", "build the package"), ("publish", "upload
 arguments = parser.parse_args()
 ```
 
-```python
-from cli_theme import load_theme, styles
+Die App liest das Theme nie selbst. Mit dem einfachen
+`argparse.ArgumentParser` gibt man `formatter_class=HelpFormatter` an.
 
-theme = load_theme()
-indent = " " * theme.spacing["i_row"]
-style = styles(theme)["warn"]
-```
+### Bash und Make
 
-**Bash und Make:** `clitheme export` liest das gewählte Theme nach denselben
-Regeln wie Python und setzt `THEME_COLOR_*` (GROUP, TARGET, DESC, VALUE,
-HINT, ACCENT, SUCCESS, WARNING, DANGER, SERVER) als Escape-Folgen,
-`THEME_INDENT_*` (GROUP, TARGET, HINT) als Leerzeichen,
-`THEME_WIDTH_TARGET`, `THEME_WIDTH_COLUMN` (`W_COL`), `THEME_COLUMN_GAP`,
-`THEME_WIDTH_HELP` und
-`THEME_GROUP_SPACING` als Zahlen sowie `THEME_NAME`, `THEME_SOURCE`,
-`THEME_ORIGIN` und `THEME_NOTICE`. Ohne gültige Datei bleiben die Farben
-leer, die Abstände sind die von classic, und `THEME_NOTICE` nennt in zwei
-Zeilen Befund und nächsten Schritt; der Exit-Code bleibt 0. Das Ergebnis
-liegt im Cache unter `${XDG_CACHE_HOME:-~/.cache}/clitheme/` und entsteht
-neu, wenn sich Theme-Datei, `CLI_THEME`, die Wahl von `clitheme use`,
-Sprache oder die Version von clitheme ändern; das nächste `eval` oder
-`make` zeigt ein neues Theme also sofort. `THEME_ORIGIN` ist `CLI_THEME`,
-`clitheme use` oder `default`, auf Deutsch „Standard“.
+`clitheme export` liest das gewählte Theme nach denselben Regeln wie Python
+und setzt diese Variablen:
+
+- `THEME_COLOR_*` (GROUP, TARGET, DESC, VALUE, HINT, ACCENT, SUCCESS,
+  WARNING, DANGER, SERVER) als Escape-Folgen
+- `THEME_INDENT_*` (GROUP, TARGET, HINT) als Leerzeichen
+- `THEME_WIDTH_TARGET`, `THEME_WIDTH_COLUMN` (`W_COL`), `THEME_COLUMN_GAP`,
+  `THEME_WIDTH_HELP` und `THEME_GROUP_SPACING` als Zahlen
+- `THEME_NAME`, `THEME_SOURCE`, `THEME_ORIGIN` und `THEME_NOTICE`;
+  `THEME_ORIGIN` ist `CLI_THEME`, `clitheme use` oder `default`, auf Deutsch
+  „Standard“
+
+Ohne gültige Datei bleiben die Farben leer, die Abstände sind die von
+classic, und `THEME_NOTICE` nennt in zwei Zeilen Befund und nächsten Schritt;
+der Exit-Code bleibt 0.
+
+Das Ergebnis liegt im Cache unter `${XDG_CACHE_HOME:-~/.cache}/clitheme/` und
+entsteht neu, wenn sich Theme-Datei, `CLI_THEME`, die Wahl von
+`clitheme use`, Sprache oder die Version von clitheme ändern; das nächste
+`eval` oder `make` zeigt ein neues Theme also sofort.
 
 Bash: `--bash` gibt gequotete Zuweisungen aus; `eval` führt nichts aus der
 Theme-Datei aus, auch nicht `$(…)` oder einen Backtick darin.
@@ -301,11 +352,15 @@ einbinden, damit das Makefile auch ohne clitheme läuft.
 -include $(shell clitheme export --make 2>/dev/null)
 ```
 
-Andere Sprachen: `--json` gibt ein JSON-Objekt mit denselben Namen aus;
-Breiten und Abstände sind Zahlen, alles andere Strings. Ein Programm startet
-clitheme einmal und behält einen eigenen Ersatz, keine Farben und die
-Abstände von classic, für den Fall, dass clitheme fehlt, für `--json` zu
-alt ist oder nicht starten darf. In Deno mit `deno run --allow-run=clitheme`:
+### Andere Sprachen
+
+`--json` gibt ein JSON-Objekt mit denselben Namen aus; Breiten und Abstände
+sind Zahlen, alles andere Strings.
+
+Ein Programm startet clitheme einmal und behält einen eigenen Ersatz, keine
+Farben und die Abstände von classic, für den Fall, dass clitheme fehlt, für
+`--json` zu alt ist oder nicht starten darf. In Deno mit
+`deno run --allow-run=clitheme`:
 
 ```typescript
 const fallback = { THEME_INDENT_GROUP: "  ", THEME_COLOR_GROUP: "", THEME_WIDTH_TARGET: 21 };
@@ -319,16 +374,20 @@ try {
 console.log(`${theme.THEME_INDENT_GROUP}${theme.THEME_COLOR_GROUP}Build\x1b[0m`);
 ```
 
-**Deno-Paket `@mmit/clitheme`:** clitheme bringt ein Deno-Paket mit
-derselben Ausgabe mit: `Theme.load()` liest das Theme über
-`clitheme export --json` und hat `heading`, `row`, `value`, `status`,
-`hint` und `help` für eine `--help` im Aufbau von `changelog` aus
-ProjectTools. Ohne Terminal, mit `NO_COLOR` oder ohne Theme-Datei kommen
-die Zeilen ohne Escape-Folgen und mit denselben Abständen.
-`clitheme export --deno` gibt den Pfad von `mod.ts` der installierten
-Version aus; eine Import-Map lenkt den Namen als Datei-URL darauf, damit
-Zeichen wie `#` oder Leerzeichen im Pfad dazugehören, ohne Netz und ohne
-Release:
+### Deno-Paket `@mmit/clitheme`
+
+clitheme bringt ein Deno-Paket mit derselben Ausgabe mit.
+
+`Theme.load()` liest das Theme über `clitheme export --json` und hat
+`heading`, `row`, `value`, `status`, `hint` und `help` für eine `--help` im
+Aufbau von `changelog` aus ProjectTools.
+
+Ohne Terminal, mit `NO_COLOR` oder ohne Theme-Datei kommen die Zeilen ohne
+Escape-Folgen und mit denselben Abständen.
+
+`clitheme export --deno` gibt den Pfad von `mod.ts` der installierten Version
+aus. Eine Import-Map lenkt den Namen als Datei-URL darauf, damit Zeichen wie
+`#` oder Leerzeichen im Pfad dazugehören, ohne Netz und ohne Release:
 
 ```sh
 deno eval 'import { pathToFileURL } from "node:url";
@@ -354,26 +413,17 @@ console.log(theme.help({
 }));
 ```
 
-**Bash-Bibliothek `cli.lib.sh`:** clitheme bringt die Ausgabe im Theme für
-Bash-Skripte mit, mit den Funktionen, die `cli.lib.sh` aus BashLib bekannt
-gemacht hat, aber ohne BashLib: `printThemeHeading`,
-`printThemeRow`, `printThemeValue`, `printThemeOption`, `printThemeExample`,
-`printThemeHint`, `printThemeStatus`, `usageLine` und die Bausteine
-`themeStyle`, `themeAccent` und `themeMark`. Text erscheint wörtlich: Pfade
-mit Backslashes, `$(…)` und Steuerfolgen in einem Wert stehen so da, wie
-sie sind, ohne sie vorher zu schützen. Nur Farbfolgen als Text (`\x1B[…m`,
-`\033[…m`, `\e[…m`) wirken, etwa aus `themeAccent` oder einer Palette wie
-`${YELLOW}…${NC}`. Echte Steuerzeichen in einem Wert, etwa die Folgen
-für Fenstertitel setzen oder Bildschirm löschen, werden durch `�` ersetzt;
-Zeilenumbruch und Tabulator bleiben. Python-Bibliothek und Deno-Paket tun
-dasselbe. `themeEscape` ist veraltet und gibt seinen Text
-unverändert zurück; `showMenu` aus BashLib ist nicht enthalten. Sie braucht
-Bash 5. Ohne Terminal, mit `NO_COLOR` oder `TERM=dumb` kommen die
-Zeilen ohne Escape-Folgen, ohne clitheme ohne Farben und mit den Abständen
-von classic. `clilib-path` gibt den Ordner von `cli.lib.sh` aus, im Klon,
-bei installiertem und bei editierbar installiertem clitheme, als reines Bash
-ohne Python. Ist `cli.lib.sh` aus BashLib schon geladen, tritt diese zurück;
-ein danach geladenes `tools.lib.sh` aus BashLib bringt weiter seine Palette.
+### Bash-Bibliothek `cli.lib.sh`
+
+clitheme bringt die Ausgabe im Theme für Bash-Skripte mit, mit den
+Funktionen, die `cli.lib.sh` aus BashLib bekannt gemacht hat, aber ohne
+BashLib. Sie braucht Bash 5.
+
+Die Funktionen sind `printThemeHeading`, `printThemeRow`, `printThemeValue`,
+`printThemeOption`, `printThemeExample`, `printThemeHint`, `printThemeStatus`,
+`usageLine` und die Bausteine `themeStyle`, `themeAccent` und `themeMark`.
+`themeEscape` ist veraltet und gibt seinen Text unverändert zurück;
+`showMenu` aus BashLib ist nicht enthalten.
 
 ```bash
 CLI_LIBS="${CLI_LIBS:-$(clilib-path)}"
@@ -384,17 +434,41 @@ printThemeOption -o --output FILE "Output file"
 printThemeStatus ✓ "Report written" OK
 ```
 
-**Hilfe im Makefile:** `make.lib.sh`, neben `cli.lib.sh`, bringt
-`showMakeTargets PROJECT FILE…` für `make help` mit, ohne BashLib. Es gibt
-einen Kopf mit der Aufrufzeile und dem Projekt aus (etwa Name und
-Version), danach die Gruppen (`##@ Group`) und Targets (`target: ## description`, `##R` und
-`##D` für Server-Targets) aus den Makefiles; Beschreibungen stehen da, wie
-sie sind. Der Kopf ist englisch, bei deutscher Sprache deutsch (`LANGUAGE`,
-`LC_ALL`, `LC_MESSAGES`, `LANG`, sonst die Systemsprache); seine Texte
-stehen im Array `MAKE_TEXTS`, eine weitere Sprache sind zwei Einträge mehr.
-`make info` und `make hints` nutzen
-`printThemeHeading` und `printThemeValue`. `BASH_ENV` lädt die Bibliothek in
-jede Rezeptzeile:
+Text erscheint wörtlich: Pfade mit Backslashes, `$(…)` und Steuerfolgen in
+einem Wert stehen so da, wie sie sind, ohne sie vorher zu schützen. Nur
+Farbfolgen als Text (`\x1B[…m`, `\033[…m`, `\e[…m`) wirken, etwa aus
+`themeAccent` oder einer Palette wie `${YELLOW}…${NC}`.
+
+Echte Steuerzeichen in einem Wert, etwa die Folgen für Fenstertitel setzen
+oder Bildschirm löschen, werden durch `�` ersetzt; Zeilenumbruch und
+Tabulator bleiben. Python-Bibliothek und Deno-Paket tun dasselbe.
+
+Ohne Terminal, mit `NO_COLOR` oder `TERM=dumb` kommen die Zeilen ohne
+Escape-Folgen, ohne clitheme ohne Farben und mit den Abständen von classic.
+
+`clilib-path` gibt den Ordner von `cli.lib.sh` aus, im Klon, bei
+installiertem und bei editierbar installiertem clitheme, als reines Bash ohne
+Python.
+
+Ist `cli.lib.sh` aus BashLib schon geladen, tritt diese zurück; ein danach
+geladenes `tools.lib.sh` aus BashLib bringt weiter seine Palette.
+
+### Hilfe im Makefile
+
+`make.lib.sh`, neben `cli.lib.sh`, bringt `showMakeTargets PROJECT FILE…` für
+`make help` mit, ohne BashLib.
+
+Es gibt einen Kopf mit der Aufrufzeile und dem Projekt aus (etwa Name und
+Version), danach die Gruppen (`##@ Group`) und Targets
+(`target: ## description`, `##R` und `##D` für Server-Targets) aus den
+Makefiles; Beschreibungen stehen da, wie sie sind.
+
+Der Kopf ist englisch, bei deutscher Sprache deutsch (`LANGUAGE`, `LC_ALL`,
+`LC_MESSAGES`, `LANG`, sonst die Systemsprache). Seine Texte stehen im Array
+`MAKE_TEXTS`, eine weitere Sprache sind zwei Einträge mehr.
+
+`make info` und `make hints` nutzen `printThemeHeading` und
+`printThemeValue`. `BASH_ENV` lädt die Bibliothek in jede Rezeptzeile:
 
 ```makefile
 SHELL := bash
@@ -407,9 +481,11 @@ help: ## Show this help
 	@showMakeTargets "$${PROJECT_NAME}" $${HELP_FILES}
 ```
 
-**Beispiele:** In [examples](https://github.com/MikeMitterer/python-clitheme/blob/master/examples/README.md) liegt je ein kleiner,
-lauffähiger Bericht für Bash, Make, TypeScript (Node.js), Deno und Python
-(englisch).
+### Beispiele
+
+In [examples](https://github.com/MikeMitterer/python-clitheme/blob/master/examples/README.md)
+liegt je ein kleiner, lauffähiger Bericht für Bash, Make, TypeScript
+(Node.js), Deno und Python (englisch).
 
 [↑ Inhalt](#inhalt)
 
