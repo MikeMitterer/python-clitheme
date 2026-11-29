@@ -40,7 +40,8 @@ def test_package_tests_pass(sandbox):
 
 def readme_example(name: str) -> tuple[str, str]:
     """Shell-Befehle und App aus dem Abschnitt zum Deno-Paket eines README."""
-    part = (ROOT / name).read_text(encoding="utf-8").split("`@mmit/clitheme`:**")[1]
+    text = (ROOT / name).read_text(encoding="utf-8")
+    part = re.split(r"^### .*`@mmit/clitheme`$", text, flags=re.M)[1]
     shell = re.search(r"```sh\n(.*?)```", part, re.S)[1]
     return shell, re.search(r"```typescript\n(.*?)```", part, re.S)[1]
 
