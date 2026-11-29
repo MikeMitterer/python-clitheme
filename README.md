@@ -110,20 +110,6 @@ pipx install 'git+https://github.com/MikeMitterer/python-clitheme.git@<release-t
 
 To update, run the same `pipx install` with `--force` and the new full tag.
 
-**From 0.5 and earlier (`cli-theme`):** the package was called
-`mmit-cli-theme`, the command `cli-theme` and the folder
-`~/.config/cli-theme/`. Remove the old package once, then install as above:
-
-```bash
-pipx uninstall mmit-cli-theme
-```
-
-`cli-theme` stays as a second name for `clitheme`, so existing scripts and
-Makefiles keep working. As long as `~/.config/clitheme/` does not exist,
-clitheme reads the theme from the old folder and says so in `show` and in
-`THEME_NOTICE`; `clitheme install` copies your files into the new folder and
-leaves the old one as it is.
-
 A Python project adds the package from PyPI to its dependencies. A package
 that is to be published on PyPI itself may only name dependencies from PyPI,
 not a Git address:
