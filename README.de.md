@@ -112,20 +112,6 @@ pipx install 'git+https://github.com/MikeMitterer/python-clitheme.git@<release-t
 
 Aktualisieren: dasselbe `pipx install` mit `--force` und dem neuen vollen Tag.
 
-**Von 0.5 und früher (`cli-theme`):** Das Paket hieß `mmit-cli-theme`, der
-Befehl `cli-theme` und der Ordner `~/.config/cli-theme/`. Das alte Paket
-einmal entfernen, dann wie oben installieren:
-
-```bash
-pipx uninstall mmit-cli-theme
-```
-
-`cli-theme` bleibt als zweiter Name für `clitheme`, bestehende Skripte und
-Makefiles laufen also weiter. Solange es `~/.config/clitheme/` nicht gibt,
-liest clitheme das Theme aus dem alten Ordner und sagt das in `show` und in
-`THEME_NOTICE`; `clitheme install` kopiert die eigenen Dateien in den neuen
-Ordner und lässt den alten, wie er ist.
-
 Ein Python-Projekt nimmt das Paket aus PyPI in seine Abhängigkeiten auf.
 Ein Paket, das selbst auf PyPI erscheinen soll, darf nur Abhängigkeiten aus
 PyPI nennen, keine Git-Adresse:
