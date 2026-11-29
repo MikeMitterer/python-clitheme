@@ -2,6 +2,16 @@
 
 Generated from release tags and Conventional Commits.
 
+## v0.15.1+261129.1206.23f40 — 2026-11-29
+
+README: Logo im Kopf, Abschnitt zu 0.5 und früher entfernt, ein Gedanke je Absatz mit Zwischenüberschriften unter Einbinden
+
+### Documentation
+
+- Abschnitt zum Umstieg von 0.5 und früher entfernt (T-84) (`c2f80ec`)
+- Logo für CLITheme im Kopf beider READMEs (T-85) (`b40d18f`)
+- ein Gedanke je Absatz, Zwischenüberschriften unter Einbinden (T-86) (`d066388`)
+
 ## v0.15.0+261128.1402.bf757 — 2026-11-28
 
 Beispiele nach pipx install lauffähig, Make-Beispiel mit info, hints und Server-Targets, make install ohne pipx-Meldungen, Targets version und tags entfernt
