@@ -16,8 +16,6 @@ OLD_NAME_ALLOWED = {
     "src/cli_theme/cli.py": 4,
     "src/cli_theme/theme.py": 5,
     "src/cli_theme/locales/de/LC_MESSAGES/cli_theme.po": 2,
-    "README.md": 5,
-    "README.de.md": 4,
     "docs/development.md": 2,
     "docs/security-profile.md": 1,
 }
