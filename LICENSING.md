@@ -7,16 +7,15 @@ Author and copyright holder: **Michael Mitterer**.
 Provider and licensor: **MangoLila GmbH**, Dorfstraße 112, 6363 Westendorf, Austria.
 Contact: **office@MangoLila.at**.
 
-MangoLila GmbH licenses CLITheme under the Apache License 2.0. Michael
-Mitterer retains authorship and copyright.
+MangoLila GmbH licenses CLITheme under the Apache License 2.0. Michael Mitterer
+retains authorship and copyright.
 
 ## License text and source
 
-- [LICENSE](LICENSE): unmodified official text of the Apache License 2.0,
-  published by the [Apache Software Foundation](https://www.apache.org/licenses/LICENSE-2.0).
-
-The source is the repository
-<https://github.com/MikeMitterer/python-clitheme>.
+- [LICENSE](LICENSE): unmodified official text of the Apache License 2.0. It
+  exists in English only.
+- Original text: [Apache Software Foundation](https://www.apache.org/licenses/LICENSE-2.0).
+- Source: the repository <https://github.com/MikeMitterer/python-clitheme>.
 
 ## Earlier versions
 
@@ -27,25 +26,28 @@ version 1.2 only (SPDX: `EUPL-1.2`), and remain under it.
 ## Use, changes and redistribution
 
 Personal and commercial use, modifications, redistribution, sale and hosting
-are permitted under the Apache License 2.0 without an additional paid license.
-This includes offering a modified version under another product name, subject
-to the license conditions. The license also grants the patent rights described
-in Section 3. It grants no general rights to the licensor's names or
-trademarks (Section 6).
+are permitted without an additional paid license. This includes offering a
+modified version under another product name or as a closed-source product,
+subject to the license conditions.
 
-When redistributing CLITheme or a modified version, include a copy of the
-license, keep the copyright, patent, trademark and attribution notices, and
+Anyone who redistributes CLITheme or a modified version must include a copy of
+the license, keep the copyright, patent, trademark and attribution notices, and
 mark modified files as changed (Section 4). Publishing your own source code is
 not required, and running CLITheme as a network service alone triggers none of
-these conditions. The full license text governs these requirements.
+these conditions.
 
-## MangoLila's declaration for consumers
+Section 3 grants a patent license from the contributors. This patent license
+ends for anyone who files a lawsuit claiming that CLITheme infringes a patent.
+Section 6 grants no rights to names or trademarks. The full license text
+governs.
+
+## Provider's declaration for consumers
 
 CLITheme is provided free of charge. MangoLila GmbH asks for neither payment
 nor personal data in return.
 
-The warranty and liability exclusions in Sections 7 and 8 of the Apache License 2.0
-also apply in dealings with consumers, to the extent permitted by law. Mandatory
+The warranty and liability exclusions in Sections 7 and 8 of the license also
+apply in dealings with consumers, to the extent permitted by law. Mandatory
 statutory rights remain unaffected. In particular:
 
 - Liability for intent and gross negligence and for personal injury is not
@@ -63,18 +65,17 @@ the VGG only; it does not exclude other consumer rights.
 
 MangoLila GmbH does not provide an additional voluntary guarantee.
 
-This declaration is made by MangoLila GmbH on its own behalf and responsibility.
-It imposes no additional obligations on the author, other contributors or
-redistributors and does not restrict any rights granted by the Apache
-License 2.0.
+This declaration is made by MangoLila GmbH on its own behalf and
+responsibility. It imposes no additional obligations on the author, other
+contributors or redistributors and does not restrict any rights granted by the
+license.
 
-**Deutsche Fassung der Erklärung:** CLITheme wird unentgeltlich
-bereitgestellt. MangoLila GmbH verlangt dafür weder eine Zahlung noch
-personenbezogene Daten.
+**Deutsche Fassung der Erklärung:** CLITheme wird unentgeltlich bereitgestellt.
+MangoLila GmbH verlangt dafür weder eine Zahlung noch personenbezogene Daten.
 
-Die Gewährleistungs- und Haftungsausschlüsse der Abschnitte 7 und 8 der Apache
-License 2.0 gelten auch gegenüber Verbrauchern, soweit das Gesetz es zulässt.
-Zwingende gesetzliche Rechte bleiben unberührt. Insbesondere gilt:
+Die Gewährleistungs- und Haftungsausschlüsse der Abschnitte 7 und 8 der Lizenz
+gelten auch gegenüber Verbrauchern, soweit das Gesetz es zulässt. Zwingende
+gesetzliche Rechte bleiben unberührt. Insbesondere gilt:
 
 - Die Haftung für Vorsatz und grobe Fahrlässigkeit sowie für Personenschäden
   wird weder ausgeschlossen noch eingeschränkt (§ 6 Abs. 1 Z 9 KSchG).
@@ -93,5 +94,5 @@ Eine zusätzliche freiwillige Garantie übernimmt MangoLila GmbH nicht.
 
 Diese Erklärung gibt MangoLila GmbH im eigenen Namen und auf eigene
 Verantwortung ab. Sie begründet keine zusätzlichen Pflichten des Urhebers,
-anderer Mitwirkender oder Weiterverbreiter und schränkt die durch die
-Apache License 2.0 eingeräumten Rechte nicht ein.
+anderer Mitwirkender oder Weiterverbreiter und schränkt die durch die Lizenz
+eingeräumten Rechte nicht ein.
