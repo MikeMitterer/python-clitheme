@@ -2,6 +2,15 @@
 
 Generated from release tags and Conventional Commits.
 
+## v0.15.2+261230.1053.acb26 — 2026-12-30
+
+Lizenz ab dieser Version Apache 2.0 statt EUPL 1.2, LICENSING.md nach der gemeinsamen Vorlage
+
+### Documentation
+
+- Lizenzwechsel von EUPL 1.2 auf Apache 2.0 (T-87) (`d503425`)
+- LICENSING.md nach der gemeinsamen Vorlage für Apache-Projekte (T-88) (`6c8ccc6`)
+
 ## v0.15.1+261129.1206.23f40 — 2026-11-29
 
 README: Logo im Kopf, Abschnitt zu 0.5 und früher entfernt, ein Gedanke je Absatz mit Zwischenüberschriften unter Einbinden
