@@ -492,22 +492,26 @@ Setting up from the checkout, tests and translations are described in the
 Copyright © 2026 Michael Mitterer. **MangoLila GmbH** is the provider and
 licensor.
 
-CLITheme is licensed under the **[EUPL 1.2](https://github.com/MikeMitterer/python-clitheme/blob/master/LICENSE)**, version 1.2 only.
-It permits personal and commercial use, changes, redistribution, sale and
-hosting without a paid license.
+CLITheme is licensed under the **[Apache License 2.0](https://github.com/MikeMitterer/python-clitheme/blob/master/LICENSE)**. It permits
+personal and commercial use, changes, redistribution, sale and hosting
+without a paid license.
 
-If you redistribute CLITheme or a changed version, or offer it as a network
-service, keep the copyright and license notices, mark your changes and
-provide the corresponding source under the license's copyleft rules.
+If you redistribute CLITheme or a changed version, include the license, keep
+the copyright and attribution notices, and mark the files you changed. You do
+not have to publish your source code. The license grants no rights to names or
+trademarks.
 
-The warranty and liability exclusions in EUPL Articles 7 and 8 also apply to
-consumers, as far as the law permits. Mandatory rights remain unaffected,
-including liability for intent, gross negligence, personal injury and product
-liability. No additional guarantee is given.
+The warranty and liability exclusions in Sections 7 and 8 of the license also
+apply to consumers, as far as the law permits. Mandatory rights remain
+unaffected, including liability for intent, gross negligence, personal injury
+and product liability. No additional guarantee is given.
+
+Versions before 0.15.2 remain under
+[EUPL 1.2](https://github.com/MikeMitterer/python-clitheme/blob/master/LICENSING.md).
 
 Contact: **office@MangoLila.at**.
 
-Details: [LICENSE](https://github.com/MikeMitterer/python-clitheme/blob/master/LICENSE) · [German license text](https://github.com/MikeMitterer/python-clitheme/blob/master/LICENSE.de.txt) ·
+Details: [LICENSE](https://github.com/MikeMitterer/python-clitheme/blob/master/LICENSE) ·
 [Provider and consumer declaration](https://github.com/MikeMitterer/python-clitheme/blob/master/LICENSING.md)
 
 [↑ Contents](#contents)

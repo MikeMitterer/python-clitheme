@@ -67,8 +67,8 @@ FORBIDDEN=(
     # "/\bP(U|G)ID\b/i|interne Variablen, nicht in Nutzerdoku"
     # Standardnutzer als Zahl und als Name
     # "/\b99:100\b|\bnobody:users\b/i|Standard-IDs, nicht in Nutzerdoku"
-    # EUPL-Pflichten nur mit Bedingung (Weitergabe, Netzwerkdienst)
-    "/if you change or redistribute|wer \S+ ändert oder weitergibt|preserve the required notices/i|EUPL-Pflichten ohne Bedingung: Satz aus dem Lizenz-Baustein verwenden"
+    # Apache-Pflichten nur mit Bedingung (Weitergabe), ohne Pflicht zum Quelltext
+    "/if you change or redistribute|wer \S+ ändert oder weitergibt|preserve the required notices|copyleft/i|passt nicht zu Apache 2.0 (Pflichten erst bei Weitergabe, kein Copyleft): Satz aus dem Lizenz-Baustein verwenden"
 )
 
 # Optional: höchstens so viele farbige Hinweisboxen (> [!WARNING] usw.) je

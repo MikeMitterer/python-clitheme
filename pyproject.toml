@@ -9,8 +9,8 @@ name = "mmit-clitheme"
 version = "0.15.1"
 description = "Shared CLI theme for Python, Bash and Make: read the theme file, rich styles and spacing"
 readme = "README.md"
-license = "EUPL-1.2"
-license-files = ["LICENSE", "LICENSE.de.txt", "LICENSING.md"]
+license = "Apache-2.0"
+license-files = ["LICENSE", "LICENSING.md"]
 authors = [{ name = "Michael Mitterer", email = "office@MangoLila.at" }]
 # 3.11 wie der erste Verbraucher agent-lessons
 requires-python = ">=3.11"
